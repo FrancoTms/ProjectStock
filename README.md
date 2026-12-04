@@ -1,1 +1,1 @@
-Inicio de proyecto
+Este es el inicio del proyecto
