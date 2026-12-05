@@ -1,0 +1,425 @@
+// Pegar en https://dbdiagram.io
+
+Project StockAI {
+  database_type: 'MySQL'
+  Note: 'SaaS multi-tenant de inventario con IA'
+}
+
+// ═══════════════ PLATAFORMA ═══════════════
+
+Table admins_plataforma {
+  id varchar [pk]
+  email varchar [unique, not null]
+  nombre varchar [not null]
+  password_hash varchar [not null]
+  activo boolean [default: true]
+  Note: 'Equipo de StockAI (super admin). No pertenece a ningún negocio'
+}
+
+// ═══════════════ 1. ADMINISTRACIÓN ═══════════════
+
+Enum estado_negocio {
+  ACTIVO
+  SUSPENDIDO
+  BAJA
+}
+
+Table negocios {
+  id varchar [pk]
+  nombre varchar [not null]
+  razon_social varchar
+  cuit varchar(13)
+  condicion_iva varchar
+  email varchar
+  telefono varchar
+  estado estado_negocio [default: 'ACTIVO']
+  creado_en datetime
+}
+
+Table sucursales {
+  id varchar [pk]
+  negocio_id varchar [not null, ref: > negocios.id]
+  nombre varchar [not null]
+  direccion varchar
+  es_principal boolean [default: false]
+  activa boolean [default: true]
+  indexes {
+    (negocio_id, nombre) [unique]
+  }
+}
+
+Table usuarios {
+  id varchar [pk]
+  negocio_id varchar [not null, ref: > negocios.id]
+  rol_id varchar [not null, ref: > roles.id]
+  email varchar [not null]
+  nombre varchar [not null]
+  apellido varchar
+  password_hash varchar [not null]
+  activo boolean [default: true]
+  ultimo_acceso datetime
+  indexes {
+    (negocio_id, email) [unique]
+  }
+}
+
+Table usuarios_sucursales {
+  usuario_id varchar [ref: > usuarios.id]
+  sucursal_id varchar [ref: > sucursales.id]
+  negocio_id varchar [not null]
+  indexes {
+    (usuario_id, sucursal_id) [pk]
+  }
+  Note: 'A qué sucursales accede cada usuario'
+}
+
+Table roles {
+  id varchar [pk]
+  negocio_id varchar [not null, ref: > negocios.id]
+  nombre varchar [not null]
+  es_sistema boolean [default: false, note: 'Dueño, Administrador, Encargado, Empleado']
+  indexes {
+    (negocio_id, nombre) [unique]
+  }
+}
+
+Table permisos {
+  id varchar [pk]
+  codigo varchar [unique, not null, note: 'ej: stock.ver, usuarios.invitar']
+  modulo varchar [not null]
+  descripcion varchar
+  Note: 'Catálogo global, igual para todos los negocios'
+}
+
+Table roles_permisos {
+  rol_id varchar [ref: > roles.id]
+  permiso_id varchar [ref: > permisos.id]
+  negocio_id varchar [not null]
+  indexes {
+    (rol_id, permiso_id) [pk]
+  }
+}
+
+Enum estado_invitacion {
+  PENDIENTE
+  ACEPTADA
+  EXPIRADA
+  REVOCADA
+}
+
+Table invitaciones {
+  id varchar [pk]
+  negocio_id varchar [not null, ref: > negocios.id]
+  email varchar [not null]
+  rol_id varchar [not null, ref: > roles.id]
+  sucursal_id varchar [ref: > sucursales.id]
+  token_hash varchar [unique, not null]
+  estado estado_invitacion [default: 'PENDIENTE']
+  expira_en datetime [not null]
+  invitado_por_id varchar [ref: > usuarios.id, note: 'null = alta hecha por StockAI']
+}
+
+Table auditoria {
+  id varchar [pk]
+  negocio_id varchar [not null, ref: > negocios.id]
+  usuario_id varchar [ref: > usuarios.id]
+  accion varchar [not null, note: 'ej: producto.editar']
+  entidad varchar
+  entidad_id varchar
+  detalle json
+  creado_en datetime
+}
+
+// ═══════════════ 2. STOCK ═══════════════
+
+Table categorias {
+  id varchar [pk]
+  negocio_id varchar [not null, ref: > negocios.id]
+  nombre varchar [not null]
+  categoria_padre_id varchar [ref: > categorias.id, note: 'subcategorías']
+}
+
+Table productos {
+  id varchar [pk]
+  negocio_id varchar [not null, ref: > negocios.id]
+  categoria_id varchar [ref: > categorias.id]
+  proveedor_principal_id varchar [ref: > proveedores.id]
+  sku varchar
+  codigo_barras varchar
+  nombre varchar [not null]
+  descripcion text
+  unidad_medida varchar [note: 'unidad, kg, litro...']
+  precio_costo decimal(12,2)
+  precio_venta decimal(12,2)
+  alicuota_iva decimal(5,2)
+  activo boolean [default: true]
+  indexes {
+    (negocio_id, sku) [unique]
+    (negocio_id, codigo_barras)
+  }
+}
+
+Table stock {
+  producto_id varchar [ref: > productos.id]
+  sucursal_id varchar [ref: > sucursales.id]
+  negocio_id varchar [not null]
+  cantidad decimal(12,3) [not null, default: 0]
+  stock_minimo decimal(12,3)
+  stock_maximo decimal(12,3)
+  indexes {
+    (producto_id, sucursal_id) [pk]
+  }
+  Note: 'Stock actual de cada producto en cada sucursal'
+}
+
+Enum tipo_movimiento {
+  COMPRA
+  VENTA
+  AJUSTE
+  TRANSFERENCIA_SALIDA
+  TRANSFERENCIA_ENTRADA
+  DEVOLUCION
+}
+
+Table movimientos_stock {
+  id varchar [pk]
+  negocio_id varchar [not null, ref: > negocios.id]
+  producto_id varchar [not null, ref: > productos.id]
+  sucursal_id varchar [not null, ref: > sucursales.id]
+  usuario_id varchar [ref: > usuarios.id]
+  tipo tipo_movimiento [not null]
+  cantidad decimal(12,3) [not null, note: '+ entra / - sale']
+  motivo varchar
+  compra_id varchar [ref: > compras.id]
+  venta_id varchar [ref: > ventas.id]
+  creado_en datetime
+  Note: 'Historial: de acá sale el stock y lo usa la IA para predecir'
+}
+
+// ═══════════════ 3. COMPRAS Y VENTAS ═══════════════
+
+Table proveedores {
+  id varchar [pk]
+  negocio_id varchar [not null, ref: > negocios.id]
+  razon_social varchar [not null]
+  cuit varchar(13)
+  email varchar
+  telefono varchar
+  activo boolean [default: true]
+}
+
+Enum estado_compra {
+  PEDIDA
+  RECIBIDA_PARCIAL
+  RECIBIDA
+  CANCELADA
+}
+
+Table compras {
+  id varchar [pk]
+  negocio_id varchar [not null, ref: > negocios.id]
+  sucursal_id varchar [not null, ref: > sucursales.id]
+  proveedor_id varchar [not null, ref: > proveedores.id]
+  usuario_id varchar [ref: > usuarios.id]
+  estado estado_compra
+  numero_comprobante varchar
+  total decimal(12,2)
+  fecha datetime
+}
+
+Table compra_items {
+  id varchar [pk]
+  compra_id varchar [not null, ref: > compras.id]
+  producto_id varchar [not null, ref: > productos.id]
+  cantidad decimal(12,3) [not null]
+  precio_unitario decimal(12,2) [not null]
+}
+
+Enum estado_venta {
+  ABIERTA
+  CONFIRMADA
+  ANULADA
+}
+
+Table ventas {
+  id varchar [pk]
+  negocio_id varchar [not null, ref: > negocios.id]
+  sucursal_id varchar [not null, ref: > sucursales.id]
+  cliente_id varchar [ref: > clientes.id, note: 'null = consumidor final']
+  usuario_id varchar [ref: > usuarios.id]
+  estado estado_venta
+  subtotal decimal(12,2)
+  descuento decimal(12,2)
+  total decimal(12,2)
+  fecha datetime
+}
+
+Table venta_items {
+  id varchar [pk]
+  venta_id varchar [not null, ref: > ventas.id]
+  producto_id varchar [not null, ref: > productos.id]
+  cantidad decimal(12,3) [not null]
+  precio_unitario decimal(12,2) [not null, note: 'precio al momento de vender']
+  alicuota_iva decimal(5,2)
+}
+
+Table pagos {
+  id varchar [pk]
+  negocio_id varchar [not null]
+  venta_id varchar [not null, ref: > ventas.id]
+  medio varchar [note: 'efectivo, débito, crédito, transferencia, QR, cta. cte.']
+  monto decimal(12,2) [not null]
+  fecha datetime
+}
+
+// ═══════════════ 4. FACTURACIÓN ═══════════════
+
+Enum estado_factura {
+  PENDIENTE
+  AUTORIZADA
+  RECHAZADA
+  ANULADA
+}
+
+Table puntos_venta {
+  id varchar [pk]
+  negocio_id varchar [not null, ref: > negocios.id]
+  sucursal_id varchar [ref: > sucursales.id]
+  numero int [not null, note: 'punto de venta de ARCA']
+}
+
+Table facturas {
+  id varchar [pk]
+  negocio_id varchar [not null, ref: > negocios.id]
+  venta_id varchar [ref: > ventas.id]
+  cliente_id varchar [ref: > clientes.id]
+  punto_venta_id varchar [not null, ref: > puntos_venta.id]
+  tipo varchar [note: 'A, B, C, NC A, NC B...']
+  numero int
+  neto decimal(12,2)
+  iva decimal(12,2)
+  total decimal(12,2)
+  cae varchar
+  cae_vencimiento date
+  estado estado_factura
+  factura_asociada_id varchar [ref: > facturas.id, note: 'para notas de crédito']
+  fecha datetime
+}
+
+// ═══════════════ 5. CLIENTES ═══════════════
+
+Table clientes {
+  id varchar [pk]
+  negocio_id varchar [not null, ref: > negocios.id]
+  tipo_documento varchar [note: 'DNI, CUIT']
+  numero_documento varchar
+  nombre varchar [not null]
+  condicion_iva varchar [note: 'consumidor final, RI, monotributo...']
+  email varchar
+  telefono varchar [note: 'para WhatsApp']
+  limite_credito decimal(12,2)
+  activo boolean [default: true]
+}
+
+Table cuenta_corriente_movimientos {
+  id varchar [pk]
+  negocio_id varchar [not null]
+  cliente_id varchar [not null, ref: > clientes.id]
+  venta_id varchar [ref: > ventas.id]
+  pago_id varchar [ref: > pagos.id]
+  monto decimal(12,2) [not null, note: '+ debe / - pagó']
+  fecha datetime
+}
+
+// ═══════════════ 6. IA ═══════════════
+
+Table predicciones_demanda {
+  id varchar [pk]
+  negocio_id varchar [not null, ref: > negocios.id]
+  producto_id varchar [not null, ref: > productos.id]
+  sucursal_id varchar [ref: > sucursales.id]
+  periodo_desde date
+  periodo_hasta date
+  cantidad_estimada decimal(12,3)
+  confianza decimal(5,2)
+  generado_en datetime
+}
+
+Table alertas {
+  id varchar [pk]
+  negocio_id varchar [not null, ref: > negocios.id]
+  producto_id varchar [ref: > productos.id]
+  sucursal_id varchar [ref: > sucursales.id]
+  tipo varchar [note: 'stock_bajo, quiebre_previsto, vencimiento, sugerencia_compra']
+  mensaje text
+  estado varchar [note: 'nueva, vista, resuelta']
+  canal varchar [note: 'app, email, whatsapp (futuro)']
+  creado_en datetime
+}
+
+Table conversaciones_asistente {
+  id varchar [pk]
+  negocio_id varchar [not null, ref: > negocios.id]
+  usuario_id varchar [not null, ref: > usuarios.id]
+  titulo varchar
+  creado_en datetime
+}
+
+Table mensajes_asistente {
+  id varchar [pk]
+  conversacion_id varchar [not null, ref: > conversaciones_asistente.id]
+  rol varchar [note: 'usuario / asistente']
+  contenido text
+  creado_en datetime
+}
+
+// ═══════════════ Grupos (colores en el diagrama) ═══════════════
+
+TableGroup plataforma [color: #6B7280] {
+  admins_plataforma
+}
+
+TableGroup administracion [color: #2563EB] {
+  negocios
+  sucursales
+  usuarios
+  usuarios_sucursales
+  roles
+  permisos
+  roles_permisos
+  invitaciones
+  auditoria
+}
+
+TableGroup stock [color: #16A34A] {
+  categorias
+  productos
+  stock
+  movimientos_stock
+}
+
+TableGroup compras_ventas [color: #EA580C] {
+  proveedores
+  compras
+  compra_items
+  ventas
+  venta_items
+  pagos
+}
+
+TableGroup facturacion [color: #9333EA] {
+  puntos_venta
+  facturas
+}
+
+TableGroup clientes [color: #DB2777] {
+  clientes
+  cuenta_corriente_movimientos
+}
+
+TableGroup ia [color: #0891B2] {
+  predicciones_demanda
+  alertas
+  conversaciones_asistente
+  mensajes_asistente
+}
