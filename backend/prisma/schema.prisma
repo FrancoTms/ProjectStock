@@ -7,3 +7,176 @@ generator client {
 datasource db {
   provider = "mysql"
 }
+
+// ─── Modulo de Administración ────────
+
+enum EstadoNegocio {
+  ACTIVO
+  SUSPENDIDO
+  BAJA
+}
+
+model Negocio {
+  id            String        @id @default(uuid())
+  nombre        String
+  razonSocial   String?       @map("razon_social")
+  cuit          String?       @db.VarChar(13)
+  condicionIva  String?       @map("condicion_iva")
+  email         String?
+  telefono      String?
+  estado        EstadoNegocio @default(ACTIVO)
+  creadoEn      DateTime      @default(now()) @map("creado_en")
+  actualizadoEn DateTime      @updatedAt @map("actualizado_en")
+
+  sucursales   Sucursal[]
+  usuarios     Usuario[]
+  roles        Rol[]
+  invitaciones Invitacion[]
+
+  @@map("negocios")
+}
+
+model Sucursal {
+  id            String   @id @default(uuid())
+  negocioId     String   @map("negocio_id")
+  nombre        String
+  direccion     String?
+  telefono      String?
+  esPrincipal   Boolean  @default(false) @map("es_principal")
+  activa        Boolean  @default(true)
+  creadoEn      DateTime @default(now()) @map("creado_en")
+  actualizadoEn DateTime @updatedAt @map("actualizado_en")
+
+  negocio      Negocio           @relation(fields: [negocioId], references: [id], onDelete: Cascade)
+  usuarios     UsuarioSucursal[]
+  invitaciones Invitacion[]
+
+  @@unique([negocioId, nombre])
+  @@index([negocioId])
+  @@map("sucursales")
+}
+
+// ─── Usuario, roles y permisos ────────
+
+model Usuario {
+  id            String    @id @default(uuid())
+  negocioId     String    @map("negocio_id")
+  rolId         String    @map("rol_id")
+  email         String
+  nombre        String
+  apellido      String?
+  passwordHash  String    @map("password_hash")
+  activo        Boolean   @default(true)
+  ultimoAcceso  DateTime? @map("ultimo_acceso")
+  creadoEn      DateTime  @default(now()) @map("creado_en")
+  actualizadoEn DateTime  @updatedAt @map("actualizado_en")
+
+  negocio              Negocio           @relation(fields: [negocioId], references: [id], onDelete: Cascade)
+  rol                  Rol               @relation(fields: [rolId], references: [id])
+  sucursales           UsuarioSucursal[]
+  invitacionesEnviadas Invitacion[]      @relation("InvitadoPor")
+
+  @@unique([negocioId, email])
+  @@index([negocioId])
+  @@map("usuarios")
+}
+
+model UsuarioSucursal {
+  usuarioId  String @map("usuario_id")
+  sucursalId String @map("sucursal_id")
+  negocioId  String @map("negocio_id")
+
+  usuario  Usuario  @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+  sucursal Sucursal @relation(fields: [sucursalId], references: [id], onDelete: Cascade)
+
+  @@id([usuarioId, sucursalId])
+  @@index([negocioId])
+  @@map("usuarios_sucursales")
+}
+
+model Rol {
+  id            String   @id @default(uuid())
+  negocioId     String   @map("negocio_id")
+  nombre        String
+  descripcion   String?
+  esSistema     Boolean  @default(false) @map("es_sistema")
+  creadoEn      DateTime @default(now()) @map("creado_en")
+  actualizadoEn DateTime @updatedAt @map("actualizado_en")
+
+  negocio      Negocio      @relation(fields: [negocioId], references: [id], onDelete: Cascade)
+  usuarios     Usuario[]
+  permisos     RolPermiso[]
+  invitaciones Invitacion[]
+
+  @@unique([negocioId, nombre])
+  @@index([negocioId])
+  @@map("roles")
+}
+
+model Permiso {
+  id          String       @id @default(uuid())
+  codigo      String       @unique
+  modulo      String
+  descripcion String
+  roles       RolPermiso[]
+
+  @@map("permisos")
+}
+
+model RolPermiso {
+  rolId     String @map("rol_id")
+  permisoId String @map("permiso_id")
+  negocioId String @map("negocio_id")
+
+  rol     Rol     @relation(fields: [rolId], references: [id], onDelete: Cascade)
+  permiso Permiso @relation(fields: [permisoId], references: [id], onDelete: Cascade)
+
+  @@id([rolId, permisoId])
+  @@index([negocioId])
+  @@map("roles_permisos")
+}
+
+// ─── Invitaciones ────────
+enum EstadoInvitacion {
+  PENDIENTE
+  ACEPTADA
+  EXPIRADA
+  REVOCADA
+}
+
+model Invitacion {
+  id            String           @id @default(uuid())
+  negocioId     String           @map("negocio_id")
+  email         String
+  rolId         String           @map("rol_id")
+  sucursalId    String?          @map("sucursal_id")
+  tokenHash     String           @unique @map("token_hash")
+  estado        EstadoInvitacion @default(PENDIENTE)
+  expiraEn      DateTime         @map("expira_en")
+  aceptadaEn    DateTime?        @map("aceptada_en")
+  invitadoPorId String?          @map("invitado_por_id")
+  creadoEn      DateTime         @default(now()) @map("creado_en")
+
+  negocio     Negocio   @relation(fields: [negocioId], references: [id], onDelete: Cascade)
+  rol         Rol       @relation(fields: [rolId], references: [id])
+  sucursal    Sucursal? @relation(fields: [sucursalId], references: [id], onDelete: SetNull)
+  invitadoPor Usuario?  @relation("InvitadoPor", fields: [invitadoPorId], references: [id], onDelete: SetNull)
+
+  @@index([negocioId])
+  @@index([negocioId, email])
+  @@map("invitaciones")
+}
+
+// ─── Plataforma (equipo de StockAI) ─────────────
+
+model AdminPlataforma {
+  id            String   @id @default(uuid())
+  email         String   @unique
+  nombre        String
+  passwordHash  String   @map("password_hash")
+  activo        Boolean  @default(true)
+  creadoEn      DateTime @default(now()) @map("creado_en")
+  actualizadoEn DateTime @updatedAt @map("actualizado_en")
+
+  @@map("admins_plataforma")
+}
