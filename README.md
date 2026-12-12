@@ -23,11 +23,15 @@ CREATE DATABASE stockai CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 CREATE USER 'stockai'@'localhost' IDENTIFIED BY 'stockai';
 GRANT ALL PRIVILEGES ON *.* TO 'stockai'@'localhost';
 FLUSH PRIVILEGES;
+```
+
+> El permiso va sobre `*.*` y no solo sobre `stockai.*`: Prisma Migrate crea una
+> base temporal (shadow database) en cada `migrate dev` y necesita poder crearla.
 
 ### 3. Backend
 cd backend
 npm install
-cp .env.example .env
+cp .env.example .env   # en CMD de Windows: copy .env.example .env
 npx prisma migrate dev
 npx prisma generate
 npm run start:dev
@@ -49,3 +53,12 @@ Abrir http://localhost:5173 → tiene que decir "✅ API: ok · Base: ok"
 - Si alguien agregó variables al `.env.example`: copiarlas a tu `.env`
 - Commits: Conventional Commits con scope → `feat(backend): ...`, `fix(frontend): ...`
 - PR siempre a `dev`, nunca a `main`
+
+## Problemas comunes
+- **`npm --version` da 12.x**: bajá a 11 con `npm install -g npm@11`. npm 12 puede reescribir el `package-lock.json` con otro formato.
+- **`P3014` / `P1010` al correr `prisma migrate dev`**: el usuario no puede crear la shadow database. Solución como root:
+  ```sql
+  GRANT ALL PRIVILEGES ON *.* TO 'stockai'@'localhost';
+  FLUSH PRIVILEGES;
+  ```
+- **Tests e2e**: `npm run test:e2e` levanta la app real y pega contra `/api/health`, así que necesita MySQL corriendo y el `.env` configurado.
