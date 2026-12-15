@@ -14,11 +14,14 @@ SaaS de gestión de inventario con IA para negocios.
 ## Puesta en marcha (primera vez)
 
 ### 1. Clonar
+```bash
 git clone https://github.com/FrancoTms/ProjectStock.git
 cd ProjectStock
 git checkout dev
+```
 
 ### 2. Crear la base en MySQL (Workbench, conectado como root)
+```sql
 CREATE DATABASE stockai CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 CREATE USER 'stockai'@'localhost' IDENTIFIED BY 'stockai';
 GRANT ALL PRIVILEGES ON *.* TO 'stockai'@'localhost';
@@ -29,19 +32,23 @@ FLUSH PRIVILEGES;
 > base temporal (shadow database) en cada `migrate dev` y necesita poder crearla.
 
 ### 3. Backend
+```bash
 cd backend
 npm install
 cp .env.example .env   # en CMD de Windows: copy .env.example .env
 npx prisma migrate dev
 npx prisma generate
 npm run start:dev
+```
 
-Probar en Postman: GET http://localhost:3000/api/health → { "status": "ok", "db": "ok" }
+Probar en Postman: `GET http://localhost:3000/api/health` → `{ "status": "ok", "db": "ok" }`
 
 ### 4. Frontend (en otra terminal)
+```bash
 cd frontend
 npm install
 npm run dev
+```
 
 Abrir http://localhost:5173 → tiene que decir "✅ API: ok · Base: ok"
 
