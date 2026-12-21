@@ -52,17 +52,21 @@ model Sucursal {
   invitaciones Invitacion[]
 
   @@unique([negocioId, nombre])
+  @@unique([id, negocioId]) // destino de la FK compuesta de UsuarioSucursal
   @@index([negocioId])
   @@map("sucursales")
 }
 
 // ─── Usuario, roles y permisos ────────
 
+// Un correo = una cuenta, y cada cuenta pertenece a un solo negocio.
+// negocioId y rolId quedan en null desde el registro hasta que el usuario crea
+// su negocio o se suma a uno; se asignan siempre los dos juntos.
 model Usuario {
   id            String    @id @default(uuid())
-  negocioId     String    @map("negocio_id")
-  rolId         String    @map("rol_id")
-  email         String
+  negocioId     String?   @map("negocio_id")
+  rolId         String?   @map("rol_id")
+  email         String    @unique
   nombre        String
   apellido      String?
   passwordHash  String    @map("password_hash")
@@ -71,12 +75,13 @@ model Usuario {
   creadoEn      DateTime  @default(now()) @map("creado_en")
   actualizadoEn DateTime  @updatedAt @map("actualizado_en")
 
-  negocio              Negocio           @relation(fields: [negocioId], references: [id], onDelete: Cascade)
-  rol                  Rol               @relation(fields: [rolId], references: [id])
+  negocio              Negocio?          @relation(fields: [negocioId], references: [id], onDelete: Cascade)
+  // La FK compuesta impide asignar un rol de otro negocio.
+  rol                  Rol?              @relation(fields: [rolId, negocioId], references: [id, negocioId], onDelete: Restrict)
   sucursales           UsuarioSucursal[]
   invitacionesEnviadas Invitacion[]      @relation("InvitadoPor")
 
-  @@unique([negocioId, email])
+  @@unique([id, negocioId]) // destino de la FK compuesta de UsuarioSucursal
   @@index([negocioId])
   @@map("usuarios")
 }
@@ -86,8 +91,9 @@ model UsuarioSucursal {
   sucursalId String @map("sucursal_id")
   negocioId  String @map("negocio_id")
 
-  usuario  Usuario  @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
-  sucursal Sucursal @relation(fields: [sucursalId], references: [id], onDelete: Cascade)
+  // Ambas FK incluyen negocioId: usuario y sucursal tienen que ser del mismo negocio.
+  usuario  Usuario  @relation(fields: [usuarioId, negocioId], references: [id, negocioId], onDelete: Cascade)
+  sucursal Sucursal @relation(fields: [sucursalId, negocioId], references: [id, negocioId], onDelete: Cascade)
 
   @@id([usuarioId, sucursalId])
   @@index([negocioId])
@@ -109,6 +115,7 @@ model Rol {
   invitaciones Invitacion[]
 
   @@unique([negocioId, nombre])
+  @@unique([id, negocioId]) // destino de la FK compuesta de Usuario
   @@index([negocioId])
   @@map("roles")
 }

@@ -50,17 +50,14 @@ Table sucursales {
 
 Table usuarios {
   id varchar [pk]
-  negocio_id varchar [not null, ref: > negocios.id]
-  rol_id varchar [not null, ref: > roles.id]
-  email varchar [not null]
+  negocio_id varchar [ref: > negocios.id, note: 'null hasta que crea su negocio o se suma a uno']
+  rol_id varchar [ref: > roles.id, note: 'null mientras no tenga negocio']
+  email varchar [unique, not null, note: 'un correo = una cuenta, en un solo negocio']
   nombre varchar [not null]
   apellido varchar
   password_hash varchar [not null]
   activo boolean [default: true]
   ultimo_acceso datetime
-  indexes {
-    (negocio_id, email) [unique]
-  }
 }
 
 Table usuarios_sucursales {
