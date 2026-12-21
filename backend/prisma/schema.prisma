@@ -78,12 +78,13 @@ model Usuario {
   creadoEn         DateTime  @default(now()) @map("creado_en")
   actualizadoEn    DateTime  @updatedAt @map("actualizado_en")
 
-  negocio              Negocio?          @relation(fields: [negocioId], references: [id], onDelete: Cascade)
+  negocio              Negocio?               @relation(fields: [negocioId], references: [id], onDelete: Cascade)
   // La FK compuesta impide asignar un rol de otro negocio.
-  rol                  Rol?              @relation(fields: [rolId, negocioId], references: [id, negocioId], onDelete: Restrict)
+  rol                  Rol?                   @relation(fields: [rolId, negocioId], references: [id, negocioId], onDelete: Restrict)
   sucursales           UsuarioSucursal[]
   sesiones             Sesion[]
-  invitacionesEnviadas Invitacion[]      @relation("InvitadoPor")
+  recuperaciones       RecuperacionPassword[]
+  invitacionesEnviadas Invitacion[]           @relation("InvitadoPor")
 
   @@unique([id, negocioId]) // destino de la FK compuesta de UsuarioSucursal
   @@index([negocioId])
@@ -102,6 +103,21 @@ model Sesion {
 
   @@index([usuarioId])
   @@map("sesiones")
+}
+
+// Enlace de recuperación pendiente. Se guarda solo el hash del token, y la fila se
+// borra al usarlo.
+model RecuperacionPassword {
+  id        String   @id @default(uuid())
+  usuarioId String   @map("usuario_id")
+  tokenHash String   @unique @map("token_hash")
+  expiraEn  DateTime @map("expira_en")
+  creadoEn  DateTime @default(now()) @map("creado_en")
+
+  usuario Usuario @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+
+  @@index([usuarioId])
+  @@map("recuperaciones_password")
 }
 
 model UsuarioSucursal {
