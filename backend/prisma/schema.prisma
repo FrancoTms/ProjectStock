@@ -63,27 +63,45 @@ model Sucursal {
 // negocioId y rolId quedan en null desde el registro hasta que el usuario crea
 // su negocio o se suma a uno; se asignan siempre los dos juntos.
 model Usuario {
-  id            String    @id @default(uuid())
-  negocioId     String?   @map("negocio_id")
-  rolId         String?   @map("rol_id")
-  email         String    @unique
-  nombre        String
-  apellido      String?
-  passwordHash  String    @map("password_hash")
-  activo        Boolean   @default(true)
-  ultimoAcceso  DateTime? @map("ultimo_acceso")
-  creadoEn      DateTime  @default(now()) @map("creado_en")
-  actualizadoEn DateTime  @updatedAt @map("actualizado_en")
+  id               String    @id @default(uuid())
+  negocioId        String?   @map("negocio_id")
+  rolId            String?   @map("rol_id")
+  email            String    @unique
+  nombre           String
+  apellido         String?
+  passwordHash     String    @map("password_hash")
+  activo           Boolean   @default(true)
+  ultimoAcceso     DateTime? @map("ultimo_acceso")
+  // Contraseñas incorrectas seguidas; al llegar al límite se fija bloqueadoHasta.
+  intentosFallidos Int       @default(0) @map("intentos_fallidos")
+  bloqueadoHasta   DateTime? @map("bloqueado_hasta")
+  creadoEn         DateTime  @default(now()) @map("creado_en")
+  actualizadoEn    DateTime  @updatedAt @map("actualizado_en")
 
   negocio              Negocio?          @relation(fields: [negocioId], references: [id], onDelete: Cascade)
   // La FK compuesta impide asignar un rol de otro negocio.
   rol                  Rol?              @relation(fields: [rolId, negocioId], references: [id, negocioId], onDelete: Restrict)
   sucursales           UsuarioSucursal[]
+  sesiones             Sesion[]
   invitacionesEnviadas Invitacion[]      @relation("InvitadoPor")
 
   @@unique([id, negocioId]) // destino de la FK compuesta de UsuarioSucursal
   @@index([negocioId])
   @@map("usuarios")
+}
+
+// Sesión iniciada. El JWT solo lleva su id: al cerrar sesión se borra la fila y el
+// token deja de servir. expiraEn se corre con el uso (vence por inactividad).
+model Sesion {
+  id        String   @id @default(uuid())
+  usuarioId String   @map("usuario_id")
+  expiraEn  DateTime @map("expira_en")
+  creadoEn  DateTime @default(now()) @map("creado_en")
+
+  usuario Usuario @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+
+  @@index([usuarioId])
+  @@map("sesiones")
 }
 
 model UsuarioSucursal {

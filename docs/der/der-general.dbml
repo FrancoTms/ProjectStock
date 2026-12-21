@@ -58,6 +58,16 @@ Table usuarios {
   password_hash varchar [not null]
   activo boolean [default: true]
   ultimo_acceso datetime
+  intentos_fallidos int [not null, default: 0]
+  bloqueado_hasta datetime [note: 'se fija tras 5 intentos fallidos seguidos']
+}
+
+Table sesiones {
+  id varchar [pk]
+  usuario_id varchar [not null, ref: > usuarios.id]
+  expira_en datetime [not null, note: 'se corre con el uso: vence por inactividad']
+  creado_en datetime
+  Note: 'El JWT lleva el id de la sesión. Cerrar sesión borra la fila'
 }
 
 Table usuarios_sucursales {
@@ -380,6 +390,7 @@ TableGroup administracion [color: #2563EB] {
   negocios
   sucursales
   usuarios
+  sesiones
   usuarios_sucursales
   roles
   permisos
