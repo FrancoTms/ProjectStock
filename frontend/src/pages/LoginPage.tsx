@@ -1,26 +1,121 @@
-import { Link, useLocation } from 'react-router-dom'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { zodResolver } from '@hookform/resolvers/zod'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { isAxiosError } from 'axios'
+import { useForm } from 'react-hook-form'
+import { Link, Navigate, useLocation } from 'react-router-dom'
+import { z } from 'zod'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { api } from '@/lib/api'
+import { guardarSesion, type Usuario, useSesionExpirada, useToken } from '@/lib/sesion'
 
-// Destino del registro. El formulario de ingreso se agrega con HU-01-02.
+const loginSchema = z.object({
+  email: z.string().trim().toLowerCase().pipe(z.email('Ingresá un correo válido')),
+  password: z.string().min(1, 'Ingresá tu contraseña'),
+})
+
+type LoginForm = z.infer<typeof loginSchema>
+
+const campos = [
+  { name: 'email', label: 'Correo', type: 'email', autoComplete: 'email' },
+  { name: 'password', label: 'Contraseña', type: 'password', autoComplete: 'current-password' },
+] as const
+
 export function LoginPage() {
   const { state } = useLocation()
+  const token = useToken()
+  const expirada = useSesionExpirada()
+  const queryClient = useQueryClient()
+  const {
+    register,
+    handleSubmit,
+    formState: { errors },
+  } = useForm<LoginForm>({
+    resolver: zodResolver(loginSchema),
+    defaultValues: { email: '', password: '' },
+  })
+
+  const login = useMutation({
+    mutationFn: async (datos: LoginForm) =>
+      (await api.post<{ token: string; usuario: Usuario }>('/auth/login', datos)).data,
+    onSuccess: ({ token, usuario }) => {
+      // Descarta lo que haya quedado en memoria de una sesión anterior.
+      queryClient.clear()
+      queryClient.setQueryData(['usuario'], usuario)
+      guardarSesion(token)
+    },
+  })
+
+  if (token) return <Navigate to="/panel" replace />
+
+  const estado = isAxiosError(login.error) ? login.error.response?.status : undefined
+  const mensajeError =
+    isAxiosError(login.error) && (estado === 401 || estado === 403)
+      ? login.error.response?.data.message
+      : 'No pudimos iniciar sesión. Probá de nuevo en unos minutos.'
 
   return (
     <main className="flex min-h-svh items-center justify-center bg-slate-100 p-6">
       <Card className="w-full max-w-sm">
         <CardHeader>
           <CardTitle>Iniciar sesión</CardTitle>
+          <CardDescription>Ingresá con tu correo y contraseña.</CardDescription>
         </CardHeader>
-        <CardContent className="grid gap-4">
-          {state?.registrado && (
-            <p role="status" className="rounded-lg bg-green-50 p-3 text-green-800">
-              Tu cuenta se creó correctamente.
+        <CardContent>
+          <form
+            noValidate
+            className="grid gap-4"
+            onSubmit={handleSubmit((datos) => login.mutate(datos))}
+          >
+            {expirada ? (
+              <p role="status" className="rounded-lg bg-amber-50 p-3 text-amber-900">
+                Tu sesión expiró. Volvé a iniciar sesión para continuar.
+              </p>
+            ) : (
+              state?.registrado && (
+                <p role="status" className="rounded-lg bg-green-50 p-3 text-green-800">
+                  Tu cuenta se creó correctamente. Ya podés iniciar sesión.
+                </p>
+              )
+            )}
+            {campos.map(({ name, label, type, autoComplete }) => {
+              const error = errors[name]?.message
+              return (
+                <div key={name} className="grid gap-2">
+                  <Label htmlFor={name}>{label}</Label>
+                  <Input
+                    id={name}
+                    type={type}
+                    autoComplete={autoComplete}
+                    aria-invalid={!!error}
+                    aria-describedby={error ? `${name}-texto` : undefined}
+                    {...register(name)}
+                  />
+                  {error && (
+                    <p id={`${name}-texto`} className="text-destructive">
+                      {error}
+                    </p>
+                  )}
+                </div>
+              )
+            })}
+            {login.isError && (
+              <p role="alert" className="text-destructive">
+                {mensajeError}
+              </p>
+            )}
+            <Button type="submit" size="lg" disabled={login.isPending}>
+              {login.isPending ? 'Ingresando…' : 'Iniciar sesión'}
+            </Button>
+            <p className="text-center text-muted-foreground">
+              ¿No tenés cuenta?{' '}
+              <Link to="/registro" className="text-foreground underline underline-offset-4">
+                Crear cuenta
+              </Link>
             </p>
-          )}
-          <p className="text-muted-foreground">El inicio de sesión todavía no está disponible.</p>
-          <Link to="/registro" className="underline underline-offset-4">
-            Crear una cuenta
-          </Link>
+          </form>
         </CardContent>
       </Card>
     </main>
