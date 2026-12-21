@@ -1,14 +1,30 @@
-import { ConflictException, Injectable } from '@nestjs/common';
-import { hash } from 'bcrypt';
+import {
+  ConflictException,
+  ForbiddenException,
+  Injectable,
+  UnauthorizedException,
+} from '@nestjs/common';
+import { compare, hash } from 'bcrypt';
 import { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { LoginDto } from './dto/login.dto.js';
 import { RegistroDto } from './dto/registro.dto.js';
+import { SesionesService } from './sesiones.service.js';
 
 const BCRYPT_ROUNDS = 12;
+const MAX_INTENTOS = 5;
+const MINUTOS_BLOQUEO = 15;
+
+// Se compara contra este hash cuando el correo no existe, para que la respuesta
+// tarde lo mismo y no revele qué correos están registrados.
+const HASH_SENUELO = hash('sin-cuenta', BCRYPT_ROUNDS);
 
 @Injectable()
 export class AuthService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly sesiones: SesionesService,
+  ) {}
 
   async registrar({ nombre, email, password }: RegistroDto) {
     const passwordHash = await hash(password, BCRYPT_ROUNDS);
@@ -29,5 +45,75 @@ export class AuthService {
       }
       throw error;
     }
+  }
+
+  async login({ email, password }: LoginDto) {
+    const usuario = await this.prisma.usuario.findUnique({ where: { email } });
+
+    if (usuario?.bloqueadoHasta && usuario.bloqueadoHasta > new Date()) {
+      throw this.errorBloqueo(usuario.bloqueadoHasta);
+    }
+
+    const coincide = await compare(
+      password,
+      usuario?.passwordHash ?? (await HASH_SENUELO),
+    );
+    if (!usuario || !coincide) {
+      if (usuario) await this.registrarFallo(usuario.id);
+      throw new UnauthorizedException('Correo o contraseña incorrectos');
+    }
+
+    if (!usuario.activo) {
+      throw new ForbiddenException(
+        'Tu cuenta está desactivada. Contactá al administrador.',
+      );
+    }
+
+    // La condición se vuelve a evaluar en la base: si la cuenta se bloqueó por
+    // intentos simultáneos mientras se comparaba la contraseña, no se ingresa.
+    const ahora = new Date();
+    const { count } = await this.prisma.usuario.updateMany({
+      where: {
+        id: usuario.id,
+        OR: [{ bloqueadoHasta: null }, { bloqueadoHasta: { lte: ahora } }],
+      },
+      data: { intentosFallidos: 0, bloqueadoHasta: null, ultimoAcceso: ahora },
+    });
+    if (count === 0) throw this.errorBloqueo();
+
+    return {
+      token: await this.sesiones.crear(usuario.id),
+      usuario: {
+        id: usuario.id,
+        nombre: usuario.nombre,
+        email: usuario.email,
+        negocioId: usuario.negocioId,
+      },
+    };
+  }
+
+  private async registrarFallo(id: string) {
+    const { intentosFallidos } = await this.prisma.usuario.update({
+      where: { id },
+      data: { intentosFallidos: { increment: 1 } },
+      select: { intentosFallidos: true },
+    });
+    if (intentosFallidos < MAX_INTENTOS) return;
+
+    const bloqueadoHasta = new Date(Date.now() + MINUTOS_BLOQUEO * 60_000);
+    await this.prisma.usuario.update({
+      where: { id },
+      data: { intentosFallidos: 0, bloqueadoHasta },
+    });
+    throw this.errorBloqueo(bloqueadoHasta);
+  }
+
+  private errorBloqueo(hasta?: Date) {
+    const minutos = hasta
+      ? Math.max(1, Math.ceil((hasta.getTime() - Date.now()) / 60_000))
+      : MINUTOS_BLOQUEO;
+    return new ForbiddenException(
+      `Tu cuenta está bloqueada por varios intentos fallidos. Probá de nuevo en ${minutos} ${minutos === 1 ? 'minuto' : 'minutos'}.`,
+    );
   }
 }

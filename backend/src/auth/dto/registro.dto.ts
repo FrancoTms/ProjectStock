@@ -8,12 +8,10 @@ import {
   MaxLength,
   MinLength,
 } from 'class-validator';
+import { normalizarEmail } from './normalizar-email.js';
 
 const recortar = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? value.trim() : value;
-
-const normalizarEmail = ({ value }: { value: unknown }) =>
-  typeof value === 'string' ? value.trim().toLowerCase() : value;
 
 export class RegistroDto {
   @Transform(recortar)
