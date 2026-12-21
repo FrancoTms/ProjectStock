@@ -1,0 +1,102 @@
+import { createHash, randomBytes } from 'node:crypto';
+import { GoneException, Injectable, Logger } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { hash } from 'bcrypt';
+import { CorreoService } from '../correo/correo.service.js';
+import { PrismaService } from '../prisma/prisma.service.js';
+import { BCRYPT_ROUNDS } from './auth.service.js';
+import { RecuperacionDto } from './dto/recuperacion.dto.js';
+import { RestablecimientoDto } from './dto/restablecimiento.dto.js';
+
+const MINUTOS_VALIDEZ = 30;
+
+const hashToken = (token: string) =>
+  createHash('sha256').update(token).digest('hex');
+
+@Injectable()
+export class RecuperacionService {
+  private readonly logger = new Logger(RecuperacionService.name);
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly correo: CorreoService,
+    private readonly config: ConfigService,
+  ) {}
+
+  // No espera al envío: si lo hiciera, la demora o un error del correo
+  // revelarían que la cuenta existe.
+  solicitar({ email }: RecuperacionDto) {
+    this.enviarEnlace(email).catch((error: unknown) =>
+      this.logger.error('No se pudo enviar el enlace de recuperación', error),
+    );
+  }
+
+  async restablecer({ token, password }: RestablecimientoDto) {
+    const ahora = new Date();
+    const recuperacion = await this.prisma.recuperacionPassword.findUnique({
+      where: { tokenHash: hashToken(token) },
+    });
+    if (!recuperacion || recuperacion.expiraEn <= ahora) {
+      throw this.errorEnlace();
+    }
+
+    const { usuarioId } = recuperacion;
+    const passwordHash = await hash(password, BCRYPT_ROUNDS);
+
+    await this.prisma.$transaction(async (tx) => {
+      // Va primero porque bloquea la fila del usuario: dos restablecimientos
+      // simultáneos se procesan de a uno.
+      await tx.usuario.update({
+        where: { id: usuarioId },
+        data: { passwordHash, intentosFallidos: 0, bloqueadoHasta: null },
+      });
+      const { count } = await tx.recuperacionPassword.deleteMany({
+        where: { id: recuperacion.id },
+      });
+      // Otro pedido usó el enlace mientras tanto: se deshace el cambio.
+      if (count === 0) throw this.errorEnlace();
+
+      await tx.recuperacionPassword.deleteMany({ where: { usuarioId } });
+      await tx.sesion.deleteMany({ where: { usuarioId } });
+    });
+  }
+
+  private async enviarEnlace(email: string) {
+    const usuario = await this.prisma.usuario.findUnique({
+      where: { email },
+      select: { id: true, activo: true },
+    });
+    if (!usuario?.activo) return;
+
+    const ahora = Date.now();
+    await this.prisma.recuperacionPassword.deleteMany({
+      where: { usuarioId: usuario.id, expiraEn: { lte: new Date(ahora) } },
+    });
+    const token = randomBytes(32).toString('base64url');
+    await this.prisma.recuperacionPassword.create({
+      data: {
+        usuarioId: usuario.id,
+        tokenHash: hashToken(token),
+        expiraEn: new Date(ahora + MINUTOS_VALIDEZ * 60_000),
+      },
+    });
+
+    const web = this.config.get<string>('WEB_URL') ?? 'http://localhost:5173';
+    // El token va después del # para que no quede en los logs de los servidores.
+    const enlace = `${web}/restablecer#${token}`;
+    await this.correo.enviar({
+      para: email,
+      asunto: 'Restablecé tu contraseña de StockAI',
+      texto: [
+        'Recibimos un pedido para restablecer la contraseña de tu cuenta de StockAI.',
+        `Para elegir una nueva, entrá a este enlace:\n${enlace}`,
+        `El enlace vence en ${MINUTOS_VALIDEZ} minutos y se puede usar una sola vez.`,
+        'Si no lo pediste, ignorá este correo: tu contraseña no cambia.',
+      ].join('\n\n'),
+    });
+  }
+
+  private errorEnlace() {
+    return new GoneException('El enlace no es válido, venció o ya se usó');
+  }
+}

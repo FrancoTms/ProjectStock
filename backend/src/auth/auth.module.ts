@@ -2,13 +2,16 @@ import { Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { APP_GUARD } from '@nestjs/core';
 import { JwtModule } from '@nestjs/jwt';
+import { CorreoModule } from '../correo/correo.module.js';
 import { AuthController } from './auth.controller.js';
 import { AuthService } from './auth.service.js';
+import { RecuperacionService } from './recuperacion.service.js';
 import { SesionGuard } from './sesion.guard.js';
 import { SesionesService } from './sesiones.service.js';
 
 @Module({
   imports: [
+    CorreoModule,
     JwtModule.registerAsync({
       inject: [ConfigService],
       useFactory: (config: ConfigService) => ({
@@ -22,6 +25,7 @@ import { SesionesService } from './sesiones.service.js';
   providers: [
     AuthService,
     SesionesService,
+    RecuperacionService,
     { provide: APP_GUARD, useClass: SesionGuard },
   ],
 })

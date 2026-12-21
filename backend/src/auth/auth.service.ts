@@ -11,7 +11,7 @@ import { LoginDto } from './dto/login.dto.js';
 import { RegistroDto } from './dto/registro.dto.js';
 import { SesionesService } from './sesiones.service.js';
 
-const BCRYPT_ROUNDS = 12;
+export const BCRYPT_ROUNDS = 12;
 const MAX_INTENTOS = 5;
 const MINUTOS_BLOQUEO = 15;
 
