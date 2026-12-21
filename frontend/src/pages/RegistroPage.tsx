@@ -9,6 +9,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { api } from '@/lib/api'
+import { AYUDA_PASSWORD, passwordNueva } from '@/lib/password'
 
 const registroSchema = z.object({
   nombre: z
@@ -17,12 +18,7 @@ const registroSchema = z.object({
     .min(1, 'Ingresá tu nombre')
     .max(100, 'El nombre no puede superar los 100 caracteres'),
   email: z.string().trim().toLowerCase().pipe(z.email('Ingresá un correo válido')),
-  password: z
-    .string()
-    .min(8, 'Tiene que tener al menos 8 caracteres')
-    .regex(/\p{Lu}/u, 'Tiene que incluir una mayúscula')
-    .regex(/\d/, 'Tiene que incluir un número')
-    .refine((valor) => new TextEncoder().encode(valor).length <= 72, 'Es demasiado larga'),
+  password: passwordNueva,
 })
 
 type RegistroForm = z.infer<typeof registroSchema>
@@ -35,7 +31,7 @@ const campos = [
     label: 'Contraseña',
     type: 'password',
     autoComplete: 'new-password',
-    ayuda: 'Mínimo 8 caracteres, con una mayúscula y un número.',
+    ayuda: AYUDA_PASSWORD,
   },
 ] as const
 
