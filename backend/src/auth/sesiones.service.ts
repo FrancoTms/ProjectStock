@@ -1,0 +1,95 @@
+import { Injectable } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { JwtService } from '@nestjs/jwt';
+import { PrismaService } from '../prisma/prisma.service.js';
+
+const UNIDADES = { m: 60_000, h: 3_600_000, d: 86_400_000 };
+
+// Para no escribir en la base en cada request, el vencimiento se corre como
+// mucho una vez por minuto.
+const INTERVALO_RENOVACION = 60_000;
+
+export function duracionEnMs(valor: string) {
+  const [, cantidad, unidad] = /^([1-9]\d*)([mhd])$/.exec(valor) ?? [];
+  if (!cantidad) {
+    throw new Error(
+      `JWT_EXPIRES_IN inválido: "${valor}". Usá minutos, horas o días (30m, 8h, 7d)`,
+    );
+  }
+  return Number(cantidad) * UNIDADES[unidad as keyof typeof UNIDADES];
+}
+
+export type SesionActiva = NonNullable<
+  Awaited<ReturnType<SesionesService['validar']>>
+>;
+
+@Injectable()
+export class SesionesService {
+  private readonly duracion: number;
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly jwt: JwtService,
+    config: ConfigService,
+  ) {
+    this.duracion = duracionEnMs(config.getOrThrow<string>('JWT_EXPIRES_IN'));
+  }
+
+  async crear(usuarioId: string) {
+    const ahora = Date.now();
+    await this.prisma.sesion.deleteMany({
+      where: { usuarioId, expiraEn: { lte: new Date(ahora) } },
+    });
+    const sesion = await this.prisma.sesion.create({
+      data: { usuarioId, expiraEn: new Date(ahora + this.duracion) },
+    });
+    // El vencimiento lo controla la fila de la sesión, no el token.
+    return this.jwt.signAsync({ sid: sesion.id });
+  }
+
+  async validar(token: string) {
+    let sid: string;
+    try {
+      ({ sid } = await this.jwt.verifyAsync<{ sid: string }>(token));
+    } catch {
+      return null;
+    }
+
+    const sesion = await this.prisma.sesion.findUnique({
+      where: { id: sid },
+      select: {
+        id: true,
+        expiraEn: true,
+        usuario: {
+          select: {
+            id: true,
+            nombre: true,
+            email: true,
+            negocioId: true,
+            activo: true,
+          },
+        },
+      },
+    });
+    const ahora = Date.now();
+    if (!sesion?.usuario.activo || sesion.expiraEn.getTime() <= ahora) {
+      return null;
+    }
+
+    const nuevoVencimiento = ahora + this.duracion;
+    if (nuevoVencimiento - sesion.expiraEn.getTime() >= INTERVALO_RENOVACION) {
+      // updateMany no falla si la sesión se cerró en el medio.
+      await this.prisma.sesion.updateMany({
+        where: { id: sesion.id },
+        data: { expiraEn: new Date(nuevoVencimiento) },
+      });
+    }
+
+    const { id, nombre, email, negocioId } = sesion.usuario;
+    return { id: sesion.id, usuario: { id, nombre, email, negocioId } };
+  }
+
+  async cerrar(id: string) {
+    await this.prisma.sesion.deleteMany({ where: { id } });
+  }
+}
