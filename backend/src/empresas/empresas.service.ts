@@ -65,6 +65,7 @@ export class EmpresasService {
               nombre: NOMBRE_ROL_DUENO,
               descripcion: 'Creó la empresa y tiene todos los permisos',
               esSistema: true,
+              esAdministrador: true,
             },
           },
           suscripcion: {
