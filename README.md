@@ -38,6 +38,7 @@ npm install
 cp .env.example .env   # en CMD de Windows: copy .env.example .env
 npx prisma migrate dev
 npx prisma generate
+npx prisma db seed     # carga los datos base (planes)
 npm run start:dev
 ```
 
@@ -56,12 +57,14 @@ Abrir http://localhost:5173 → tiene que decir "✅ API: ok · Base: ok"
 - Antes de empezar: `git checkout dev` y `git pull`
 - Cada historia en su rama: `git checkout -b feat/<nombre>` desde `dev`
 - Si alguien agregó dependencias: `npm install` en la carpeta que cambió
-- Si alguien cambió el schema: `npx prisma migrate dev` (desde `backend/`)
+- Si alguien cambió el schema: `npx prisma migrate dev` y `npx prisma generate` (desde `backend/`)
+- Si alguien cambió los datos base: `npx prisma db seed` (desde `backend/`). Se puede correr varias veces: crea los planes que falten y no modifica los que ya existen
 - Si alguien agregó variables al `.env.example`: copiarlas a tu `.env`
 - Commits: Conventional Commits con scope → `feat(backend): ...`, `fix(frontend): ...`
 - PR siempre a `dev`, nunca a `main`
 
 ## Problemas comunes
+- **No aparecen planes para elegir**: las migraciones crean las tablas vacías. Corré `npx prisma db seed` desde `backend/`.
 - **`npm --version` da 12.x**: bajá a 11 con `npm install -g npm@11`. npm 12 puede reescribir el `package-lock.json` con otro formato.
 - **`P3014` / `P1010` al correr `prisma migrate dev`**: el usuario no puede crear la shadow database. Solución como root:
   ```sql
