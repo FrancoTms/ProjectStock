@@ -60,6 +60,25 @@ Table usuarios {
   ultimo_acceso datetime
   intentos_fallidos int [not null, default: 0]
   bloqueado_hasta datetime [note: 'se fija tras 5 intentos fallidos seguidos']
+  plan_elegido_id varchar [ref: > planes.id, note: 'plan elegido al registrarse; se usa al crear la empresa']
+}
+
+Table planes {
+  id varchar [pk]
+  codigo varchar(30) [unique, not null, note: 'BASICO, INTERMEDIO o COMPLETO']
+  nombre varchar [not null]
+  descripcion varchar
+  precio_mensual decimal(12,2) [note: 'null = a definir']
+  usuarios_descripcion varchar [not null]
+  max_usuarios int [note: 'null = sin límite']
+  max_administradores int
+  max_sucursales int
+  caracteristicas json [not null, note: 'filas de la comparación: [{titulo, valor}]']
+  orden int [not null]
+  activo boolean [default: true]
+  creado_en datetime
+  actualizado_en datetime
+  Note: 'Catálogo de planes (HU-01-38). Lo carga el seed; precios y límites se cambian en la base'
 }
 
 Table sesiones {
@@ -399,6 +418,7 @@ TableGroup administracion [color: #2563EB] {
   negocios
   sucursales
   usuarios
+  planes
   sesiones
   recuperaciones_password
   usuarios_sucursales
