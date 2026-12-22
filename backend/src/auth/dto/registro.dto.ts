@@ -2,9 +2,7 @@ import { Transform } from 'class-transformer';
 import { IsEmail, IsNotEmpty, IsString, MaxLength } from 'class-validator';
 import { normalizarEmail } from './normalizar-email.js';
 import { PasswordNueva } from './password-nueva.decorator.js';
-
-const recortar = ({ value }: { value: unknown }) =>
-  typeof value === 'string' ? value.trim() : value;
+import { recortar } from './recortar.js';
 
 export class RegistroDto {
   @Transform(recortar)
