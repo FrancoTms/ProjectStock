@@ -1,14 +1,7 @@
 import { Transform } from 'class-transformer';
-import {
-  IsByteLength,
-  IsEmail,
-  IsNotEmpty,
-  IsString,
-  Matches,
-  MaxLength,
-  MinLength,
-} from 'class-validator';
+import { IsEmail, IsNotEmpty, IsString, MaxLength } from 'class-validator';
 import { normalizarEmail } from './normalizar-email.js';
+import { PasswordNueva } from './password-nueva.decorator.js';
 
 const recortar = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? value.trim() : value;
@@ -25,11 +18,6 @@ export class RegistroDto {
   @MaxLength(191, { message: 'El correo no puede superar los 191 caracteres' })
   email: string;
 
-  @IsString({ message: 'La contraseña es obligatoria' })
-  @MinLength(8, { message: 'La contraseña debe tener al menos 8 caracteres' })
-  // bcrypt ignora todo lo que pase de 72 bytes.
-  @IsByteLength(0, 72, { message: 'La contraseña es demasiado larga' })
-  @Matches(/\p{Lu}/u, { message: 'La contraseña debe tener una mayúscula' })
-  @Matches(/\d/, { message: 'La contraseña debe tener un número' })
+  @PasswordNueva()
   password: string;
 }

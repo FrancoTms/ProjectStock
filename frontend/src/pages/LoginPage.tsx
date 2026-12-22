@@ -25,6 +25,9 @@ const campos = [
 
 export function LoginPage() {
   const { state } = useLocation()
+  const aviso = state?.registrado
+    ? 'Tu cuenta se creó correctamente. Ya podés iniciar sesión.'
+    : state?.restablecida && 'Tu contraseña se cambió correctamente. Ya podés iniciar sesión.'
   const token = useToken()
   const expirada = useSesionExpirada()
   const queryClient = useQueryClient()
@@ -74,9 +77,9 @@ export function LoginPage() {
                 Tu sesión expiró. Volvé a iniciar sesión para continuar.
               </p>
             ) : (
-              state?.registrado && (
+              aviso && (
                 <p role="status" className="rounded-lg bg-green-50 p-3 text-green-800">
-                  Tu cuenta se creó correctamente. Ya podés iniciar sesión.
+                  {aviso}
                 </p>
               )
             )}
@@ -109,6 +112,11 @@ export function LoginPage() {
             <Button type="submit" size="lg" disabled={login.isPending}>
               {login.isPending ? 'Ingresando…' : 'Iniciar sesión'}
             </Button>
+            <p className="text-center">
+              <Link to="/recuperar" className="underline underline-offset-4">
+                ¿Olvidaste tu contraseña?
+              </Link>
+            </p>
             <p className="text-center text-muted-foreground">
               ¿No tenés cuenta?{' '}
               <Link to="/registro" className="text-foreground underline underline-offset-4">

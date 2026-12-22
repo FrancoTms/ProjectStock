@@ -70,6 +70,15 @@ Table sesiones {
   Note: 'El JWT lleva el id de la sesión. Cerrar sesión borra la fila'
 }
 
+Table recuperaciones_password {
+  id varchar [pk]
+  usuario_id varchar [not null, ref: > usuarios.id]
+  token_hash varchar [unique, not null, note: 'solo el hash: el token viaja en el correo']
+  expira_en datetime [not null, note: '30 minutos desde el pedido']
+  creado_en datetime
+  Note: 'Enlaces de recuperación pendientes. Usar uno borra todos los del usuario'
+}
+
 Table usuarios_sucursales {
   usuario_id varchar [ref: > usuarios.id]
   sucursal_id varchar [ref: > sucursales.id]
@@ -391,6 +400,7 @@ TableGroup administracion [color: #2563EB] {
   sucursales
   usuarios
   sesiones
+  recuperaciones_password
   usuarios_sucursales
   roles
   permisos

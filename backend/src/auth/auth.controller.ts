@@ -1,8 +1,11 @@
 import { Body, Controller, Get, HttpCode, Post } from '@nestjs/common';
 import { AuthService } from './auth.service.js';
 import { LoginDto } from './dto/login.dto.js';
+import { RecuperacionDto } from './dto/recuperacion.dto.js';
 import { RegistroDto } from './dto/registro.dto.js';
+import { RestablecimientoDto } from './dto/restablecimiento.dto.js';
 import { Publica } from './publica.decorator.js';
+import { RecuperacionService } from './recuperacion.service.js';
 import { SesionActual } from './sesion-actual.decorator.js';
 import { type SesionActiva, SesionesService } from './sesiones.service.js';
 
@@ -11,6 +14,7 @@ export class AuthController {
   constructor(
     private readonly auth: AuthService,
     private readonly sesiones: SesionesService,
+    private readonly recuperacion: RecuperacionService,
   ) {}
 
   @Publica()
@@ -24,6 +28,21 @@ export class AuthController {
   @HttpCode(200)
   login(@Body() dto: LoginDto) {
     return this.auth.login(dto);
+  }
+
+  // Responde igual exista o no la cuenta.
+  @Publica()
+  @Post('recuperacion')
+  @HttpCode(202)
+  solicitarRecuperacion(@Body() dto: RecuperacionDto) {
+    this.recuperacion.solicitar(dto);
+  }
+
+  @Publica()
+  @Post('restablecimiento')
+  @HttpCode(204)
+  restablecer(@Body() dto: RestablecimientoDto) {
+    return this.recuperacion.restablecer(dto);
   }
 
   @Get('me')
