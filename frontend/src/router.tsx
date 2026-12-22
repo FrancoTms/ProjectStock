@@ -3,6 +3,7 @@ import { RutaProtegida } from '@/components/RutaProtegida'
 import { InicioPage } from '@/pages/InicioPage'
 import { LoginPage } from '@/pages/LoginPage'
 import { PanelPage } from '@/pages/PanelPage'
+import { PerfilPage } from '@/pages/PerfilPage'
 import { RecuperarPage } from '@/pages/RecuperarPage'
 import { RegistroPage } from '@/pages/RegistroPage'
 import { RestablecerPage } from '@/pages/RestablecerPage'
@@ -15,7 +16,10 @@ export const router = createBrowserRouter([
   { path: '/restablecer', element: <RestablecerPage /> },
   {
     element: <RutaProtegida />,
-    children: [{ path: '/panel', element: <PanelPage /> }],
+    children: [
+      { path: '/panel', element: <PanelPage /> },
+      { path: '/perfil', element: <PerfilPage /> },
+    ],
   },
   { path: '*', element: <Navigate to="/" replace /> },
 ])
