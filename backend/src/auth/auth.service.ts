@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import { compare, hash } from 'bcrypt';
 import { Prisma } from '../generated/prisma/client.js';
+import { PlanesService } from '../planes/planes.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { LoginDto } from './dto/login.dto.js';
 import { RegistroDto } from './dto/registro.dto.js';
@@ -24,14 +25,16 @@ export class AuthService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly sesiones: SesionesService,
+    private readonly planes: PlanesService,
   ) {}
 
-  async registrar({ nombre, email, password }: RegistroDto) {
+  async registrar({ nombre, email, password, plan }: RegistroDto) {
+    const planElegidoId = plan ? await this.planes.idPorCodigo(plan) : null;
     const passwordHash = await hash(password, BCRYPT_ROUNDS);
 
     try {
       return await this.prisma.usuario.create({
-        data: { nombre, email, passwordHash },
+        data: { nombre, email, passwordHash, planElegidoId },
         select: { id: true, nombre: true, email: true, creadoEn: true },
       });
     } catch (error) {

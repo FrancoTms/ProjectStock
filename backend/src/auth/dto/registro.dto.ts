@@ -1,5 +1,12 @@
 import { Transform } from 'class-transformer';
-import { IsEmail, IsNotEmpty, IsString, MaxLength } from 'class-validator';
+import {
+  IsEmail,
+  IsNotEmpty,
+  IsOptional,
+  IsString,
+  MaxLength,
+} from 'class-validator';
+import { normalizarCodigoPlan } from '../../planes/dto/normalizar-codigo-plan.js';
 import { normalizarEmail } from './normalizar-email.js';
 import { PasswordNueva } from './password-nueva.decorator.js';
 import { recortar } from './recortar.js';
@@ -18,4 +25,11 @@ export class RegistroDto {
 
   @PasswordNueva()
   password: string;
+
+  // Plan elegido en la comparación (HU-01-38). Si no viene, se pide al ingresar.
+  @IsOptional()
+  @Transform(normalizarCodigoPlan)
+  @IsString({ message: 'El plan no es válido' })
+  @IsNotEmpty({ message: 'El plan no es válido' })
+  plan?: string;
 }
