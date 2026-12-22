@@ -2,7 +2,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation } from '@tanstack/react-query'
 import { isAxiosError } from 'axios'
 import { useForm } from 'react-hook-form'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { z } from 'zod'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -10,6 +10,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { api } from '@/lib/api'
 import { AYUDA_PASSWORD, passwordNueva } from '@/lib/password'
+import { usePlanes } from '@/lib/planes'
 
 const registroSchema = z.object({
   nombre: z
@@ -37,6 +38,10 @@ const campos = [
 
 export function RegistroPage() {
   const navigate = useNavigate()
+  // Viene de "Elegir" en la comparación de planes (HU-01-38).
+  const codigoPlan = useSearchParams()[0].get('plan')
+  const planes = usePlanes()
+  const plan = planes.data?.find((p) => p.codigo === codigoPlan)
   const {
     register,
     handleSubmit,
@@ -48,7 +53,8 @@ export function RegistroPage() {
   })
 
   const registro = useMutation({
-    mutationFn: (datos: RegistroForm) => api.post('/auth/registro', datos),
+    mutationFn: (datos: RegistroForm) =>
+      api.post('/auth/registro', { ...datos, plan: plan?.codigo }),
     onSuccess: () => navigate('/login', { replace: true, state: { registrado: true } }),
     onError: (error) => {
       if (isAxiosError(error) && error.response?.status === 409) {
@@ -64,7 +70,23 @@ export function RegistroPage() {
       <Card className="w-full max-w-sm">
         <CardHeader>
           <CardTitle>Crear cuenta</CardTitle>
-          <CardDescription>Registrate para empezar a usar StockAI.</CardDescription>
+          <CardDescription>
+            {plan ? (
+              <>
+                Plan elegido: <strong className="text-foreground">{plan.nombre}</strong> ·{' '}
+                <Link to="/planes" className="underline underline-offset-4">
+                  Cambiar
+                </Link>
+              </>
+            ) : (
+              <>
+                Registrate para empezar a usar StockAI.{' '}
+                <Link to="/planes" className="underline underline-offset-4">
+                  Ver planes
+                </Link>
+              </>
+            )}
+          </CardDescription>
         </CardHeader>
         <CardContent>
           <form
