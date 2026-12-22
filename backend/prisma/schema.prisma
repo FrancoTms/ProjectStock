@@ -75,6 +75,8 @@ model Usuario {
   // Contraseñas incorrectas seguidas; al llegar al límite se fija bloqueadoHasta.
   intentosFallidos Int       @default(0) @map("intentos_fallidos")
   bloqueadoHasta   DateTime? @map("bloqueado_hasta")
+  // Plan que eligió al registrarse; se usa al crear su empresa (HU-01-09).
+  planElegidoId    String?   @map("plan_elegido_id")
   creadoEn         DateTime  @default(now()) @map("creado_en")
   actualizadoEn    DateTime  @updatedAt @map("actualizado_en")
 
@@ -84,6 +86,7 @@ model Usuario {
   sucursales           UsuarioSucursal[]
   sesiones             Sesion[]
   recuperaciones       RecuperacionPassword[]
+  planElegido          Plan?                  @relation(fields: [planElegidoId], references: [id], onDelete: SetNull)
   invitacionesEnviadas Invitacion[]           @relation("InvitadoPor")
 
   @@unique([id, negocioId]) // destino de la FK compuesta de UsuarioSucursal
@@ -206,6 +209,35 @@ model Invitacion {
   @@index([negocioId])
   @@index([negocioId, email])
   @@map("invitaciones")
+}
+
+// ─── Planes ────────
+
+// Catálogo de planes. Precios, límites y características se leen de acá, no del
+// código: los carga el seed y se pueden cambiar sin tocar el sistema.
+model Plan {
+  id                  String   @id @default(uuid())
+  // BASICO, INTERMEDIO o COMPLETO: lo que usa el código para identificarlo.
+  codigo              String   @unique @db.VarChar(30)
+  nombre              String
+  descripcion         String?
+  // null = precio a definir.
+  precioMensual       Decimal? @map("precio_mensual") @db.Decimal(12, 2)
+  usuariosDescripcion String   @map("usuarios_descripcion")
+  // Límites del plan; null = sin límite. Los controla HU-01-39.
+  maxUsuarios         Int?     @map("max_usuarios")
+  maxAdministradores  Int?     @map("max_administradores")
+  maxSucursales       Int?     @map("max_sucursales")
+  // Filas de la comparación: [{ "titulo": "...", "valor": "..." }], mismo orden en todos los planes.
+  caracteristicas     Json
+  orden               Int
+  activo              Boolean  @default(true)
+  creadoEn            DateTime @default(now()) @map("creado_en")
+  actualizadoEn       DateTime @updatedAt @map("actualizado_en")
+
+  usuariosQueLoEligieron Usuario[]
+
+  @@map("planes")
 }
 
 // ─── Plataforma (equipo de StockAI) ─────────────
