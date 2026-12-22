@@ -1,5 +1,7 @@
 // Catálogo inicial de planes (hoja "Planes" del Product Backlog).
-// Lo carga el seed; después los precios y límites se cambian en la base.
+// Lo carga el seed; después los precios, límites y funciones se cambian en la base.
+
+import type { Funcion } from './funciones.js';
 
 export type Caracteristica = { titulo: string; valor: string };
 
@@ -13,8 +15,40 @@ export type DatosPlan = {
   maxAdministradores: number | null;
   maxSucursales: number | null;
   caracteristicas: Caracteristica[];
+  funciones: Funcion[];
   orden: number;
 };
+
+const FUNCIONES_INTERMEDIO: Funcion[] = [
+  'PERMISOS_EMPLEADO',
+  'GRAFICOS_PANEL',
+  'PRODUCTOS_AVANZADOS',
+  'CONTROL_INVENTARIO',
+  'REPOSICION',
+  'REPORTE_VALORIZACION',
+  'COMPRAS_AVANZADAS',
+  'VENTAS_AVANZADAS',
+  'HISTORIAL_CAJA',
+  'GASTOS_RECURRENTES',
+  'REPORTES_VENTAS',
+  'FACTURACION_ELECTRONICA',
+  'CLIENTES_AVANZADOS',
+  'CUENTA_CORRIENTE_CLIENTES',
+  'CLIENTES_FRECUENTES',
+];
+
+const FUNCIONES_COMPLETO: Funcion[] = [
+  ...FUNCIONES_INTERMEDIO,
+  'ROLES_PERSONALIZADOS',
+  'INVITACIONES',
+  'REGISTRO_ACTIVIDAD',
+  'REPORTE_ROTACION',
+  'TRANSFERENCIAS',
+  'VARIAS_CAJAS',
+  'COMPARACION_SUCURSALES',
+  'PROMOCIONES_QR',
+  'FIDELIZACION',
+];
 
 export const CATALOGO_PLANES: DatosPlan[] = [
   {
@@ -79,6 +113,7 @@ export const CATALOGO_PLANES: DatosPlan[] = [
       { titulo: 'Programa de puntos y campañas por correo', valor: 'No' },
       { titulo: 'Inteligencia Artificial', valor: 'A definir en MOD-05' },
     ],
+    funciones: [],
     orden: 1,
   },
   {
@@ -151,6 +186,7 @@ export const CATALOGO_PLANES: DatosPlan[] = [
       { titulo: 'Programa de puntos y campañas por correo', valor: 'No' },
       { titulo: 'Inteligencia Artificial', valor: 'A definir en MOD-05' },
     ],
+    funciones: FUNCIONES_INTERMEDIO,
     orden: 2,
   },
   {
@@ -209,6 +245,7 @@ export const CATALOGO_PLANES: DatosPlan[] = [
       { titulo: 'Programa de puntos y campañas por correo', valor: 'Sí' },
       { titulo: 'Inteligencia Artificial', valor: 'A definir en MOD-05' },
     ],
+    funciones: FUNCIONES_COMPLETO,
     orden: 3,
   },
 ];

@@ -139,13 +139,15 @@ model UsuarioSucursal {
 }
 
 model Rol {
-  id            String   @id @default(uuid())
-  negocioId     String   @map("negocio_id")
-  nombre        String
-  descripcion   String?
-  esSistema     Boolean  @default(false) @map("es_sistema")
-  creadoEn      DateTime @default(now()) @map("creado_en")
-  actualizadoEn DateTime @updatedAt @map("actualizado_en")
+  id              String   @id @default(uuid())
+  negocioId       String   @map("negocio_id")
+  nombre          String
+  descripcion     String?
+  esSistema       Boolean  @default(false) @map("es_sistema")
+  // Los usuarios con este rol ocupan el cupo de administradores del plan.
+  esAdministrador Boolean  @default(false) @map("es_administrador")
+  creadoEn        DateTime @default(now()) @map("creado_en")
+  actualizadoEn   DateTime @updatedAt @map("actualizado_en")
 
   negocio      Negocio      @relation(fields: [negocioId], references: [id], onDelete: Cascade)
   usuarios     Usuario[]
@@ -231,6 +233,8 @@ model Plan {
   maxSucursales       Int?     @map("max_sucursales")
   // Filas de la comparación: [{ "titulo": "...", "valor": "..." }], mismo orden en todos los planes.
   caracteristicas     Json
+  // Códigos de las funciones que incluye (src/planes/funciones.ts): ["INVITACIONES", ...].
+  funciones           Json
   orden               Int
   activo              Boolean  @default(true)
   creadoEn            DateTime @default(now()) @map("creado_en")
