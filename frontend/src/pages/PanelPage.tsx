@@ -2,7 +2,7 @@ import { useMutation, useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { api } from '@/lib/api'
-import { usePlanElegido } from '@/lib/planes'
+import { useEmpresaActual } from '@/lib/empresa'
 import { borrarSesion, type Usuario } from '@/lib/sesion'
 
 export function PanelPage() {
@@ -12,7 +12,8 @@ export function PanelPage() {
   })
 
   const sinEmpresa = usuario.data && !usuario.data.negocioId
-  const elegido = usePlanElegido(!!sinEmpresa)
+  const empresa = useEmpresaActual(!!usuario.data?.negocioId)
+  const suscripcion = empresa.data?.suscripcion
 
   const logout = useMutation({
     mutationFn: () => api.post('/auth/logout'),
@@ -40,22 +41,23 @@ export function PanelPage() {
           <>
             <h1 className="text-xl font-medium">Hola, {usuario.data.nombre}</h1>
             {sinEmpresa && (
-              <p className="mt-1 text-muted-foreground">Todavía no tenés una empresa asociada.</p>
+              <div className="mt-3 grid justify-items-start gap-3">
+                <p className="text-muted-foreground">Todavía no tenés una empresa asociada.</p>
+                <Button asChild>
+                  <Link to="/empresa/nueva">Crear mi empresa</Link>
+                </Button>
+              </div>
             )}
-            {sinEmpresa && elegido.data && (
-              <p className="mt-3">
-                {elegido.data.plan ? (
-                  <>
-                    Elegiste el plan <strong>{elegido.data.plan.nombre}</strong>.{' '}
-                    <Link to="/planes" className="underline underline-offset-4">
-                      Cambiar
-                    </Link>
-                  </>
-                ) : (
-                  <Button asChild>
-                    <Link to="/planes">Elegí el plan para tu empresa</Link>
-                  </Button>
-                )}
+            {empresa.data && (
+              <p className="mt-1 text-muted-foreground">
+                {empresa.data.nombre}
+                {suscripcion && <> · Plan {suscripcion.plan.nombre}</>}
+              </p>
+            )}
+            {suscripcion?.planSolicitado && (
+              <p role="status" className="mt-3 rounded-lg bg-amber-50 p-3 text-amber-900">
+                Solicitaste el plan {suscripcion.planSolicitado.nombre}. Mientras StockAI lo
+                activa, tu empresa funciona con el plan {suscripcion.plan.nombre}.
               </p>
             )}
           </>

@@ -1,5 +1,6 @@
 import { createBrowserRouter, Navigate } from 'react-router-dom'
 import { RutaProtegida } from '@/components/RutaProtegida'
+import { CrearEmpresaPage } from '@/pages/CrearEmpresaPage'
 import { InicioPage } from '@/pages/InicioPage'
 import { LoginPage } from '@/pages/LoginPage'
 import { PanelPage } from '@/pages/PanelPage'
@@ -21,6 +22,7 @@ export const router = createBrowserRouter([
     children: [
       { path: '/panel', element: <PanelPage /> },
       { path: '/perfil', element: <PerfilPage /> },
+      { path: '/empresa/nueva', element: <CrearEmpresaPage /> },
     ],
   },
   { path: '*', element: <Navigate to="/" replace /> },

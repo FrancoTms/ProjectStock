@@ -81,6 +81,20 @@ Table planes {
   Note: 'Catálogo de planes (HU-01-38). Lo carga el seed; precios y límites se cambian en la base'
 }
 
+Table suscripciones {
+  id varchar [pk]
+  negocio_id varchar [unique, not null, ref: - negocios.id, note: 'una por empresa']
+  plan_id varchar [not null, ref: > planes.id, note: 'plan que rige los límites']
+  plan_solicitado_id varchar [ref: > planes.id, note: 'plan superior pedido, hasta que StockAI lo active']
+  solicitado_en datetime
+  estado varchar [not null, default: 'ACTIVA', note: 'ACTIVA, SUSPENDIDA o VENCIDA']
+  inicia_en datetime [not null]
+  vence_en datetime [note: 'null = sin vencimiento (HU-01-43)']
+  creado_en datetime
+  actualizado_en datetime
+  Note: 'HU-01-09: la empresa arranca en Básico'
+}
+
 Table sesiones {
   id varchar [pk]
   usuario_id varchar [not null, ref: > usuarios.id]
@@ -419,6 +433,7 @@ TableGroup administracion [color: #2563EB] {
   sucursales
   usuarios
   planes
+  suscripciones
   sesiones
   recuperaciones_password
   usuarios_sucursales

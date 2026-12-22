@@ -32,6 +32,7 @@ model Negocio {
   usuarios     Usuario[]
   roles        Rol[]
   invitaciones Invitacion[]
+  suscripcion  Suscripcion?
 
   @@map("negocios")
 }
@@ -236,8 +237,39 @@ model Plan {
   actualizadoEn       DateTime @updatedAt @map("actualizado_en")
 
   usuariosQueLoEligieron Usuario[]
+  suscripciones          Suscripcion[] @relation("PlanVigente")
+  solicitudes            Suscripcion[] @relation("PlanSolicitado")
 
   @@map("planes")
+}
+
+enum EstadoSuscripcion {
+  ACTIVA
+  SUSPENDIDA
+  VENCIDA
+}
+
+// Suscripción de cada empresa: una por empresa. plan es el que rige sus límites;
+// si pidió uno superior, queda en planSolicitado hasta que StockAI lo active.
+model Suscripcion {
+  id               String            @id @default(uuid())
+  negocioId        String            @unique @map("negocio_id")
+  planId           String            @map("plan_id")
+  planSolicitadoId String?           @map("plan_solicitado_id")
+  solicitadoEn     DateTime?         @map("solicitado_en")
+  estado           EstadoSuscripcion @default(ACTIVA)
+  iniciaEn         DateTime          @default(now()) @map("inicia_en")
+  // null = sin vencimiento (lo define HU-01-43).
+  venceEn          DateTime?         @map("vence_en")
+  creadoEn         DateTime          @default(now()) @map("creado_en")
+  actualizadoEn    DateTime          @updatedAt @map("actualizado_en")
+
+  negocio        Negocio @relation(fields: [negocioId], references: [id], onDelete: Cascade)
+  plan           Plan    @relation("PlanVigente", fields: [planId], references: [id])
+  planSolicitado Plan?   @relation("PlanSolicitado", fields: [planSolicitadoId], references: [id], onDelete: SetNull)
+
+  @@index([planId])
+  @@map("suscripciones")
 }
 
 // ─── Plataforma (equipo de StockAI) ─────────────

@@ -24,7 +24,7 @@ export function PlanesPage() {
       (await api.put<PlanElegido>('/planes/elegido', { plan: codigo })).data,
     onSuccess: (datos) => {
       queryClient.setQueryData(['plan-elegido'], datos)
-      return navigate('/panel')
+      return navigate('/empresa/nueva')
     },
   })
 
