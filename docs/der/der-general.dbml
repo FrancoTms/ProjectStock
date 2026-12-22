@@ -74,6 +74,7 @@ Table planes {
   max_administradores int
   max_sucursales int
   caracteristicas json [not null, note: 'filas de la comparación: [{titulo, valor}]']
+  funciones json [not null, note: 'códigos de las funciones que incluye (HU-01-39)']
   orden int [not null]
   activo boolean [default: true]
   creado_en datetime
@@ -127,6 +128,7 @@ Table roles {
   negocio_id varchar [not null, ref: > negocios.id]
   nombre varchar [not null]
   es_sistema boolean [default: false, note: 'Dueño, Administrador, Encargado, Empleado']
+  es_administrador boolean [not null, default: false, note: 'ocupa el cupo de administradores del plan']
   indexes {
     (negocio_id, nombre) [unique]
   }
