@@ -1,4 +1,5 @@
 import { useMutation, useQuery } from '@tanstack/react-query'
+import { Link } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { api } from '@/lib/api'
 import { borrarSesion, type Usuario } from '@/lib/sesion'
@@ -19,9 +20,14 @@ export function PanelPage() {
     <div className="min-h-svh bg-slate-100">
       <header className="flex items-center justify-between gap-4 border-b bg-background px-6 py-3">
         <span className="font-medium">StockAI</span>
-        <Button variant="outline" disabled={logout.isPending} onClick={() => logout.mutate()}>
-          Cerrar sesión
-        </Button>
+        <div className="flex gap-2">
+          <Button variant="ghost" asChild>
+            <Link to="/perfil">Mi perfil</Link>
+          </Button>
+          <Button variant="outline" disabled={logout.isPending} onClick={() => logout.mutate()}>
+            Cerrar sesión
+          </Button>
+        </div>
       </header>
       <main className="p-6">
         {usuario.isPending && <p>Cargando…</p>}
