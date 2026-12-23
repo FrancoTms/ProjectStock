@@ -7,5 +7,6 @@ import { UsuariosService } from './usuarios.service.js';
   imports: [PlanesModule],
   controllers: [UsuariosController],
   providers: [UsuariosService],
+  exports: [UsuariosService],
 })
 export class UsuariosModule {}
