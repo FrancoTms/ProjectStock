@@ -68,8 +68,13 @@ export class ControlPlanService {
   constructor(private readonly prisma: PrismaService) {}
 
   // Para mostrar qué está disponible sin rechazar el pedido.
-  async incluyeFuncion(negocioId: string | null, funcion: Funcion) {
-    return incluye(await this.planVigente(this.prisma, negocioId), funcion);
+  // Dentro de conCupo() hay que pasarle el `tx`.
+  async incluyeFuncion(
+    negocioId: string | null,
+    funcion: Funcion,
+    db: Prisma.TransactionClient = this.prisma,
+  ) {
+    return incluye(await this.planVigente(db, negocioId), funcion);
   }
 
   // Plan vigente con sus límites, para mostrar lo disponible.
