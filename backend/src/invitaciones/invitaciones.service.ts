@@ -10,7 +10,7 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { crearToken } from '../auth/token-enlace.js';
 import { CorreoService } from '../correo/correo.service.js';
-import { Prisma } from '../generated/prisma/client.js';
+import { EstadoInvitacion, Prisma } from '../generated/prisma/client.js';
 import { PermisosService } from '../permisos/permisos.service.js';
 import { ControlPlanService } from '../planes/control-plan.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -19,14 +19,20 @@ import { CrearInvitacionDto } from './dto/crear-invitacion.dto.js';
 
 const HORAS_VALIDEZ = 72;
 
-const vencimiento = () => new Date(Date.now() + HORAS_VALIDEZ * 3_600_000);
+const envio = () => {
+  const enviadaEn = new Date();
+  const expiraEn = new Date(enviadaEn.getTime() + HORAS_VALIDEZ * 3_600_000);
+  return { enviadaEn, expiraEn };
+};
 
 // Lo que ve el administrador. Nunca el token ni su hash.
 const DATOS_INVITACION = {
   id: true,
   email: true,
   estado: true,
+  enviadaEn: true,
   expiraEn: true,
+  invitadoPor: { select: { nombre: true, apellido: true } },
   rol: { select: { id: true, nombre: true, esAdministrador: true } },
   sucursales: {
     select: { sucursal: { select: { id: true, nombre: true } } },
@@ -39,6 +45,11 @@ const aInvitacion = ({
   ...invitacion
 }: Prisma.InvitacionGetPayload<{ select: typeof DATOS_INVITACION }>) => ({
   ...invitacion,
+  // Al vencer nadie actualiza la fila: el estado sale de la fecha.
+  estado:
+    invitacion.estado === 'PENDIENTE' && invitacion.expiraEn <= new Date()
+      ? EstadoInvitacion.EXPIRADA
+      : invitacion.estado,
   sucursales: sucursales.map(({ sucursal }) => sucursal),
 });
 
@@ -92,7 +103,7 @@ export class InvitacionesService {
             email,
             rolId: rol.id,
             tokenHash,
-            expiraEn: vencimiento(),
+            ...envio(),
             invitadoPorId: actorId,
           },
           select: { id: true },
@@ -122,30 +133,54 @@ export class InvitacionesService {
     return invitacion;
   }
 
+  listar(negocioId: string) {
+    return this.prisma
+      .deEmpresa(negocioId)
+      .invitacion.findMany({
+        orderBy: { enviadaEn: 'desc' },
+        select: DATOS_INVITACION,
+      })
+      .then((invitaciones) => invitaciones.map(aInvitacion));
+  }
+
   // Manda un enlace nuevo, con otras 72 horas; el anterior deja de funcionar.
+  // Una vencida vuelve a quedar pendiente.
   async reenviar(negocioId: string, actorId: string, id: string) {
-    const db = this.prisma.deEmpresa(negocioId);
-    const actual = await db.invitacion.findUnique({
-      where: { id },
-      select: { email: true, estado: true, rolId: true },
-    });
-    if (!actual) throw new NotFoundException('No existe esa invitación');
-    await this.exigirRolNoSuperior(negocioId, actorId, actual.rolId);
+    const actual = await this.buscar(negocioId, id);
+    await this.exigirRolNoSuperior(negocioId, actorId, actual.rol.id);
     await this.exigirCorreoDisponible(actual.email);
 
     const { token, tokenHash } = crearToken();
-    const { count } = await db.invitacion.updateMany({
-      where: { id, estado: 'PENDIENTE' },
-      data: { tokenHash, expiraEn: vencimiento() },
-    });
-    if (count === 0) {
-      throw new ConflictException('Esa invitación ya no está pendiente');
-    }
-    const invitacion = aInvitacion(
-      await db.invitacion.findUniqueOrThrow({
-        where: { id },
-        select: DATOS_INVITACION,
-      }),
+    // Con conCupo, igual que al crearla: no quedan dos pendientes para el mismo
+    // correo.
+    const invitacion = await this.control.conCupo(
+      negocioId,
+      cupos(actual.rol),
+      async (tx) => {
+        const otra = await tx.invitacion.findFirst({
+          where: {
+            id: { not: id },
+            email: actual.email,
+            estado: 'PENDIENTE',
+            expiraEn: { gt: new Date() },
+          },
+          select: DATOS_INVITACION,
+        });
+        if (otra) throw this.yaInvitado(aInvitacion(otra));
+
+        const { count } = await tx.invitacion.updateMany({
+          where: { id, estado: { in: ['PENDIENTE', 'EXPIRADA'] } },
+          data: { estado: 'PENDIENTE', tokenHash, ...envio() },
+        });
+        if (count === 0) {
+          throw new ConflictException(
+            'Solo se puede reenviar una invitación pendiente o expirada',
+          );
+        }
+        return tx.invitacion
+          .findUniqueOrThrow({ where: { id }, select: DATOS_INVITACION })
+          .then(aInvitacion);
+      },
     );
     try {
       await this.enviarEnlace(negocioId, actorId, invitacion, token);
@@ -155,10 +190,46 @@ export class InvitacionesService {
     return invitacion;
   }
 
+  // El enlace deja de funcionar en el momento. La condición sobre el estado se
+  // evalúa al escribir: si justo la aceptaron, no se toca.
+  async revocar(negocioId: string, actorId: string, id: string) {
+    const { rol } = await this.buscar(negocioId, id);
+    await this.exigirRolNoSuperior(
+      negocioId,
+      actorId,
+      rol.id,
+      'No podés revocar una invitación con un rol que tenga más permisos que el tuyo',
+    );
+    const { count } = await this.prisma
+      .deEmpresa(negocioId)
+      .invitacion.updateMany({
+        where: { id, estado: 'PENDIENTE', expiraEn: { gt: new Date() } },
+        data: { estado: 'REVOCADA' },
+      });
+    const invitacion = await this.buscar(negocioId, id);
+    if (count === 0) {
+      throw new ConflictException(
+        invitacion.estado === 'ACEPTADA'
+          ? 'Esa invitación ya fue aceptada. Para quitarle el acceso, desactivá el usuario.'
+          : 'Solo se puede revocar una invitación pendiente',
+      );
+    }
+    return invitacion;
+  }
+
+  private async buscar(negocioId: string, id: string) {
+    const invitacion = await this.prisma
+      .deEmpresa(negocioId)
+      .invitacion.findUnique({ where: { id }, select: DATOS_INVITACION });
+    if (!invitacion) throw new NotFoundException('No existe esa invitación');
+    return aInvitacion(invitacion);
+  }
+
   private async exigirRolNoSuperior(
     negocioId: string,
     actorId: string,
     rolId: string,
+    mensaje = 'No podés invitar con un rol que tenga más permisos que el tuyo',
   ) {
     const [{ permisos: propios }, delRol] = await Promise.all([
       this.permisos.delUsuario(actorId),
@@ -169,9 +240,7 @@ export class InvitacionesService {
     ]);
     const codigos: string[] = propios;
     if (delRol.every(({ permiso }) => codigos.includes(permiso.codigo))) return;
-    throw new ForbiddenException(
-      'No podés invitar con un rol que tenga más permisos que el tuyo',
-    );
+    throw new ForbiddenException(mensaje);
   }
 
   // Un administrador accede a todas: si no se eligió ninguna queda la

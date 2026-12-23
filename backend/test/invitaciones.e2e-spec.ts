@@ -32,6 +32,19 @@ describe('Invitación de usuarios por correo (e2e)', () => {
       .post(`/api/${url}`)
       .set('Authorization', `Bearer ${token}`)
       .send(datos);
+  const listar = (token = dueno) =>
+    request(app.getHttpServer())
+      .get('/api/invitaciones')
+      .set('Authorization', `Bearer ${token}`);
+  const consultar = (token: string) =>
+    request(app.getHttpServer())
+      .post('/api/invitaciones/consulta')
+      .send({ token });
+  const vencer = (id: string) =>
+    prisma.invitacion.update({
+      where: { id },
+      data: { expiraEn: new Date(Date.now() - 1000) },
+    });
   const registrar = async (nombre: string) => {
     const email = `${nombre}${DOMINIO}`;
     await request(app.getHttpServer())
@@ -265,7 +278,7 @@ describe('Invitación de usuarios por correo (e2e)', () => {
     ]);
   });
 
-  it('solo reenvía las pendientes', async () => {
+  it('no reenvía una revocada ni una que no existe', async () => {
     const { body } = await invitar().expect(201);
     await prisma.invitacion.update({
       where: { id: body.id },
@@ -274,6 +287,124 @@ describe('Invitación de usuarios por correo (e2e)', () => {
     await post(dueno, `invitaciones/${body.id}/reenvio`).expect(409);
     await post(dueno, 'invitaciones/no-es-un-id/reenvio').expect(404);
     expect(enviar).toHaveBeenCalledTimes(1);
+  });
+
+  it('lista las enviadas con su estado, fecha de envío y quién invitó', async () => {
+    const ids: Record<string, string> = {};
+    for (const nombre of ['pendiente', 'aceptada', 'vencida', 'revocada']) {
+      const { body } = await invitar({ email: `${nombre}${DOMINIO}` }).expect(
+        201,
+      );
+      ids[nombre] = body.id;
+    }
+    await request(app.getHttpServer())
+      .post('/api/invitaciones/aceptacion/cuenta-nueva')
+      .send({ token: tokenDelCorreo(1), nombre: 'Ana', password })
+      .expect(201);
+    await vencer(ids.vencida);
+    await post(dueno, `invitaciones/${ids.revocada}/revocacion`).expect(200);
+
+    const { body } = await listar().expect(200);
+    // La última enviada va primero.
+    expect(
+      body.map((i: { email: string; estado: string }) => [i.email, i.estado]),
+    ).toEqual([
+      [`revocada${DOMINIO}`, 'REVOCADA'],
+      [`vencida${DOMINIO}`, 'EXPIRADA'],
+      [`aceptada${DOMINIO}`, 'ACEPTADA'],
+      [`pendiente${DOMINIO}`, 'PENDIENTE'],
+    ]);
+    expect(body[3]).toMatchObject({
+      rol: { nombre: 'Empleado' },
+      invitadoPor: { nombre: 'dueno' },
+    });
+    expect(Date.now() - Date.parse(body[3].enviadaEn)).toBeLessThan(HORA);
+    for (const { tokenHash } of await invitaciones()) {
+      expect(JSON.stringify(body)).not.toContain(tokenHash);
+    }
+  });
+
+  it('al reenviar una vencida vuelve a quedar pendiente con otro enlace', async () => {
+    // Vencida por fecha, y también ya marcada como expirada en la base.
+    for (const estado of ['PENDIENTE', 'EXPIRADA'] as const) {
+      const email = `${estado.toLowerCase()}${DOMINIO}`;
+      const { body } = await invitar({ email }).expect(201);
+      const anterior = tokenDelCorreo(enviar.mock.calls.length - 1);
+      const hace4Dias = new Date(Date.now() - 96 * HORA);
+      await prisma.invitacion.update({
+        where: { id: body.id },
+        data: {
+          estado,
+          enviadaEn: hace4Dias,
+          expiraEn: new Date(hace4Dias.getTime() + 72 * HORA),
+        },
+      });
+
+      const res = await post(dueno, `invitaciones/${body.id}/reenvio`).expect(
+        200,
+      );
+      expect(res.body.estado).toBe('PENDIENTE');
+      expect(Date.now() - Date.parse(res.body.enviadaEn)).toBeLessThan(HORA);
+      await consultar(anterior).expect(410);
+      await consultar(tokenDelCorreo(enviar.mock.calls.length - 1)).expect(200);
+    }
+  });
+
+  it('no reenvía una vencida si ya hay otra pendiente para ese correo', async () => {
+    const { body: vencida } = await invitar().expect(201);
+    await vencer(vencida.id);
+    const { body: nueva } = await invitar().expect(201);
+    const res = await post(dueno, `invitaciones/${vencida.id}/reenvio`).expect(
+      409,
+    );
+    expect(res.body).toMatchObject({
+      codigo: 'INVITACION_PENDIENTE',
+      invitacion: { id: nueva.id },
+    });
+    expect(enviar).toHaveBeenCalledTimes(2);
+  });
+
+  it('al revocar una pendiente el enlace deja de funcionar y se puede invitar de nuevo', async () => {
+    const { body } = await invitar().expect(201);
+    await consultar(tokenDelCorreo(0)).expect(200);
+    const res = await post(dueno, `invitaciones/${body.id}/revocacion`).expect(
+      200,
+    );
+    expect(res.body).toMatchObject({ id: body.id, estado: 'REVOCADA' });
+
+    expect((await consultar(tokenDelCorreo(0)).expect(410)).body.codigo).toBe(
+      'INVITACION_REVOCADA',
+    );
+    await request(app.getHttpServer())
+      .post('/api/invitaciones/aceptacion/cuenta-nueva')
+      .send({ token: tokenDelCorreo(0), nombre: 'Ana', password })
+      .expect(410);
+    await post(dueno, `invitaciones/${body.id}/revocacion`).expect(409);
+    await invitar().expect(201);
+  });
+
+  it('no se puede revocar una aceptada ni una vencida', async () => {
+    const { body: aceptada } = await invitar().expect(201);
+    await request(app.getHttpServer())
+      .post('/api/invitaciones/aceptacion/cuenta-nueva')
+      .send({ token: tokenDelCorreo(0), nombre: 'Ana', password })
+      .expect(201);
+    const res = await post(
+      dueno,
+      `invitaciones/${aceptada.id}/revocacion`,
+    ).expect(409);
+    expect(res.body.message).toBe(
+      'Esa invitación ya fue aceptada. Para quitarle el acceso, desactivá el usuario.',
+    );
+    await post(dueno, `invitaciones/${aceptada.id}/reenvio`).expect(409);
+
+    const email = `vencida${DOMINIO}`;
+    const { body: vencida } = await invitar({ email }).expect(201);
+    await vencer(vencida.id);
+    await post(dueno, `invitaciones/${vencida.id}/revocacion`).expect(409);
+    await post(dueno, 'invitaciones/no-es-un-id/revocacion').expect(404);
+    const estados = (await invitaciones()).map((i) => i.estado);
+    expect(estados).toEqual(['ACEPTADA', 'PENDIENTE']);
   });
 
   it('nadie invita con un rol que tenga más permisos que el propio', async () => {
@@ -317,13 +448,22 @@ describe('Invitación de usuarios por correo (e2e)', () => {
       'No podés invitar con un rol que tenga más permisos que el tuyo',
     );
     await post(admin, `invitaciones/${id}/reenvio`).expect(403);
+    await post(admin, `invitaciones/${id}/revocacion`).expect(403);
     await invitar({ email, rolId: roles.EMPLEADO }, admin).expect(201);
   });
 
-  it('sin permiso para gestionar usuarios no se puede invitar', async () => {
+  it('sin permiso para gestionar usuarios no se puede invitar ni ver las invitaciones', async () => {
     const encargado = await crearUsuario('encargado', 'ENCARGADO');
-    const res = await invitar({}, encargado).expect(403);
-    expect(res.body.codigo).toBe('SIN_PERMISO');
+    const { body } = await invitar().expect(201);
+    for (const pedido of [
+      invitar({}, encargado),
+      listar(encargado),
+      post(encargado, `invitaciones/${body.id}/reenvio`),
+      post(encargado, `invitaciones/${body.id}/revocacion`),
+    ]) {
+      const res = await pedido.expect(403);
+      expect(res.body.codigo).toBe('SIN_PERMISO');
+    }
   });
 
   it('solo está disponible en el plan Completo', async () => {
@@ -336,6 +476,8 @@ describe('Invitación de usuarios por correo (e2e)', () => {
         planRequerido: { codigo: 'COMPLETO' },
       });
       await post(dueno, `invitaciones/${body.id}/reenvio`).expect(403);
+      await post(dueno, `invitaciones/${body.id}/revocacion`).expect(403);
+      await listar().expect(403);
     }
     expect(enviar).toHaveBeenCalledTimes(1);
   });
@@ -358,6 +500,8 @@ describe('Invitación de usuarios por correo (e2e)', () => {
     await invitar({ email, sucursalIds: [ajena.id] }).expect(400);
     await invitar({ email, rolId: rolAjeno.id }).expect(404);
     await post(otro, `invitaciones/${body.id}/reenvio`).expect(404);
+    await post(otro, `invitaciones/${body.id}/revocacion`).expect(404);
+    expect((await listar(otro).expect(200)).body).toEqual([]);
 
     // La base tampoco lo permite.
     await expect(
