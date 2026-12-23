@@ -1,4 +1,3 @@
-import { createHash, randomBytes } from 'node:crypto';
 import { GoneException, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { hash } from 'bcrypt';
@@ -7,11 +6,9 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { BCRYPT_ROUNDS } from './auth.service.js';
 import { RecuperacionDto } from './dto/recuperacion.dto.js';
 import { RestablecimientoDto } from './dto/restablecimiento.dto.js';
+import { crearToken, hashToken } from './token-enlace.js';
 
 const MINUTOS_VALIDEZ = 30;
-
-const hashToken = (token: string) =>
-  createHash('sha256').update(token).digest('hex');
 
 @Injectable()
 export class RecuperacionService {
@@ -74,11 +71,11 @@ export class RecuperacionService {
     await this.prisma.recuperacionPassword.deleteMany({
       where: { usuarioId: usuario.id, expiraEn: { lte: new Date(ahora) } },
     });
-    const token = randomBytes(32).toString('base64url');
+    const { token, tokenHash } = crearToken();
     await this.prisma.recuperacionPassword.create({
       data: {
         usuarioId: usuario.id,
-        tokenHash: hashToken(token),
+        tokenHash,
         expiraEn: new Date(ahora + MINUTOS_VALIDEZ * 60_000),
       },
     });

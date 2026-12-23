@@ -55,7 +55,7 @@ const correoEnUso = (error: unknown) =>
   error.code === 'P2002';
 
 // Ocupa un usuario, y un administrador si el rol lo es.
-const cupos = (rol: { esAdministrador: boolean }): Recurso[] =>
+export const cupos = (rol: { esAdministrador: boolean }): Recurso[] =>
   rol.esAdministrador ? ['usuarios', 'administradores'] : ['usuarios'];
 
 @Injectable()
@@ -331,7 +331,7 @@ export class UsuariosService {
   }
 
   // El rol tiene que ser de la empresa, no el del Dueño y estar en el plan.
-  private async rolAsignable(negocioId: string, rolId: string) {
+  async rolAsignable(negocioId: string, rolId: string) {
     const rol = await this.prisma.deEmpresa(negocioId).rol.findUnique({
       where: { id: rolId },
       select: { id: true, clave: true, esAdministrador: true },

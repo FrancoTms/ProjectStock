@@ -5,6 +5,8 @@ import { Fragment, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { Link } from 'react-router-dom'
 import { z } from 'zod'
+import { AvisoError, MensajeCampo } from '@/components/AvisosFormulario'
+import { InvitarUsuario } from '@/components/InvitarUsuario'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
@@ -90,28 +92,6 @@ const nuevoSchema = datosSchema.extend({
 })
 
 type NuevoForm = DatosUsuario & { password: string; rolId: string }
-
-function MensajeCampo({ error, ayuda }: { error?: string; ayuda?: string }) {
-  if (error) return <p className="text-sm text-destructive">{error}</p>
-  return ayuda ? <p className="text-sm text-muted-foreground">{ayuda}</p> : null
-}
-
-// Si el rechazo es del plan, además del mensaje se ofrece mejorarlo.
-function AvisoError({ error, generico }: { error: unknown; generico: string }) {
-  return (
-    <p role="alert" className="text-destructive">
-      {mensajeDeError(error, generico)}
-      {esRechazoDelPlan(error) && (
-        <>
-          {' '}
-          <Link to="/planes" className="underline">
-            Ver planes
-          </Link>
-        </>
-      )}
-    </p>
-  )
-}
 
 const refrescar = (queryClient: ReturnType<typeof useQueryClient>) => {
   void queryClient.invalidateQueries({ queryKey: ['usuarios'] })
@@ -694,6 +674,7 @@ function MatrizPermisos({ roles }: { roles: Rol[] }) {
 }
 
 export function UsuariosPage() {
+  const { puede } = usePermisos()
   const yo = useQuery({
     queryKey: ['usuario'],
     queryFn: async () => (await api.get<Usuario>('/auth/me')).data,
@@ -710,6 +691,7 @@ export function UsuariosPage() {
       {roles.data && (
         <>
           <TablaUsuarios yo={yo.data?.id} roles={roles.data} />
+          {puede('usuarios.gestionar') && <InvitarUsuario roles={roles.data} />}
           <MatrizPermisos roles={roles.data} />
         </>
       )}

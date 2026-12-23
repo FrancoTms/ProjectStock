@@ -199,11 +199,19 @@ Table invitaciones {
   negocio_id varchar [not null, ref: > negocios.id]
   email varchar [not null]
   rol_id varchar [not null, ref: > roles.id, note: 'FK compuesta con negocio_id: el rol es del mismo negocio']
-  sucursal_id varchar [ref: > sucursales.id]
-  token_hash varchar [unique, not null]
+  token_hash varchar [unique, not null, note: 'solo el hash; el token va en el enlace del correo']
   estado estado_invitacion [default: 'PENDIENTE']
   expira_en datetime [not null]
   invitado_por_id varchar [ref: > usuarios.id, note: 'null = alta hecha por StockAI']
+}
+
+Table invitaciones_sucursales {
+  invitacion_id varchar [not null, ref: > invitaciones.id, note: 'FK compuesta con negocio_id']
+  sucursal_id varchar [not null, ref: > sucursales.id, note: 'FK compuesta con negocio_id: la sucursal es del mismo negocio']
+  negocio_id varchar [not null]
+  indexes {
+    (invitacion_id, sucursal_id) [pk]
+  }
 }
 
 Table auditoria {
@@ -479,6 +487,7 @@ TableGroup administracion [color: #2563EB] {
   permisos
   roles_permisos
   invitaciones
+  invitaciones_sucursales
   auditoria
 }
 

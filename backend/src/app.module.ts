@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { AppController } from './app.controller.js';
 import { AuthModule } from './auth/auth.module.js';
 import { EmpresasModule } from './empresas/empresas.module.js';
+import { InvitacionesModule } from './invitaciones/invitaciones.module.js';
 import { PerfilModule } from './perfil/perfil.module.js';
 import { PlanesModule } from './planes/planes.module.js';
 import { PlataformaModule } from './plataforma/plataforma.module.js';
@@ -19,6 +20,7 @@ import { ConfigModule } from '@nestjs/config';
     PlanesModule,
     EmpresasModule,
     UsuariosModule,
+    InvitacionesModule,
     SucursalesModule,
     PlataformaModule,
   ],
