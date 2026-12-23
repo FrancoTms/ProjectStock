@@ -2,16 +2,22 @@ import {
   BadRequestException,
   ConflictException,
   Injectable,
+  NotFoundException,
+  PayloadTooLargeException,
 } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client.js';
 import { prepararRolesDeSistema } from '../permisos/roles-de-sistema.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { formatearCuit } from './cuit.js';
 import { CrearEmpresaDto } from './dto/crear-empresa.dto.js';
+import { EditarEmpresaDto } from './dto/editar-empresa.dto.js';
+import { MENSAJE_LOGO_GRANDE, tipoDeImagen } from './logo.js';
 
 // Toda empresa arranca con este plan. Uno superior queda solicitado hasta que
 // StockAI lo active (HU-01-36).
 const PLAN_INICIAL = 'BASICO';
 const NOMBRE_SUCURSAL_PRINCIPAL = 'Casa central';
+export const LOGO_MAXIMO = 1024 * 1024;
 
 const RESUMEN_PLAN = { codigo: true, nombre: true } satisfies Prisma.PlanSelect;
 
@@ -25,6 +31,18 @@ const DATOS_EMPRESA = {
       planSolicitado: { select: RESUMEN_PLAN },
     },
   },
+} satisfies Prisma.NegocioSelect;
+
+// Lo que se ve y edita en Ajustes (HU-01-18).
+const DATOS_AJUSTES = {
+  nombre: true,
+  razonSocial: true,
+  cuit: true,
+  condicionIva: true,
+  email: true,
+  telefono: true,
+  logoTipo: true,
+  actualizadoEn: true,
 } satisfies Prisma.NegocioSelect;
 
 const yaTieneEmpresa = () =>
@@ -107,5 +125,56 @@ export class EmpresasService {
       select: DATOS_EMPRESA,
     });
     return { empresa };
+  }
+
+  async datos(negocioId: string) {
+    const { logoTipo, ...datos } = await this.prisma.negocio.findUniqueOrThrow({
+      where: { id: negocioId },
+      select: DATOS_AJUSTES,
+    });
+    return { ...datos, tieneLogo: logoTipo !== null };
+  }
+
+  async editar(negocioId: string, { cuit, ...dto }: EditarEmpresaDto) {
+    await this.prisma.negocio.update({
+      where: { id: negocioId },
+      data: { ...dto, cuit: cuit ? formatearCuit(cuit) : cuit },
+    });
+    return this.datos(negocioId);
+  }
+
+  async guardarLogo(negocioId: string, archivo: Buffer | undefined) {
+    if (!archivo?.length) throw new BadRequestException('Elegí una imagen');
+    if (archivo.length > LOGO_MAXIMO) {
+      throw new PayloadTooLargeException(MENSAJE_LOGO_GRANDE);
+    }
+    // Por el contenido, no por el nombre ni el tipo que manda el navegador.
+    const tipo = tipoDeImagen(archivo);
+    if (!tipo) {
+      throw new BadRequestException('El logo tiene que ser PNG, JPG o WebP');
+    }
+    await this.prisma.negocio.update({
+      where: { id: negocioId },
+      data: { logo: new Uint8Array(archivo), logoTipo: tipo },
+    });
+    return this.datos(negocioId);
+  }
+
+  async borrarLogo(negocioId: string) {
+    await this.prisma.negocio.update({
+      where: { id: negocioId },
+      data: { logo: null, logoTipo: null },
+    });
+  }
+
+  async logo(negocioId: string) {
+    const { logo, logoTipo } = await this.prisma.negocio.findUniqueOrThrow({
+      where: { id: negocioId },
+      select: { logo: true, logoTipo: true },
+    });
+    if (!logo || !logoTipo) {
+      throw new NotFoundException('La empresa no tiene logo');
+    }
+    return { logo: Buffer.from(logo), tipo: logoTipo };
   }
 }

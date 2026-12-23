@@ -4,7 +4,7 @@ import { Link, Outlet } from 'react-router-dom'
 import { MenuLateral } from '@/components/menu/MenuLateral'
 import { MenuUsuario } from '@/components/menu/MenuUsuario'
 import { Button } from '@/components/ui/button'
-import { useEmpresaActual } from '@/lib/empresa'
+import { useEmpresaActual, useLogoEmpresa } from '@/lib/empresa'
 import { useUsuarioActual } from '@/lib/usuario'
 import { cn } from '@/lib/utils'
 
@@ -24,6 +24,7 @@ export function Layout() {
   const [abierto, setAbierto] = useState(false)
   const usuario = useUsuarioActual()
   const empresa = useEmpresaActual(!!usuario.data?.negocioId)
+  const logo = useLogoEmpresa(!!usuario.data?.negocioId)
 
   const alternarMinimizado = () => {
     const nuevo = !minimizado
@@ -102,6 +103,9 @@ export function Layout() {
           >
             <Menu />
           </Button>
+          {logo.data && (
+            <img src={logo.data} alt="" className="size-8 shrink-0 rounded object-contain" />
+          )}
           <div className="min-w-0 flex-1 truncate text-sm">
             {empresa.data && (
               <>
