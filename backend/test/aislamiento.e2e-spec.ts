@@ -23,6 +23,7 @@ import {
 } from './../src/prisma/prisma.service.js';
 import { borrarEmpresas } from './borrar-empresas.js';
 import { borrarUsuarios } from './borrar-usuarios.js';
+import { verificarCorreo } from './verificar-correo.js';
 
 type Datos = { nombre: string; negocioId: string };
 
@@ -113,6 +114,7 @@ describe('Aislamiento de datos entre empresas (e2e)', () => {
       .post('/api/auth/registro')
       .send({ nombre, email, password })
       .expect(201);
+    await verificarCorreo(prisma, email);
     const res = await servidor()
       .post('/api/auth/login')
       .send({ email, password })

@@ -26,7 +26,7 @@ const campos = [
 export function LoginPage() {
   const { state } = useLocation()
   const aviso = state?.registrado
-    ? 'Tu cuenta se creó correctamente. Ya podés iniciar sesión.'
+    ? 'Tu cuenta se creó correctamente. Te enviamos un enlace para verificar tu correo. Ya podés iniciar sesión.'
     : state?.restablecida && 'Tu contraseña se cambió correctamente. Ya podés iniciar sesión.'
   const token = useToken()
   const expirada = useSesionExpirada()

@@ -13,6 +13,7 @@ import { EmpresaGuard } from './empresa.guard.js';
 import { RecuperacionService } from './recuperacion.service.js';
 import { SesionGuard } from './sesion.guard.js';
 import { SesionesService } from './sesiones.service.js';
+import { VerificacionService } from './verificacion.service.js';
 
 @Module({
   imports: [
@@ -33,6 +34,7 @@ import { SesionesService } from './sesiones.service.js';
     AuthService,
     SesionesService,
     RecuperacionService,
+    VerificacionService,
     // En este orden: la contraseña pendiente, la empresa y el rol salen de la sesión.
     { provide: APP_GUARD, useClass: SesionGuard },
     { provide: APP_GUARD, useClass: CambioPasswordGuard },
@@ -40,7 +42,8 @@ import { SesionesService } from './sesiones.service.js';
     { provide: APP_GUARD, useClass: PermisosGuard },
   ],
   // El panel de StockAI firma sus propias sesiones con la misma clave. Quien
-  // acepta una invitación entra sin pasar por el login (HU-01-11).
-  exports: [JwtModule, SesionesService],
+  // acepta una invitación entra sin pasar por el login (HU-01-11). Al cambiar el
+  // correo desde el perfil hay que verificar el nuevo (HU-01-14).
+  exports: [JwtModule, SesionesService, VerificacionService],
 })
 export class AuthModule {}

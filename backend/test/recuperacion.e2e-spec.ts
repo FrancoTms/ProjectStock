@@ -59,6 +59,7 @@ describe('Recuperación y restablecimiento de contraseña (e2e)', () => {
     enviar.mockResolvedValue();
     await limpiar();
     await post('registro', { nombre: 'Ana', email, password }).expect(201);
+    enviar.mockClear(); // el de verificación del registro
   });
 
   afterAll(async () => {

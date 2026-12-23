@@ -7,6 +7,7 @@ import { cargarPlanes } from './../src/planes/cargar-planes.js';
 import { PrismaService } from './../src/prisma/prisma.service.js';
 import { borrarEmpresas } from './borrar-empresas.js';
 import { borrarUsuarios } from './borrar-usuarios.js';
+import { verificarCorreo } from './verificar-correo.js';
 
 // Una imagen PNG de 1x1.
 const PNG = Buffer.from(
@@ -42,6 +43,7 @@ describe('Datos de la empresa (e2e)', () => {
       .post('/api/auth/registro')
       .send({ nombre, email, password })
       .expect(201);
+    await verificarCorreo(prisma, email);
     const res = await servidor()
       .post('/api/auth/login')
       .send({ email, password })

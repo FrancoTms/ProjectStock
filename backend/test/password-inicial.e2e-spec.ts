@@ -7,6 +7,7 @@ import { cargarPlanes } from './../src/planes/cargar-planes.js';
 import { PrismaService } from './../src/prisma/prisma.service.js';
 import { borrarEmpresas } from './borrar-empresas.js';
 import { borrarUsuarios } from './borrar-usuarios.js';
+import { verificarCorreo } from './verificar-correo.js';
 
 describe('Cambio obligatorio de contraseña inicial (e2e)', () => {
   let app: INestApplication<App>;
@@ -84,6 +85,7 @@ describe('Cambio obligatorio de contraseña inicial (e2e)', () => {
       .post('/api/auth/registro')
       .send({ nombre: 'dueno', email: `dueno${DOMINIO}`, password })
       .expect(201);
+    await verificarCorreo(prisma, `dueno${DOMINIO}`);
     dueno = (await login('dueno', password)).body.token;
     const res = await como(dueno)
       .post('/empresas')
@@ -119,6 +121,8 @@ describe('Cambio obligatorio de contraseña inicial (e2e)', () => {
     // Puede ver su cuenta.
     const me = await como(token).get('/auth/me').expect(200);
     expect(me.body.passwordInicial).toBe(true);
+    // El correo lo definió el administrador: no se pide verificarlo.
+    expect(me.body.emailVerificado).toBe(true);
     await como(token).get('/perfil').expect(200);
   });
 

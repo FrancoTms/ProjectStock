@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import { compare, hash } from 'bcrypt';
 import { BCRYPT_ROUNDS } from '../auth/auth.service.js';
+import { VerificacionService } from '../auth/verificacion.service.js';
 import { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { ActualizarPerfilDto } from './dto/actualizar-perfil.dto.js';
@@ -27,7 +28,10 @@ const soloElAdministrador = () =>
 
 @Injectable()
 export class PerfilService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly verificacion: VerificacionService,
+  ) {}
 
   obtener(usuarioId: string) {
     return this.prisma.usuario.findUniqueOrThrow({
@@ -37,15 +41,23 @@ export class PerfilService {
   }
 
   async actualizar(usuarioId: string, dto: ActualizarPerfilDto) {
-    if (dto.email !== undefined && (await this.esCompartida(usuarioId))) {
-      throw soloElAdministrador();
-    }
+    const cambiaCorreo =
+      dto.email !== undefined &&
+      (await this.esOtroCorreo(usuarioId, dto.email));
     try {
-      return await this.prisma.usuario.update({
+      const perfil = await this.prisma.usuario.update({
         where: { id: usuarioId },
-        data: dto,
+        data: {
+          nombre: dto.nombre,
+          apellido: dto.apellido,
+          email: dto.email,
+          // El correo nuevo hay que verificarlo (HU-01-14).
+          emailVerificado: cambiaCorreo ? false : undefined,
+        },
         select: DATOS_PERFIL,
       });
+      if (cambiaCorreo) this.verificacion.reenviarSinEsperar(usuarioId);
+      return perfil;
     } catch (error) {
       // Igual que en el registro: la unicidad del correo la asegura el índice.
       if (
@@ -95,12 +107,13 @@ export class PerfilService {
     ]);
   }
 
-  // La cuenta del plan Intermedio que comparte todo el personal (HU-01-08).
-  private async esCompartida(usuarioId: string) {
-    const { esCompartida } = await this.prisma.usuario.findUniqueOrThrow({
+  // La cuenta que comparte todo el personal no puede cambiarlo (HU-01-08).
+  private async esOtroCorreo(usuarioId: string, email: string) {
+    const actual = await this.prisma.usuario.findUniqueOrThrow({
       where: { id: usuarioId },
-      select: { esCompartida: true },
+      select: { email: true, esCompartida: true },
     });
-    return esCompartida;
+    if (actual.esCompartida) throw soloElAdministrador();
+    return actual.email !== email;
   }
 }

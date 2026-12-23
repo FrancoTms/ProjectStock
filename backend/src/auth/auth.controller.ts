@@ -4,12 +4,14 @@ import { LoginDto } from './dto/login.dto.js';
 import { RecuperacionDto } from './dto/recuperacion.dto.js';
 import { RegistroDto } from './dto/registro.dto.js';
 import { RestablecimientoDto } from './dto/restablecimiento.dto.js';
+import { VerificacionDto } from './dto/verificacion.dto.js';
 import { Publica } from './publica.decorator.js';
 import { RecuperacionService } from './recuperacion.service.js';
 import { SesionActual } from './sesion-actual.decorator.js';
 import { type SesionActiva, SesionesService } from './sesiones.service.js';
 import { SinCambioPassword } from './sin-cambio-password.decorator.js';
 import { SinEmpresa } from './sin-empresa.decorator.js';
+import { VerificacionService } from './verificacion.service.js';
 
 @SinEmpresa()
 @Controller('auth')
@@ -18,6 +20,7 @@ export class AuthController {
     private readonly auth: AuthService,
     private readonly sesiones: SesionesService,
     private readonly recuperacion: RecuperacionService,
+    private readonly verificacion: VerificacionService,
   ) {}
 
   @Publica()
@@ -46,6 +49,20 @@ export class AuthController {
   @HttpCode(204)
   restablecer(@Body() dto: RestablecimientoDto) {
     return this.recuperacion.restablecer(dto);
+  }
+
+  // Público: el enlace puede abrirse en un dispositivo sin sesión.
+  @Publica()
+  @Post('verificacion')
+  @HttpCode(204)
+  verificar(@Body() { token }: VerificacionDto) {
+    return this.verificacion.verificar(token);
+  }
+
+  @Post('verificacion/reenvio')
+  @HttpCode(204)
+  reenviarVerificacion(@SesionActual() sesion: SesionActiva) {
+    return this.verificacion.reenviar(sesion.usuario.id);
   }
 
   @SinCambioPassword()

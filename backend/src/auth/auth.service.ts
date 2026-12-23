@@ -11,6 +11,7 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { LoginDto } from './dto/login.dto.js';
 import { RegistroDto } from './dto/registro.dto.js';
 import { SesionesService } from './sesiones.service.js';
+import { nuevoEnlace, VerificacionService } from './verificacion.service.js';
 
 export const BCRYPT_ROUNDS = 12;
 // También los usa el ingreso al panel de StockAI (HU-01-35).
@@ -36,17 +37,30 @@ export class AuthService {
     private readonly prisma: PrismaService,
     private readonly sesiones: SesionesService,
     private readonly planes: PlanesService,
+    private readonly verificacion: VerificacionService,
   ) {}
 
   async registrar({ nombre, email, password, plan }: RegistroDto) {
     const planElegidoId = plan ? await this.planes.idPorCodigo(plan) : null;
     const passwordHash = await hash(password, BCRYPT_ROUNDS);
 
+    const { token, datos } = nuevoEnlace(email);
+
     try {
-      return await this.prisma.usuario.create({
-        data: { nombre, email, passwordHash, planElegidoId },
+      const usuario = await this.prisma.usuario.create({
+        data: {
+          nombre,
+          email,
+          passwordHash,
+          planElegidoId,
+          verificaciones: { create: datos },
+        },
         select: { id: true, nombre: true, email: true, creadoEn: true },
       });
+      // No espera al envío: si el correo falla, la cuenta ya existe y puede
+      // pedir otro enlace.
+      this.verificacion.enviarSinEsperar(email, token);
+      return usuario;
     } catch (error) {
       // La unicidad la garantiza el índice de la base, así también quedan
       // cubiertos dos registros simultáneos con el mismo correo.
@@ -103,6 +117,7 @@ export class AuthService {
         negocioId: usuario.negocioId,
         esCompartida: usuario.esCompartida,
         passwordInicial: usuario.passwordInicial,
+        emailVerificado: usuario.emailVerificado,
       },
     };
   }

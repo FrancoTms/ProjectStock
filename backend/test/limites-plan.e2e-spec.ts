@@ -22,6 +22,7 @@ import { RequiereFuncion } from './../src/planes/requiere-funcion.decorator.js';
 import { PrismaService } from './../src/prisma/prisma.service.js';
 import { borrarEmpresas } from './borrar-empresas.js';
 import { borrarUsuarios } from './borrar-usuarios.js';
+import { verificarCorreo } from './verificar-correo.js';
 
 class SinPermisoGuard implements CanActivate {
   canActivate(): boolean {
@@ -131,6 +132,7 @@ describe('Control de límites y funciones por plan (e2e)', () => {
       .post('/api/auth/registro')
       .send({ nombre: 'Ana', email, password })
       .expect(201);
+    await verificarCorreo(prisma, email);
     token = (
       await servidor()
         .post('/api/auth/login')

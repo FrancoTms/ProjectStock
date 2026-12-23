@@ -83,7 +83,8 @@ export const esRechazoDelPlan = (error: unknown) =>
 export const mensajeDeError = (error: unknown, generico: string) => {
   if (isAxiosError<{ message?: unknown }>(error)) {
     const { message } = error.response?.data ?? {}
-    if (error.response!.status < 500) {
+    // Sin respuesta (se cortó la conexión) va el genérico.
+    if (error.response && error.response.status < 500) {
       if (typeof message === 'string') return message
       // Los errores de validación llegan como lista.
       if (Array.isArray(message) && typeof message[0] === 'string') return message[0]

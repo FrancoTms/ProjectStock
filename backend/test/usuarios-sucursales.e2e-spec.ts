@@ -8,6 +8,7 @@ import { PrismaService } from './../src/prisma/prisma.service.js';
 import { AccesoSucursalesService } from './../src/sucursales/acceso-sucursales.service.js';
 import { borrarEmpresas } from './borrar-empresas.js';
 import { borrarUsuarios } from './borrar-usuarios.js';
+import { verificarCorreo } from './verificar-correo.js';
 
 describe('Usuarios por sucursal (e2e)', () => {
   let app: INestApplication<App>;
@@ -92,6 +93,7 @@ describe('Usuarios por sucursal (e2e)', () => {
       .post('/api/auth/registro')
       .send({ nombre: 'Dueño', email, password })
       .expect(201);
+    await verificarCorreo(prisma, email);
     dueno = await ingresar(email);
     const res = await como(dueno)
       .post('/api/empresas')
@@ -202,6 +204,7 @@ describe('Usuarios por sucursal (e2e)', () => {
       .post('/api/auth/registro')
       .send({ nombre: 'Otro', email, password })
       .expect(201);
+    await verificarCorreo(prisma, email);
     const otra = await como(await ingresar(email))
       .post('/api/empresas')
       .send({ nombre: `Otra${SUFIJO}`, plan: 'BASICO' })
