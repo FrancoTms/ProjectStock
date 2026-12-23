@@ -12,6 +12,8 @@ import { LoginPage } from '@/pages/LoginPage'
 import { PanelPage } from '@/pages/PanelPage'
 import { PerfilPage } from '@/pages/PerfilPage'
 import { PlanesPage } from '@/pages/PlanesPage'
+import { PlataformaLoginPage } from '@/pages/plataforma/PlataformaLoginPage'
+import { PlataformaPage } from '@/pages/plataforma/PlataformaPage'
 import { ProximamentePage } from '@/pages/ProximamentePage'
 import { RecuperarPage } from '@/pages/RecuperarPage'
 import { RegistroPage } from '@/pages/RegistroPage'
@@ -34,6 +36,9 @@ export const router = createBrowserRouter([
   { path: '/login', element: <LoginPage /> },
   { path: '/recuperar', element: <RecuperarPage /> },
   { path: '/restablecer', element: <RestablecerPage /> },
+  // Panel interno del equipo de StockAI, con su propia sesión (HU-01-35).
+  { path: '/plataforma/login', element: <PlataformaLoginPage /> },
+  { path: '/plataforma', element: <PlataformaPage /> },
   {
     element: <RutaProtegida />,
     children: [

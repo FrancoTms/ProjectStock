@@ -296,14 +296,34 @@ model Suscripcion {
 
 // ─── Plataforma (equipo de StockAI) ─────────────
 
+// Equipo de StockAI. Entra a un panel interno separado del de las empresas,
+// con sus propias sesiones (HU-01-35).
 model AdminPlataforma {
-  id            String   @id @default(uuid())
-  email         String   @unique
-  nombre        String
-  passwordHash  String   @map("password_hash")
-  activo        Boolean  @default(true)
-  creadoEn      DateTime @default(now()) @map("creado_en")
-  actualizadoEn DateTime @updatedAt @map("actualizado_en")
+  id               String    @id @default(uuid())
+  email            String    @unique
+  nombre           String
+  passwordHash     String    @map("password_hash")
+  activo           Boolean   @default(true)
+  // Mismo bloqueo por intentos que los usuarios de las empresas (HU-01-02).
+  intentosFallidos Int       @default(0) @map("intentos_fallidos")
+  bloqueadoHasta   DateTime? @map("bloqueado_hasta")
+  ultimoAcceso     DateTime? @map("ultimo_acceso")
+  creadoEn         DateTime  @default(now()) @map("creado_en")
+  actualizadoEn    DateTime  @updatedAt @map("actualizado_en")
+
+  sesiones SesionPlataforma[]
 
   @@map("admins_plataforma")
+}
+
+model SesionPlataforma {
+  id       String   @id @default(uuid())
+  adminId  String   @map("admin_id")
+  expiraEn DateTime @map("expira_en")
+  creadoEn DateTime @default(now()) @map("creado_en")
+
+  admin AdminPlataforma @relation(fields: [adminId], references: [id], onDelete: Cascade)
+
+  @@index([adminId])
+  @@map("sesiones_plataforma")
 }

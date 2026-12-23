@@ -13,12 +13,22 @@ import { RegistroDto } from './dto/registro.dto.js';
 import { SesionesService } from './sesiones.service.js';
 
 export const BCRYPT_ROUNDS = 12;
-const MAX_INTENTOS = 5;
-const MINUTOS_BLOQUEO = 15;
+// También los usa el ingreso al panel de StockAI (HU-01-35).
+export const MAX_INTENTOS = 5;
+export const MINUTOS_BLOQUEO = 15;
 
 // Se compara contra este hash cuando el correo no existe, para que la respuesta
 // tarde lo mismo y no revele qué correos están registrados.
-const HASH_SENUELO = hash('sin-cuenta', BCRYPT_ROUNDS);
+export const HASH_SENUELO = hash('sin-cuenta', BCRYPT_ROUNDS);
+
+export function errorDeBloqueo(hasta?: Date) {
+  const minutos = hasta
+    ? Math.max(1, Math.ceil((hasta.getTime() - Date.now()) / 60_000))
+    : MINUTOS_BLOQUEO;
+  return new ForbiddenException(
+    `Tu cuenta está bloqueada por varios intentos fallidos. Probá de nuevo en ${minutos} ${minutos === 1 ? 'minuto' : 'minutos'}.`,
+  );
+}
 
 @Injectable()
 export class AuthService {
@@ -54,7 +64,7 @@ export class AuthService {
     const usuario = await this.prisma.usuario.findUnique({ where: { email } });
 
     if (usuario?.bloqueadoHasta && usuario.bloqueadoHasta > new Date()) {
-      throw this.errorBloqueo(usuario.bloqueadoHasta);
+      throw errorDeBloqueo(usuario.bloqueadoHasta);
     }
 
     const coincide = await compare(
@@ -82,7 +92,7 @@ export class AuthService {
       },
       data: { intentosFallidos: 0, bloqueadoHasta: null, ultimoAcceso: ahora },
     });
-    if (count === 0) throw this.errorBloqueo();
+    if (count === 0) throw errorDeBloqueo();
 
     return {
       token: await this.sesiones.crear(usuario.id),
@@ -110,15 +120,6 @@ export class AuthService {
       where: { id },
       data: { intentosFallidos: 0, bloqueadoHasta },
     });
-    throw this.errorBloqueo(bloqueadoHasta);
-  }
-
-  private errorBloqueo(hasta?: Date) {
-    const minutos = hasta
-      ? Math.max(1, Math.ceil((hasta.getTime() - Date.now()) / 60_000))
-      : MINUTOS_BLOQUEO;
-    return new ForbiddenException(
-      `Tu cuenta está bloqueada por varios intentos fallidos. Probá de nuevo en ${minutos} ${minutos === 1 ? 'minuto' : 'minutos'}.`,
-    );
+    throw errorDeBloqueo(bloqueadoHasta);
   }
 }
