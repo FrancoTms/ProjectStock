@@ -167,7 +167,7 @@ describe('Mi plan y pedido de un plan superior (e2e)', () => {
       .put('/plan/solicitud')
       .send({ plan: 'BASICO' })
       .expect(400);
-    expect(res.body.message).toContain('solo se puede pedir un plan superior');
+    expect(res.body.message).toContain('Bajar de plan');
     await como(dueno)
       .put('/plan/solicitud')
       .send({ plan: 'PREMIUM' })

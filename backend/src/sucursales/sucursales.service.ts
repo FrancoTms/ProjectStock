@@ -14,6 +14,7 @@ const DATOS_SUCURSAL = {
   telefono: true,
   esPrincipal: true,
   activa: true,
+  soloConsulta: true,
   creadoEn: true,
   // Usuarios activos asignados a la sucursal.
   _count: {

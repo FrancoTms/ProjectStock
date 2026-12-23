@@ -41,14 +41,33 @@ export class MiPlanService {
           solicitadoEn: true,
           plan: { select: PLAN },
           planSolicitado: { select: PLAN },
+          planBaja: { select: PLAN },
+          bajaAplicaEn: true,
+          bajaConservaUsuarios: true,
         },
       }),
       this.control.uso(negocioId),
     ]);
-    const { planSolicitado, solicitadoEn, ...datos } = suscripcion;
+    const {
+      planSolicitado,
+      solicitadoEn,
+      planBaja,
+      bajaAplicaEn,
+      bajaConservaUsuarios,
+      ...datos
+    } = suscripcion;
     return {
       ...datos,
       solicitud: planSolicitado ? { plan: planSolicitado, solicitadoEn } : null,
+      // Baja a un plan inferior pendiente de aplicarse (HU-01-42).
+      baja: planBaja
+        ? {
+            plan: planBaja,
+            aplicaEn: bajaAplicaEn,
+            cuentasQueSeConservan: ((bajaConservaUsuarios ?? []) as string[])
+              .length,
+          }
+        : null,
       uso,
     };
   }
@@ -74,7 +93,7 @@ export class MiPlanService {
     if (plan.orden < suscripcion.plan.orden) {
       // Bajar de plan tiene sus propias reglas (HU-01-42).
       throw new BadRequestException(
-        'Por ahora solo se puede pedir un plan superior. Para bajar de plan, comunicate con StockAI.',
+        'Para bajar de plan usá la opción "Bajar de plan": se aplica al terminar el período.',
       );
     }
     if (suscripcion.planSolicitadoId === plan.id) {
@@ -82,10 +101,18 @@ export class MiPlanService {
         `Ya pediste el plan ${plan.nombre}. StockAI lo va a activar a la brevedad.`,
       );
     }
-    // Si había otro pedido pendiente, este lo reemplaza.
+    // Si había otro pedido pendiente, este lo reemplaza. También deja sin
+    // efecto una baja programada.
     await this.prisma.suscripcion.update({
       where: { negocioId },
-      data: { planSolicitadoId: plan.id, solicitadoEn: new Date() },
+      data: {
+        planSolicitadoId: plan.id,
+        solicitadoEn: new Date(),
+        planBajaId: null,
+        bajaAplicaEn: null,
+        bajaConservaUsuarios: Prisma.DbNull,
+        bajaConservaSucursales: Prisma.DbNull,
+      },
     });
     await this.avisarAStockAI(negocioId, suscripcion.plan.nombre, plan.nombre);
     return this.ver(negocioId);

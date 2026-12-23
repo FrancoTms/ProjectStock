@@ -36,7 +36,7 @@ Enum tipo_evento_empresa {
 Table eventos_empresa {
   id varchar [pk]
   negocio_id varchar [not null, ref: > negocios.id]
-  admin_id varchar [not null, ref: > admins_plataforma.id]
+  admin_id varchar [ref: > admins_plataforma.id, note: 'null = lo aplicó el sistema (baja de plan, HU-01-42)']
   tipo tipo_evento_empresa [not null]
   motivo varchar(300)
   plan_anterior_id varchar [ref: > planes.id]
@@ -82,6 +82,7 @@ Table sucursales {
   direccion varchar
   es_principal boolean [default: false]
   activa boolean [default: true]
+  solo_consulta boolean [not null, default: false, note: 'fuera del plan tras una baja: se consulta, no se opera']
   indexes {
     (negocio_id, nombre) [unique]
   }
@@ -97,6 +98,7 @@ Table usuarios {
   password_hash varchar [not null]
   activo boolean [default: true]
   es_compartida boolean [not null, default: false, note: 'cuenta de empleado que comparte el personal (plan Intermedio)']
+  desactivado_por_plan boolean [not null, default: false, note: 'la desactivó una baja de plan; vuelve al subir de plan']
   password_inicial boolean [not null, default: false, note: 'debe cambiar la contraseña que le dio el administrador en el primer ingreso']
   email_verificado boolean [not null, default: false, note: 'sin verificar no puede crear una empresa']
   ultimo_acceso datetime
@@ -134,6 +136,10 @@ Table suscripciones {
   plan_id varchar [not null, ref: > planes.id, note: 'plan que rige los límites']
   plan_solicitado_id varchar [ref: > planes.id, note: 'plan superior pedido, hasta que StockAI lo active']
   solicitado_en datetime
+  plan_baja_id varchar [ref: > planes.id, note: 'plan inferior pedido (HU-01-42)']
+  baja_aplica_en datetime [note: 'fin del período: ahí se aplica la baja']
+  baja_conserva_usuarios json [note: 'cuentas que siguen además del Dueño']
+  baja_conserva_sucursales json [note: 'sucursales que se siguen operando además de la principal']
   estado varchar [not null, default: 'ACTIVA', note: 'ACTIVA, SUSPENDIDA o VENCIDA']
   inicia_en datetime [not null]
   vence_en datetime [note: 'null = sin vencimiento (HU-01-43)']

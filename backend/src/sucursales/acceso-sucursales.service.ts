@@ -73,6 +73,16 @@ export class AccesoSucursalesService {
   // sucursal concreta: con "todas" se rechaza.
   async paraOperar(usuarioId: string) {
     const { sucursal } = await this.activa(usuarioId);
+    if (sucursal?.soloConsulta) {
+      // Quedó fuera del plan tras una baja (HU-01-42).
+      throw new ForbiddenException({
+        statusCode: 403,
+        error: 'Forbidden',
+        codigo: 'SUCURSAL_SOLO_CONSULTA',
+        message:
+          'Tu plan no incluye esta sucursal: podés consultarla, pero no registrar operaciones',
+      });
+    }
     if (sucursal) return sucursal.id;
     throw new BadRequestException({
       statusCode: 400,
@@ -110,7 +120,7 @@ export class AccesoSucursalesService {
           : { usuarios: { some: { usuarioId } } }),
       },
       orderBy: [{ esPrincipal: 'desc' }, { nombre: 'asc' }],
-      select: { id: true, nombre: true, esPrincipal: true },
+      select: { id: true, nombre: true, esPrincipal: true, soloConsulta: true },
     });
   }
 }
