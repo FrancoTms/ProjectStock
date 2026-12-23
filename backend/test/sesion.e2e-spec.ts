@@ -74,6 +74,7 @@ describe('Inicio y cierre de sesión (e2e)', () => {
       email,
       negocioId: null,
       esCompartida: false,
+      passwordInicial: false,
     };
     expect(res.body).toEqual({ token: expect.any(String), usuario });
 

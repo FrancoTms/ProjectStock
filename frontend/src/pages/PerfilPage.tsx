@@ -179,7 +179,18 @@ function DatosPersonales({ perfil }: { perfil: Perfil }) {
   )
 }
 
-function CambioPassword() {
+type CambioPasswordProps = {
+  titulo?: string
+  descripcion?: string
+  // Si viene, se llama en vez de mostrar el aviso (cambio de contraseña inicial).
+  onCambiada?: () => void
+}
+
+export function CambioPassword({
+  titulo = 'Cambiar contraseña',
+  descripcion = 'Se van a cerrar tus sesiones en otros dispositivos.',
+  onCambiada,
+}: CambioPasswordProps) {
   const [cambiada, setCambiada] = useState(false)
   const {
     register,
@@ -198,7 +209,8 @@ function CambioPassword() {
     onMutate: () => setCambiada(false),
     onSuccess: () => {
       reset()
-      setCambiada(true)
+      if (onCambiada) onCambiada()
+      else setCambiada(true)
     },
     onError: (error) => {
       const mensaje = isAxiosError<{ message?: unknown }>(error)
@@ -206,6 +218,8 @@ function CambioPassword() {
         : undefined
       if (mensaje === 'La contraseña actual no es correcta') {
         setError('passwordActual', { message: mensaje }, { shouldFocus: true })
+      } else if (mensaje === 'La contraseña nueva tiene que ser distinta de la actual') {
+        setError('passwordNueva', { message: mensaje }, { shouldFocus: true })
       } else {
         setError('root', {
           message: 'No pudimos cambiar la contraseña. Probá de nuevo en unos minutos.',
@@ -217,8 +231,8 @@ function CambioPassword() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Cambiar contraseña</CardTitle>
-        <CardDescription>Se van a cerrar tus sesiones en otros dispositivos.</CardDescription>
+        <CardTitle>{titulo}</CardTitle>
+        <CardDescription>{descripcion}</CardDescription>
       </CardHeader>
       <CardContent>
         <form

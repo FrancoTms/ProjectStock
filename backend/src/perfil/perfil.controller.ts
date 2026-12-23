@@ -1,6 +1,7 @@
 import { Body, Controller, Get, HttpCode, Patch } from '@nestjs/common';
 import { SesionActual } from '../auth/sesion-actual.decorator.js';
 import type { SesionActiva } from '../auth/sesiones.service.js';
+import { SinCambioPassword } from '../auth/sin-cambio-password.decorator.js';
 import { SinEmpresa } from '../auth/sin-empresa.decorator.js';
 import { ActualizarPerfilDto } from './dto/actualizar-perfil.dto.js';
 import { CambiarPasswordDto } from './dto/cambiar-password.dto.js';
@@ -13,6 +14,7 @@ import { PerfilService } from './perfil.service.js';
 export class PerfilController {
   constructor(private readonly perfil: PerfilService) {}
 
+  @SinCambioPassword()
   @Get()
   obtener(@SesionActual() sesion: SesionActiva) {
     return this.perfil.obtener(sesion.usuario.id);
@@ -26,6 +28,8 @@ export class PerfilController {
     return this.perfil.actualizar(sesion.usuario.id, dto);
   }
 
+  // También es el cambio obligatorio de la contraseña inicial (HU-01-13).
+  @SinCambioPassword()
   @Patch('password')
   @HttpCode(204)
   cambiarPassword(

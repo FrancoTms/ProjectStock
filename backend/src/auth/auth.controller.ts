@@ -8,6 +8,7 @@ import { Publica } from './publica.decorator.js';
 import { RecuperacionService } from './recuperacion.service.js';
 import { SesionActual } from './sesion-actual.decorator.js';
 import { type SesionActiva, SesionesService } from './sesiones.service.js';
+import { SinCambioPassword } from './sin-cambio-password.decorator.js';
 import { SinEmpresa } from './sin-empresa.decorator.js';
 
 @SinEmpresa()
@@ -47,11 +48,13 @@ export class AuthController {
     return this.recuperacion.restablecer(dto);
   }
 
+  @SinCambioPassword()
   @Get('me')
   yo(@SesionActual() sesion: SesionActiva) {
     return sesion.usuario;
   }
 
+  @SinCambioPassword()
   @Post('logout')
   @HttpCode(204)
   logout(@SesionActual() sesion: SesionActiva) {

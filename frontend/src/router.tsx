@@ -1,6 +1,7 @@
 import { createBrowserRouter, Navigate } from 'react-router-dom'
 import { RutaConPermiso } from '@/components/RutaConPermiso'
 import { RutaProtegida } from '@/components/RutaProtegida'
+import { CambiarPasswordInicialPage } from '@/pages/CambiarPasswordInicialPage'
 import { CrearEmpresaPage } from '@/pages/CrearEmpresaPage'
 import { InicioPage } from '@/pages/InicioPage'
 import { LoginPage } from '@/pages/LoginPage'
@@ -23,6 +24,7 @@ export const router = createBrowserRouter([
     element: <RutaProtegida />,
     children: [
       { path: '/panel', element: <PanelPage /> },
+      { path: '/cambiar-password', element: <CambiarPasswordInicialPage /> },
       { path: '/perfil', element: <PerfilPage /> },
       { path: '/empresa/nueva', element: <CrearEmpresaPage /> },
       {

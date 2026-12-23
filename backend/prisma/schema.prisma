@@ -75,6 +75,9 @@ model Usuario {
   // Cuenta de empleado que comparte todo el personal (plan Intermedio). Su correo
   // y su contraseña los maneja el administrador (HU-01-08).
   esCompartida     Boolean   @default(false) @map("es_compartida")
+  // Tiene la contraseña inicial que le dio el administrador: hasta cambiarla
+  // solo puede usar el cambio de contraseña (HU-01-13).
+  passwordInicial  Boolean   @default(false) @map("password_inicial")
   ultimoAcceso     DateTime? @map("ultimo_acceso")
   // Contraseñas incorrectas seguidas; al llegar al límite se fija bloqueadoHasta.
   intentosFallidos Int       @default(0) @map("intentos_fallidos")
