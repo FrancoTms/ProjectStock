@@ -1,11 +1,15 @@
 import { Module } from '@nestjs/common';
+import { CorreoModule } from '../correo/correo.module.js';
 import { ControlPlanService } from './control-plan.service.js';
+import { MiPlanController } from './mi-plan.controller.js';
+import { MiPlanService } from './mi-plan.service.js';
 import { PlanesController } from './planes.controller.js';
 import { PlanesService } from './planes.service.js';
 
 @Module({
-  controllers: [PlanesController],
-  providers: [PlanesService, ControlPlanService],
+  imports: [CorreoModule],
+  controllers: [PlanesController, MiPlanController],
+  providers: [PlanesService, ControlPlanService, MiPlanService],
   exports: [PlanesService, ControlPlanService],
 })
 export class PlanesModule {}

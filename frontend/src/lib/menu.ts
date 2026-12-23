@@ -152,7 +152,6 @@ export const MENU: SeccionMenu[] = [
         ruta: '/plan',
         icono: CreditCard,
         permisos: ['plan.gestionar'],
-        proximamente: true,
       },
     ],
   },

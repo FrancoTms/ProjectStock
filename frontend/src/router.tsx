@@ -10,6 +10,7 @@ import { CrearEmpresaPage } from '@/pages/CrearEmpresaPage'
 import { EmpresaPage } from '@/pages/EmpresaPage'
 import { InicioPage } from '@/pages/InicioPage'
 import { LoginPage } from '@/pages/LoginPage'
+import { MiPlanPage } from '@/pages/MiPlanPage'
 import { PanelPage } from '@/pages/PanelPage'
 import { PerfilPage } from '@/pages/PerfilPage'
 import { PlanesPage } from '@/pages/PlanesPage'
@@ -32,6 +33,7 @@ const PANTALLAS: Record<string, ReactNode> = {
   '/usuarios': <UsuariosPage />,
   '/empresa': <EmpresaPage />,
   '/sucursales': <SucursalesPage />,
+  '/plan': <MiPlanPage />,
 }
 
 export const router = createBrowserRouter([

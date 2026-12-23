@@ -82,6 +82,22 @@ export class ControlPlanService {
     return this.planVigente(this.prisma, negocioId);
   }
 
+  // Cuánto usa la empresa de cada límite del plan (HU-01-40). maximo null = sin límite.
+  async uso(negocioId: string) {
+    const plan = await this.planVigente(this.prisma, negocioId);
+    const entradas = await Promise.all(
+      (Object.keys(RECURSOS) as Recurso[]).map(async (recurso) => {
+        const { limite, contar } = RECURSOS[recurso];
+        const usados = await contar(this.prisma, negocioId);
+        return [recurso, { usados, maximo: plan[limite] }] as const;
+      }),
+    );
+    return Object.fromEntries(entradas) as Record<
+      Recurso,
+      { usados: number; maximo: number | null }
+    >;
+  }
+
   // En los controladores conviene usar @RequiereFuncion().
   async exigirFuncion(negocioId: string | null, funcion: Funcion) {
     const plan = await this.planVigente(this.prisma, negocioId);
