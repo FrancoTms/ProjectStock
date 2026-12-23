@@ -201,6 +201,7 @@ Table invitaciones {
   rol_id varchar [not null, ref: > roles.id, note: 'FK compuesta con negocio_id: el rol es del mismo negocio']
   token_hash varchar [unique, not null, note: 'solo el hash; el token va en el enlace del correo']
   estado estado_invitacion [default: 'PENDIENTE']
+  enviada_en datetime [not null, note: 'último envío: cambia al reenviarla']
   expira_en datetime [not null]
   invitado_por_id varchar [ref: > usuarios.id, note: 'null = alta hecha por StockAI']
 }

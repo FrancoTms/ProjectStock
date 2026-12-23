@@ -1,10 +1,16 @@
+import { useQuery } from '@tanstack/react-query'
 import { isAxiosError } from 'axios'
+import { api } from '@/lib/api'
 
 export type Invitacion = {
   id: string
   email: string
   estado: 'PENDIENTE' | 'ACEPTADA' | 'EXPIRADA' | 'REVOCADA'
+  // Último envío: cambia al reenviarla.
+  enviadaEn: string
   expiraEn: string
+  // null = la hizo StockAI.
+  invitadoPor: { nombre: string; apellido: string | null } | null
   rol: { id: string; nombre: string; esAdministrador: boolean }
   sucursales: { id: string; nombre: string }[]
 }
@@ -20,6 +26,12 @@ export type InvitacionRecibida = {
   tieneCuenta: boolean
 }
 
+export const useInvitaciones = () =>
+  useQuery({
+    queryKey: ['invitaciones'],
+    queryFn: async () => (await api.get<Invitacion[]>('/invitaciones')).data,
+  })
+
 type Rechazo = { codigo?: string; invitacion?: Invitacion }
 
 const rechazo = (error: unknown) =>
@@ -34,6 +46,11 @@ export const correoNoDisponible = (error: unknown) =>
 
 // El correo no salió: el backend manda un 503 con el motivo.
 export const correoNoEnviado = (error: unknown) => rechazo(error)?.codigo === 'CORREO_NO_ENVIADO'
+
+export const errorDeEnvio = (error: unknown) =>
+  correoNoEnviado(error)
+    ? 'No pudimos enviar el correo de invitación. Probá de nuevo en unos minutos.'
+    : 'No pudimos enviar la invitación.'
 
 // La persona se registró con ese correo después de abrir el enlace.
 export const cuentaExistente = (error: unknown) => rechazo(error)?.codigo === 'CUENTA_EXISTENTE'

@@ -6,13 +6,13 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { formatearFecha } from '@/lib/fechas'
 import { mensajeDeError } from '@/lib/permisos'
 import { usePlanes } from '@/lib/planes'
 import {
   apiPlataforma,
   type DetalleEmpresa,
   type EventoEmpresa,
-  formatearFecha,
   useEmpresaCliente,
 } from '@/lib/plataforma'
 import { EstadoEmpresa } from '@/pages/plataforma/EmpresasClientesPage'

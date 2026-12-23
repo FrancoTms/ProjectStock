@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Get,
   HttpCode,
   Param,
   ParseUUIDPipe,
@@ -29,6 +30,11 @@ export class InvitacionesController {
     return this.invitaciones.crear(negocioId, sesion.usuario.id, dto);
   }
 
+  @Get()
+  listar(@EmpresaActual() negocioId: string) {
+    return this.invitaciones.listar(negocioId);
+  }
+
   @Post(':id/reenvio')
   @HttpCode(200)
   reenviar(
@@ -38,5 +44,15 @@ export class InvitacionesController {
     @Param('id', new ParseUUIDPipe({ errorHttpStatusCode: 404 })) id: string,
   ) {
     return this.invitaciones.reenviar(negocioId, sesion.usuario.id, id);
+  }
+
+  @Post(':id/revocacion')
+  @HttpCode(200)
+  revocar(
+    @EmpresaActual() negocioId: string,
+    @SesionActual() sesion: SesionActiva,
+    @Param('id', new ParseUUIDPipe({ errorHttpStatusCode: 404 })) id: string,
+  ) {
+    return this.invitaciones.revocar(negocioId, sesion.usuario.id, id);
   }
 }
