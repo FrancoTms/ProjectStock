@@ -16,7 +16,7 @@ import {
   type Invitacion,
   invitacionPendiente,
 } from '@/lib/invitaciones'
-import { type Rol, usePermisos } from '@/lib/permisos'
+import { type Rol, noSuperaA, usePermisos } from '@/lib/permisos'
 import { type SucursalPropia, useMisSucursales } from '@/lib/sucursales'
 
 type InvitarForm = { email: string; rolId: string; sucursalIds: string[] }
@@ -199,9 +199,9 @@ export function InvitarUsuario({ roles }: { roles: Rol[] }) {
   const sucursales = useMisSucursales()
   const incluida = mios?.plan?.funciones.includes('INVITACIONES') ?? false
   // Los que permite el plan y no tienen más permisos que el propio.
-  const asignables = roles.filter(
-    (rol) => rol.disponible && rol.permisos.every((permiso) => mios?.permisos.includes(permiso)),
-  )
+  const asignables = roles
+    .filter((rol) => rol.disponible)
+    .filter(noSuperaA(mios?.permisos ?? []))
 
   return (
     <Card>

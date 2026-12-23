@@ -36,8 +36,12 @@ export class UsuariosController {
 
   @RequierePermiso('usuarios.gestionar')
   @Post()
-  crear(@EmpresaActual() negocioId: string, @Body() dto: CrearUsuarioDto) {
-    return this.usuarios.crear(negocioId, dto);
+  crear(
+    @EmpresaActual() negocioId: string,
+    @SesionActual() sesion: SesionActiva,
+    @Body() dto: CrearUsuarioDto,
+  ) {
+    return this.usuarios.crear(negocioId, sesion.usuario.id, dto);
   }
 
   @RequierePermiso('usuarios.gestionar')

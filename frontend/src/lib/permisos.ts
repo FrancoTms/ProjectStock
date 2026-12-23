@@ -74,6 +74,16 @@ export const useUsuarios = (habilitado = true) =>
     enabled: habilitado,
   })
 
+// Para no ofrecer lo que el backend rechaza: nadie asigna ni gestiona un rol con
+// más permisos que el propio.
+export const noSuperaA =
+  (propios: string[]) =>
+  (rol: Rol): boolean =>
+    rol.permisos.every((permiso) => propios.includes(permiso))
+
+export const nombreDeRolRepetido = (error: unknown) =>
+  isAxiosError<{ codigo?: string }>(error) && error.response?.data?.codigo === 'NOMBRE_REPETIDO'
+
 // Rechazos del plan: la pantalla ofrece mejorarlo.
 export const esRechazoDelPlan = (error: unknown) =>
   isAxiosError<{ codigo?: string }>(error) &&

@@ -31,9 +31,8 @@ const DATOS_INVITACION = {
   },
 } satisfies Prisma.InvitacionSelect;
 
-type Invitacion = Prisma.InvitacionGetPayload<{
-  select: typeof DATOS_INVITACION;
-}>;
+type Fila = Prisma.InvitacionGetPayload<{ select: typeof DATOS_INVITACION }>;
+type Invitacion = Fila & { rol: NonNullable<Fila['rol']> };
 
 const PEDIR_OTRA = 'Pedile una invitación nueva a quien te invitó.';
 
@@ -212,7 +211,7 @@ export class AceptacionService {
 
   // La empresa sale de la invitación y no de una sesión: por eso se busca sin
   // deEmpresa(). El token es único en todo el sistema.
-  private async vigente(token: string) {
+  private async vigente(token: string): Promise<Invitacion> {
     const invitacion = await this.prisma.invitacion.findUnique({
       where: { tokenHash: hashToken(token) },
       select: DATOS_INVITACION,
@@ -224,7 +223,7 @@ export class AceptacionService {
         'Este enlace no es válido o se reemplazó por uno más nuevo.',
       );
     }
-    const { estado, expiraEn, negocio } = invitacion;
+    const { estado, expiraEn, negocio, rol } = invitacion;
     if (estado === 'ACEPTADA') {
       throw enlaceInservible('INVITACION_USADA', 'Esta invitación ya se usó.');
     }
@@ -234,7 +233,8 @@ export class AceptacionService {
         'Esta invitación fue revocada.',
       );
     }
-    if (estado === 'EXPIRADA' || expiraEn <= new Date()) {
+    // Un rol con invitaciones vigentes no se puede eliminar (HU-01-17).
+    if (estado === 'EXPIRADA' || expiraEn <= new Date() || !rol) {
       throw enlaceInservible('INVITACION_VENCIDA', 'Esta invitación venció.');
     }
     if (negocio.estado !== 'ACTIVO') {
@@ -243,8 +243,9 @@ export class AceptacionService {
         `${negocio.nombre} no está activa en StockAI. Contactá al administrador.`,
       );
     }
-    await this.exigirPlan(invitacion);
-    return invitacion;
+    const vigente = { ...invitacion, rol };
+    await this.exigirPlan(vigente);
+    return vigente;
   }
 
   // La invitación al Dueño (HU-01-37) vale en cualquier plan; las demás, solo

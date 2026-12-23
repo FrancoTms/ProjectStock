@@ -6,6 +6,7 @@ import { useForm } from 'react-hook-form'
 import { Link } from 'react-router-dom'
 import { z } from 'zod'
 import { AvisoError, MensajeCampo } from '@/components/AvisosFormulario'
+import { GestionRoles } from '@/components/GestionRoles'
 import { InvitacionesEnviadas } from '@/components/InvitacionesEnviadas'
 import { InvitarUsuario } from '@/components/InvitarUsuario'
 import { Button } from '@/components/ui/button'
@@ -18,6 +19,7 @@ import { AYUDA_PASSWORD, passwordNueva } from '@/lib/password'
 import {
   esRechazoDelPlan,
   mensajeDeError,
+  noSuperaA,
   type Rol,
   type UsuarioDeEmpresa,
   useCatalogoPermisos,
@@ -429,7 +431,7 @@ function BotonEstado({
 }
 
 function TablaUsuarios({ yo, roles }: { yo?: string; roles: Rol[] }) {
-  const { puede } = usePermisos()
+  const { puede, data: mios } = usePermisos()
   const usuarios = useUsuarios()
   const empresa = useEmpresaActual()
   const [aviso, setAviso] = useState<Aviso | null>(null)
@@ -438,6 +440,8 @@ function TablaUsuarios({ yo, roles }: { yo?: string; roles: Rol[] }) {
     que: 'editar' | 'password' | 'sucursales'
   } | null>(null)
   const gestiona = puede('usuarios.gestionar')
+  // Los roles, y los usuarios que los tienen, sin más permisos que los propios.
+  const gestionables = roles.filter(noSuperaA(mios?.permisos ?? []))
   // Con una sola sucursal no hay nada que asignar.
   const sucursales = useMisSucursales(gestiona)
   const variasSucursales = (sucursales.data?.length ?? 0) > 1
@@ -476,7 +480,7 @@ function TablaUsuarios({ yo, roles }: { yo?: string; roles: Rol[] }) {
         )}
         {gestiona &&
           (puedeSumar ? (
-            <NuevoUsuario roles={roles} onCreado={setAviso} />
+            <NuevoUsuario roles={gestionables} onCreado={setAviso} />
           ) : (
             <p className="text-muted-foreground">
               Tu plan{plan ? ` ${plan}` : ''} es para una sola persona: no permite sumar usuarios.{' '}
@@ -502,7 +506,11 @@ function TablaUsuarios({ yo, roles }: { yo?: string; roles: Rol[] }) {
             <tbody>
               {usuarios.data.map((usuario) => {
                 // La propia cuenta se maneja en Mi perfil; la del Dueño, solo él.
-                const editable = gestiona && usuario.id !== yo && usuario.rol?.clave !== 'DUENO'
+                const editable =
+                  gestiona &&
+                  usuario.id !== yo &&
+                  usuario.rol?.clave !== 'DUENO' &&
+                  (!usuario.rol || gestionables.some((rol) => rol.id === usuario.rol?.id))
                 const abiertoAca = abierto?.id === usuario.id ? abierto.que : null
                 return (
                   <Fragment key={usuario.id}>
@@ -518,8 +526,8 @@ function TablaUsuarios({ yo, roles }: { yo?: string; roles: Rol[] }) {
                       </td>
                       <td className="py-2">{usuario.email}</td>
                       <td className="py-2">
-                        {editable && usuario.activo ? (
-                          <SelectorRol usuario={usuario} roles={roles} onAviso={setAviso} />
+                        {editable ? (
+                          <SelectorRol usuario={usuario} roles={gestionables} onAviso={setAviso} />
                         ) : (
                           (usuario.rol?.nombre ?? 'Sin rol')
                         )}
@@ -601,6 +609,7 @@ function TablaUsuarios({ yo, roles }: { yo?: string; roles: Rol[] }) {
 }
 
 function MatrizPermisos({ roles }: { roles: Rol[] }) {
+  const { puede } = usePermisos()
   const catalogo = useCatalogoPermisos()
   const modulos = [...new Set(catalogo.data?.map((p) => p.modulo))]
 
@@ -612,62 +621,65 @@ function MatrizPermisos({ roles }: { roles: Rol[] }) {
           Qué puede hacer cada rol. Los roles que tu plan no incluye aparecen en gris.
         </CardDescription>
       </CardHeader>
-      <CardContent className="overflow-x-auto">
+      <CardContent className="grid gap-4">
+        {puede('roles.gestionar') && <GestionRoles roles={roles} />}
         {catalogo.isPending && <p>Cargando…</p>}
         {catalogo.data && (
-          <table className="w-full text-sm">
-            <thead>
-              <tr>
-                <th className="py-2 text-left font-normal text-muted-foreground">Permiso</th>
-                {roles.map((rol) => (
-                  <th
-                    key={rol.id}
-                    scope="col"
-                    className={`px-2 py-2 text-center font-medium ${
-                      rol.disponible || rol.clave === 'DUENO' ? '' : 'text-muted-foreground'
-                    }`}
-                  >
-                    {rol.nombre}
-                    <span className="block text-xs font-normal text-muted-foreground">
-                      {rol.usuarios} {rol.usuarios === 1 ? 'usuario' : 'usuarios'}
-                    </span>
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {modulos.map((modulo) => (
-                <Fragment key={modulo}>
-                  <tr>
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr>
+                  <th className="py-2 text-left font-normal text-muted-foreground">Permiso</th>
+                  {roles.map((rol) => (
                     <th
-                      colSpan={roles.length + 1}
-                      scope="colgroup"
-                      className="pt-4 pb-1 text-left font-medium"
+                      key={rol.id}
+                      scope="col"
+                      className={`px-2 py-2 text-center font-medium ${
+                        rol.disponible || rol.clave === 'DUENO' ? '' : 'text-muted-foreground'
+                      }`}
                     >
-                      {modulo}
+                      {rol.nombre}
+                      <span className="block text-xs font-normal text-muted-foreground">
+                        {rol.usuarios} {rol.usuarios === 1 ? 'usuario' : 'usuarios'}
+                      </span>
                     </th>
-                  </tr>
-                  {catalogo.data
-                    .filter((permiso) => permiso.modulo === modulo)
-                    .map((permiso) => (
-                      <tr key={permiso.codigo} className="border-t">
-                        <th scope="row" className="py-1.5 text-left font-normal">
-                          {permiso.descripcion}
-                        </th>
-                        {roles.map((rol) => {
-                          const tiene = rol.permisos.includes(permiso.codigo)
-                          return (
-                            <td key={rol.id} className="px-2 text-center">
-                              <span aria-label={tiene ? 'Sí' : 'No'}>{tiene ? '✓' : '·'}</span>
-                            </td>
-                          )
-                        })}
-                      </tr>
-                    ))}
-                </Fragment>
-              ))}
-            </tbody>
-          </table>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {modulos.map((modulo) => (
+                  <Fragment key={modulo}>
+                    <tr>
+                      <th
+                        colSpan={roles.length + 1}
+                        scope="colgroup"
+                        className="pt-4 pb-1 text-left font-medium"
+                      >
+                        {modulo}
+                      </th>
+                    </tr>
+                    {catalogo.data
+                      .filter((permiso) => permiso.modulo === modulo)
+                      .map((permiso) => (
+                        <tr key={permiso.codigo} className="border-t">
+                          <th scope="row" className="py-1.5 text-left font-normal">
+                            {permiso.descripcion}
+                          </th>
+                          {roles.map((rol) => {
+                            const tiene = rol.permisos.includes(permiso.codigo)
+                            return (
+                              <td key={rol.id} className="px-2 text-center">
+                                <span aria-label={tiene ? 'Sí' : 'No'}>{tiene ? '✓' : '·'}</span>
+                              </td>
+                            )
+                          })}
+                        </tr>
+                      ))}
+                  </Fragment>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
       </CardContent>
     </Card>
