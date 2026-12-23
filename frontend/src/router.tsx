@@ -16,6 +16,7 @@ import { ProximamentePage } from '@/pages/ProximamentePage'
 import { RecuperarPage } from '@/pages/RecuperarPage'
 import { RegistroPage } from '@/pages/RegistroPage'
 import { RestablecerPage } from '@/pages/RestablecerPage'
+import { SucursalesPage } from '@/pages/SucursalesPage'
 import { UsuariosPage } from '@/pages/UsuariosPage'
 
 // Pantallas del menú ya programadas; las demás muestran "Próximamente".
@@ -23,6 +24,7 @@ const PANTALLAS: Record<string, ReactNode> = {
   '/panel': <PanelPage />,
   '/usuarios': <UsuariosPage />,
   '/empresa': <EmpresaPage />,
+  '/sucursales': <SucursalesPage />,
 }
 
 export const router = createBrowserRouter([

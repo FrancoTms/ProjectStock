@@ -286,7 +286,7 @@ export function PerfilPage() {
   })
 
   return (
-    <main className="mx-auto grid max-w-lg gap-6 p-6">
+    <div className="mx-auto grid max-w-lg gap-6 p-6">
       <h1 className="text-xl font-medium">Mi perfil</h1>
       {perfil.isPending && <p>Cargando…</p>}
       {perfil.isError && (
@@ -305,6 +305,6 @@ export function PerfilPage() {
           )}
         </>
       )}
-    </main>
+    </div>
   )
 }
