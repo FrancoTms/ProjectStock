@@ -73,12 +73,18 @@ export class PerfilService {
     if (!(await compare(passwordActual, passwordHash))) {
       throw new BadRequestException('La contraseña actual no es correcta');
     }
+    if (passwordNueva === passwordActual) {
+      throw new BadRequestException(
+        'La contraseña nueva tiene que ser distinta de la actual',
+      );
+    }
 
     const nuevoHash = await hash(passwordNueva, BCRYPT_ROUNDS);
     await this.prisma.$transaction([
       this.prisma.usuario.update({
         where: { id: usuarioId },
-        data: { passwordHash: nuevoHash },
+        // Si era la contraseña inicial, ya definió la suya (HU-01-13).
+        data: { passwordHash: nuevoHash, passwordInicial: false },
       }),
       // Se cierran las demás sesiones; la de este navegador sigue abierta.
       this.prisma.sesion.deleteMany({

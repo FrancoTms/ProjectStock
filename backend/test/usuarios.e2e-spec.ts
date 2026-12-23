@@ -36,6 +36,12 @@ describe('Administración de usuarios (e2e)', () => {
       .send({ email: `${nombre}${DOMINIO}`, password: clave });
   const ingresar = async (nombre: string, clave = password) =>
     (await login(nombre, clave).expect(200)).body.token as string;
+  // Como si ya hubiera cambiado la contraseña inicial (HU-01-13).
+  const yaDefinioSuPassword = (nombre: string) =>
+    prisma.usuario.update({
+      where: { email: `${nombre}${DOMINIO}` },
+      data: { passwordInicial: false },
+    });
   const cambiarPlan = (codigo: string) =>
     prisma.suscripcion.update({
       where: { negocioId },
@@ -309,6 +315,7 @@ describe('Administración de usuarios (e2e)', () => {
 
     it('nadie se gestiona a sí mismo ni toca la cuenta del Dueño', async () => {
       await crear('admin', 'ADMINISTRADOR').expect(201);
+      await yaDefinioSuPassword('admin');
       const admin = await ingresar('admin');
       const yo = await idDe('admin');
       const idDueno = await idDe('dueno');
@@ -340,6 +347,7 @@ describe('Administración de usuarios (e2e)', () => {
 
     it('sin permiso no se gestionan usuarios', async () => {
       await crear('empleado', 'EMPLEADO').expect(201);
+      await yaDefinioSuPassword('empleado');
       const empleado = await ingresar('empleado');
       const res = await como(empleado)
         .post('/usuarios')

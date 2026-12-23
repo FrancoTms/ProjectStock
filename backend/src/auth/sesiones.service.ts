@@ -68,6 +68,7 @@ export class SesionesService {
             negocioId: true,
             activo: true,
             esCompartida: true,
+            passwordInicial: true,
           },
         },
       },
@@ -86,10 +87,18 @@ export class SesionesService {
       });
     }
 
-    const { id, nombre, email, negocioId, esCompartida } = sesion.usuario;
+    const { id, nombre, email, negocioId, esCompartida, passwordInicial } =
+      sesion.usuario;
     return {
       id: sesion.id,
-      usuario: { id, nombre, email, negocioId, esCompartida },
+      usuario: {
+        id,
+        nombre,
+        email,
+        negocioId,
+        esCompartida,
+        passwordInicial,
+      },
     };
   }
 

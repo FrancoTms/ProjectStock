@@ -8,6 +8,7 @@ import { PermisosModule } from '../permisos/permisos.module.js';
 import { PlanesModule } from '../planes/planes.module.js';
 import { AuthController } from './auth.controller.js';
 import { AuthService } from './auth.service.js';
+import { CambioPasswordGuard } from './cambio-password.guard.js';
 import { EmpresaGuard } from './empresa.guard.js';
 import { RecuperacionService } from './recuperacion.service.js';
 import { SesionGuard } from './sesion.guard.js';
@@ -32,8 +33,9 @@ import { SesionesService } from './sesiones.service.js';
     AuthService,
     SesionesService,
     RecuperacionService,
-    // En este orden: la empresa y el rol salen de la sesión.
+    // En este orden: la contraseña pendiente, la empresa y el rol salen de la sesión.
     { provide: APP_GUARD, useClass: SesionGuard },
+    { provide: APP_GUARD, useClass: CambioPasswordGuard },
     { provide: APP_GUARD, useClass: EmpresaGuard },
     { provide: APP_GUARD, useClass: PermisosGuard },
   ],

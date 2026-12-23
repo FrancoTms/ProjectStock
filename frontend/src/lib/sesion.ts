@@ -10,6 +10,8 @@ export type Usuario = {
   email: string
   negocioId: string | null
   esCompartida: boolean
+  // Tiene la contraseña que le dio el administrador: debe cambiarla (HU-01-13).
+  passwordInicial: boolean
 }
 
 const oyentes = new Set<() => void>()

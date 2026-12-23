@@ -26,6 +26,7 @@ const DATOS_USUARIO = {
   email: true,
   activo: true,
   esCompartida: true,
+  passwordInicial: true,
   ultimoAcceso: true,
   rol: { select: { id: true, clave: true, nombre: true } },
 } satisfies Prisma.UsuarioSelect;
@@ -33,6 +34,7 @@ const DATOS_USUARIO = {
 type Objetivo = {
   id: string;
   activo: boolean;
+  esCompartida: boolean;
   rol: { id: string; clave: string | null; esAdministrador: boolean } | null;
 };
 
@@ -73,6 +75,7 @@ export class UsuariosService {
       hash(dto.password, BCRYPT_ROUNDS),
     ]);
 
+    const compartida = !individuales && !rol.esAdministrador;
     try {
       return await this.control.conCupo(negocioId, cupos(rol), async (tx) => {
         const usuario = await tx.usuario.create({
@@ -83,7 +86,10 @@ export class UsuariosService {
             apellido: dto.apellido,
             email: dto.email,
             passwordHash,
-            esCompartida: !individuales && !rol.esAdministrador,
+            esCompartida: compartida,
+            // Con cuenta propia, en el primer ingreso define su contraseña
+            // (HU-01-13). La compartida la sigue manejando el administrador.
+            passwordInicial: !compartida,
           },
           select: DATOS_USUARIO,
         });
@@ -137,13 +143,19 @@ export class UsuariosService {
     usuarioId: string,
     password: string,
   ) {
-    await this.objetivo(negocioId, actorId, usuarioId);
+    const { esCompartida } = await this.objetivo(negocioId, actorId, usuarioId);
     const passwordHash = await hash(password, BCRYPT_ROUNDS);
     // Sesiones y enlaces no tienen negocioId: el usuario ya se comprobó arriba.
     await this.prisma.$transaction(async (tx) => {
       await tx.usuario.update({
         where: { id: usuarioId, negocioId },
-        data: { passwordHash, intentosFallidos: 0, bloqueadoHasta: null },
+        data: {
+          passwordHash,
+          intentosFallidos: 0,
+          bloqueadoHasta: null,
+          // La conoce el administrador: vuelve a ser una contraseña inicial.
+          passwordInicial: !esCompartida,
+        },
       });
       await tx.sesion.deleteMany({ where: { usuarioId } });
       await tx.recuperacionPassword.deleteMany({ where: { usuarioId } });
@@ -242,6 +254,7 @@ export class UsuariosService {
       select: {
         id: true,
         activo: true,
+        esCompartida: true,
         rol: { select: { id: true, clave: true, esAdministrador: true } },
       },
     });
