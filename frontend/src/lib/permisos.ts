@@ -27,8 +27,11 @@ export type Rol = {
 export type UsuarioDeEmpresa = {
   id: string
   nombre: string
+  apellido: string | null
   email: string
   activo: boolean
+  esCompartida: boolean
+  ultimoAcceso: string | null
   rol: { id: string; clave: ClaveRol | null; nombre: string } | null
 }
 
@@ -66,6 +69,11 @@ export const useUsuarios = (habilitado = true) =>
     queryFn: async () => (await api.get<UsuarioDeEmpresa[]>('/usuarios')).data,
     enabled: habilitado,
   })
+
+// Rechazos del plan: la pantalla ofrece mejorarlo.
+export const esRechazoDelPlan = (error: unknown) =>
+  isAxiosError<{ codigo?: string }>(error) &&
+  ['LIMITE_ALCANZADO', 'FUNCION_NO_INCLUIDA'].includes(error.response?.data?.codigo ?? '')
 
 // El mensaje del backend (acceso denegado, plan, cupo) o uno genérico.
 export const mensajeDeError = (error: unknown, generico: string) => {

@@ -91,6 +91,7 @@ export class AuthService {
         nombre: usuario.nombre,
         email: usuario.email,
         negocioId: usuario.negocioId,
+        esCompartida: usuario.esCompartida,
       },
     };
   }

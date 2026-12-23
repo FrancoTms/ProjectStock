@@ -57,6 +57,7 @@ Table usuarios {
   apellido varchar
   password_hash varchar [not null]
   activo boolean [default: true]
+  es_compartida boolean [not null, default: false, note: 'cuenta de empleado que comparte el personal (plan Intermedio)']
   ultimo_acceso datetime
   intentos_fallidos int [not null, default: 0]
   bloqueado_hasta datetime [note: 'se fija tras 5 intentos fallidos seguidos']

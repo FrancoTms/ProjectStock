@@ -4,11 +4,45 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { hash } from 'bcrypt';
+import { BCRYPT_ROUNDS } from '../auth/auth.service.js';
+import { Prisma } from '../generated/prisma/client.js';
 import { ROLES_DE_SISTEMA } from '../permisos/catalogo.js';
-import { ControlPlanService } from '../planes/control-plan.service.js';
+import {
+  ControlPlanService,
+  type Recurso,
+} from '../planes/control-plan.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { CrearUsuarioDto } from './dto/crear-usuario.dto.js';
+import { EditarUsuarioDto } from './dto/editar-usuario.dto.js';
 
 const funcionDe = new Map(ROLES_DE_SISTEMA.map((r) => [r.clave, r.funcion]));
+
+// Lo que ve el administrador. Nunca el hash de la contraseña.
+const DATOS_USUARIO = {
+  id: true,
+  nombre: true,
+  apellido: true,
+  email: true,
+  activo: true,
+  esCompartida: true,
+  ultimoAcceso: true,
+  rol: { select: { id: true, clave: true, nombre: true } },
+} satisfies Prisma.UsuarioSelect;
+
+type Objetivo = {
+  id: string;
+  activo: boolean;
+  rol: { id: string; clave: string | null; esAdministrador: boolean } | null;
+};
+
+const correoEnUso = (error: unknown) =>
+  error instanceof Prisma.PrismaClientKnownRequestError &&
+  error.code === 'P2002';
+
+// Ocupa un usuario, y un administrador si el rol lo es.
+const cupos = (rol: { esAdministrador: boolean }): Recurso[] =>
+  rol.esAdministrador ? ['usuarios', 'administradores'] : ['usuarios'];
 
 @Injectable()
 export class UsuariosService {
@@ -17,17 +51,140 @@ export class UsuariosService {
     private readonly control: ControlPlanService,
   ) {}
 
-  async listar(negocioId: string) {
+  listar(negocioId: string) {
     return this.prisma.deEmpresa(negocioId).usuario.findMany({
       orderBy: [{ activo: 'desc' }, { nombre: 'asc' }],
-      select: {
-        id: true,
-        nombre: true,
-        email: true,
-        activo: true,
-        rol: { select: { id: true, clave: true, nombre: true } },
-      },
+      select: DATOS_USUARIO,
     });
+  }
+
+  // Alta con contraseña inicial. En los planes sin cuentas individuales
+  // (Intermedio) el empleado es la cuenta que comparte todo el personal; el
+  // límite de usuarios del plan hace que sea una sola.
+  async crear(negocioId: string, dto: CrearUsuarioDto) {
+    const db = this.prisma.deEmpresa(negocioId);
+    const rol = await this.rolAsignable(negocioId, dto.rolId);
+    const [individuales, principal, passwordHash] = await Promise.all([
+      this.control.incluyeFuncion(negocioId, 'CUENTAS_INDIVIDUALES'),
+      db.sucursal.findFirst({
+        where: { esPrincipal: true },
+        select: { id: true },
+      }),
+      hash(dto.password, BCRYPT_ROUNDS),
+    ]);
+
+    try {
+      return await this.control.conCupo(negocioId, cupos(rol), async (tx) => {
+        const usuario = await tx.usuario.create({
+          data: {
+            negocioId,
+            rolId: rol.id,
+            nombre: dto.nombre,
+            apellido: dto.apellido,
+            email: dto.email,
+            passwordHash,
+            esCompartida: !individuales && !rol.esAdministrador,
+          },
+          select: DATOS_USUARIO,
+        });
+        // Por ahora trabaja en la sucursal principal; la asignación de
+        // sucursales va en su propia historia.
+        if (principal) {
+          await tx.usuarioSucursal.create({
+            data: {
+              usuarioId: usuario.id,
+              sucursalId: principal.id,
+              negocioId,
+            },
+          });
+        }
+        return usuario;
+      });
+    } catch (error) {
+      if (correoEnUso(error)) {
+        throw new ConflictException('Ya existe una cuenta con ese correo');
+      }
+      throw error;
+    }
+  }
+
+  async editar(
+    negocioId: string,
+    actorId: string,
+    usuarioId: string,
+    dto: EditarUsuarioDto,
+  ) {
+    await this.objetivo(negocioId, actorId, usuarioId);
+    try {
+      return await this.prisma.deEmpresa(negocioId).usuario.update({
+        where: { id: usuarioId },
+        data: dto,
+        select: DATOS_USUARIO,
+      });
+    } catch (error) {
+      if (correoEnUso(error)) {
+        throw new ConflictException('Ese correo ya está en uso');
+      }
+      throw error;
+    }
+  }
+
+  // Para la cuenta compartida es la única forma de cambiarla. Cierra las
+  // sesiones abiertas con la contraseña anterior.
+  async cambiarPassword(
+    negocioId: string,
+    actorId: string,
+    usuarioId: string,
+    password: string,
+  ) {
+    await this.objetivo(negocioId, actorId, usuarioId);
+    const passwordHash = await hash(password, BCRYPT_ROUNDS);
+    // Sesiones y enlaces no tienen negocioId: el usuario ya se comprobó arriba.
+    await this.prisma.$transaction(async (tx) => {
+      await tx.usuario.update({
+        where: { id: usuarioId, negocioId },
+        data: { passwordHash, intentosFallidos: 0, bloqueadoHasta: null },
+      });
+      await tx.sesion.deleteMany({ where: { usuarioId } });
+      await tx.recuperacionPassword.deleteMany({ where: { usuarioId } });
+    });
+  }
+
+  // Desactivar en vez de borrar: queda el historial. Un usuario desactivado no
+  // puede ingresar y sus sesiones se cierran. Al reactivarlo vuelve a ocupar
+  // lugar en el plan.
+  async cambiarEstado(
+    negocioId: string,
+    actorId: string,
+    usuarioId: string,
+    activo: boolean,
+  ) {
+    const usuario = await this.objetivo(negocioId, actorId, usuarioId);
+    const db = this.prisma.deEmpresa(negocioId);
+    if (usuario.activo === activo) {
+      return db.usuario.findUniqueOrThrow({
+        where: { id: usuarioId },
+        select: DATOS_USUARIO,
+      });
+    }
+    if (!activo) {
+      return this.prisma.$transaction(async (tx) => {
+        await tx.sesion.deleteMany({ where: { usuarioId } });
+        return tx.usuario.update({
+          where: { id: usuarioId, negocioId },
+          data: { activo: false },
+          select: DATOS_USUARIO,
+        });
+      });
+    }
+    const rol = usuario.rol ?? { esAdministrador: false };
+    return this.control.conCupo(negocioId, cupos(rol), (tx) =>
+      tx.usuario.update({
+        where: { id: usuarioId },
+        data: { activo: true },
+        select: DATOS_USUARIO,
+      }),
+    );
   }
 
   // El cambio rige desde el próximo pedido del usuario: los permisos se leen
@@ -41,52 +198,73 @@ export class UsuariosService {
     if (usuarioId === actorId) {
       throw new BadRequestException('No podés cambiar tu propio rol');
     }
-    const db = this.prisma.deEmpresa(negocioId);
-    const [usuario, rol] = await Promise.all([
-      db.usuario.findUnique({
+    const usuario = await this.objetivo(negocioId, actorId, usuarioId, {
+      rolDelDueno: 'El rol del Dueño no se puede cambiar',
+    });
+    const rol = await this.rolAsignable(negocioId, rolId);
+
+    const actualizar = (tx: Prisma.TransactionClient) =>
+      tx.usuario.update({
         where: { id: usuarioId },
-        select: {
-          rol: { select: { id: true, clave: true, esAdministrador: true } },
-        },
-      }),
-      db.rol.findUnique({
-        where: { id: rolId },
-        select: { id: true, clave: true, esAdministrador: true },
-      }),
-    ]);
-    if (!usuario) throw new NotFoundException('No existe ese usuario');
-    if (!rol) throw new NotFoundException('No existe ese rol');
-    if (usuario.rol?.clave === 'DUENO') {
-      throw new ConflictException('El rol del Dueño no se puede cambiar');
+        data: { rolId: rol.id },
+        select: DATOS_USUARIO,
+      });
+
+    // Pasar a un rol de administrador ocupa un lugar más del cupo, si el
+    // usuario está activo (los desactivados no ocupan lugar).
+    if (
+      usuario.activo &&
+      rol.esAdministrador &&
+      !usuario.rol?.esAdministrador
+    ) {
+      return this.control.conCupo(negocioId, ['administradores'], actualizar);
     }
+    return actualizar(this.prisma.deEmpresa(negocioId));
+  }
+
+  // El usuario que se va a modificar. No vale para uno mismo (para eso está
+  // Mi perfil) ni para el Dueño, que solo se gestiona él.
+  private async objetivo(
+    negocioId: string,
+    actorId: string,
+    usuarioId: string,
+    {
+      rolDelDueno = 'La cuenta del Dueño solo la puede cambiar él, desde Mi perfil',
+    } = {},
+  ): Promise<Objetivo> {
+    if (usuarioId === actorId) {
+      throw new BadRequestException(
+        'Tu propia cuenta no se gestiona desde acá: usá Mi perfil',
+      );
+    }
+    const usuario = await this.prisma.deEmpresa(negocioId).usuario.findUnique({
+      where: { id: usuarioId },
+      select: {
+        id: true,
+        activo: true,
+        rol: { select: { id: true, clave: true, esAdministrador: true } },
+      },
+    });
+    if (!usuario) throw new NotFoundException('No existe ese usuario');
+    if (usuario.rol?.clave === 'DUENO')
+      throw new ConflictException(rolDelDueno);
+    return usuario;
+  }
+
+  // El rol tiene que ser de la empresa, no el del Dueño y estar en el plan.
+  private async rolAsignable(negocioId: string, rolId: string) {
+    const rol = await this.prisma.deEmpresa(negocioId).rol.findUnique({
+      where: { id: rolId },
+      select: { id: true, clave: true, esAdministrador: true },
+    });
+    if (!rol) throw new NotFoundException('No existe ese rol');
     if (rol.clave === 'DUENO') {
       throw new BadRequestException('La empresa tiene un solo Dueño');
     }
-
-    // El rol tiene que estar en el plan.
     const funcion = rol.clave
       ? funcionDe.get(rol.clave as never)
       : 'ROLES_PERSONALIZADOS';
     if (funcion) await this.control.exigirFuncion(negocioId, funcion);
-
-    const actualizar = (tx: typeof db) =>
-      tx.usuario.update({
-        where: { id: usuarioId },
-        data: { rolId: rol.id },
-        select: {
-          id: true,
-          nombre: true,
-          email: true,
-          rol: { select: { id: true, clave: true, nombre: true } },
-        },
-      });
-
-    // Pasar a un rol de administrador ocupa un lugar más del cupo.
-    if (rol.esAdministrador && !usuario.rol?.esAdministrador) {
-      return this.control.conCupo(negocioId, ['administradores'], (tx) =>
-        actualizar(tx as typeof db),
-      );
-    }
-    return actualizar(db);
+    return rol;
   }
 }

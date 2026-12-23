@@ -5,6 +5,7 @@ import { App } from 'supertest/types.js';
 import { AppModule } from './../src/app.module.js';
 import { cargarPlanes } from './../src/planes/cargar-planes.js';
 import { PrismaService } from './../src/prisma/prisma.service.js';
+import { borrarUsuarios } from './borrar-usuarios.js';
 
 describe('Catálogo de planes (e2e)', () => {
   let app: INestApplication<App>;
@@ -32,7 +33,7 @@ describe('Catálogo de planes (e2e)', () => {
       .set('Authorization', `Bearer ${token}`)
       .send({ plan });
   const limpiar = () =>
-    prisma.usuario.deleteMany({ where: { email: { endsWith: DOMINIO } } });
+    borrarUsuarios(prisma, { email: { endsWith: DOMINIO } });
 
   beforeAll(async () => {
     const moduleFixture: TestingModule = await Test.createTestingModule({

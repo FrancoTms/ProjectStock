@@ -9,6 +9,7 @@ export type Usuario = {
   nombre: string
   email: string
   negocioId: string | null
+  esCompartida: boolean
 }
 
 const oyentes = new Set<() => void>()

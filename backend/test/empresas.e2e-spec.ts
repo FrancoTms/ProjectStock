@@ -6,6 +6,7 @@ import { AppModule } from './../src/app.module.js';
 import { cargarPlanes } from './../src/planes/cargar-planes.js';
 import { PrismaService } from './../src/prisma/prisma.service.js';
 import { borrarEmpresas } from './borrar-empresas.js';
+import { borrarUsuarios } from './borrar-usuarios.js';
 
 describe('Creación de empresa (e2e)', () => {
   let app: INestApplication<App>;
@@ -36,9 +37,7 @@ describe('Creación de empresa (e2e)', () => {
   const limpiar = async () => {
     // Primero los usuarios (el rol Dueño no se puede borrar mientras lo usen);
     // la empresa borra en cascada sucursales, roles y suscripción.
-    await prisma.usuario.deleteMany({
-      where: { email: { endsWith: DOMINIO } },
-    });
+    await borrarUsuarios(prisma, { email: { endsWith: DOMINIO } });
     await borrarEmpresas(prisma, { nombre: NOMBRE });
   };
 

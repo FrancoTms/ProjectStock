@@ -5,6 +5,7 @@ import request from 'supertest';
 import { App } from 'supertest/types.js';
 import { AppModule } from './../src/app.module.js';
 import { PrismaService } from './../src/prisma/prisma.service.js';
+import { borrarUsuarios } from './borrar-usuarios.js';
 
 describe('Registro de usuario (e2e)', () => {
   let app: INestApplication<App>;
@@ -18,7 +19,7 @@ describe('Registro de usuario (e2e)', () => {
   };
 
   const limpiar = () =>
-    prisma.usuario.deleteMany({ where: { email: { endsWith: DOMINIO } } });
+    borrarUsuarios(prisma, { email: { endsWith: DOMINIO } });
   const registrar = (body: object) =>
     request(app.getHttpServer()).post('/api/auth/registro').send(body);
 

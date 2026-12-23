@@ -67,6 +67,7 @@ export class SesionesService {
             email: true,
             negocioId: true,
             activo: true,
+            esCompartida: true,
           },
         },
       },
@@ -85,8 +86,11 @@ export class SesionesService {
       });
     }
 
-    const { id, nombre, email, negocioId } = sesion.usuario;
-    return { id: sesion.id, usuario: { id, nombre, email, negocioId } };
+    const { id, nombre, email, negocioId, esCompartida } = sesion.usuario;
+    return {
+      id: sesion.id,
+      usuario: { id, nombre, email, negocioId, esCompartida },
+    };
   }
 
   async cerrar(id: string) {
