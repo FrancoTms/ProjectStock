@@ -95,6 +95,10 @@ describe('Creación de empresa (e2e)', () => {
     expect(res.body).toEqual({
       id: expect.any(String),
       nombre: NOMBRE,
+      // Preferencias iniciales (HU-01-19).
+      moneda: 'ARS',
+      zonaHoraria: 'America/Argentina/Buenos_Aires',
+      stockNegativo: 'NO_PERMITIR',
       suscripcion: {
         estado: 'ACTIVA',
         plan: { codigo: 'BASICO', nombre: 'Básico' },
