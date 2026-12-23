@@ -32,6 +32,8 @@ Table negocios {
   condicion_iva varchar
   email varchar
   telefono varchar
+  logo mediumblob [note: 'Imagen PNG, JPG o WebP de hasta 1 MB']
+  logo_tipo varchar
   estado estado_negocio [default: 'ACTIVO']
   creado_en datetime
 }

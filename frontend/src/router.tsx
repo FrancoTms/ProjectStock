@@ -6,6 +6,7 @@ import { RutaProtegida } from '@/components/RutaProtegida'
 import { ITEMS_MENU } from '@/lib/menu'
 import { CambiarPasswordInicialPage } from '@/pages/CambiarPasswordInicialPage'
 import { CrearEmpresaPage } from '@/pages/CrearEmpresaPage'
+import { EmpresaPage } from '@/pages/EmpresaPage'
 import { InicioPage } from '@/pages/InicioPage'
 import { LoginPage } from '@/pages/LoginPage'
 import { PanelPage } from '@/pages/PanelPage'
@@ -21,6 +22,7 @@ import { UsuariosPage } from '@/pages/UsuariosPage'
 const PANTALLAS: Record<string, ReactNode> = {
   '/panel': <PanelPage />,
   '/usuarios': <UsuariosPage />,
+  '/empresa': <EmpresaPage />,
 }
 
 export const router = createBrowserRouter([

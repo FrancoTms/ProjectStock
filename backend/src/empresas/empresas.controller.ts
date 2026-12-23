@@ -1,9 +1,31 @@
-import { Body, Controller, Get, Post } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Header,
+  HttpCode,
+  Patch,
+  Post,
+  Put,
+  StreamableFile,
+  UploadedFile,
+  UseFilters,
+  UseInterceptors,
+} from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
+import { EmpresaActual } from '../auth/empresa-actual.decorator.js';
 import { SesionActual } from '../auth/sesion-actual.decorator.js';
 import type { SesionActiva } from '../auth/sesiones.service.js';
 import { SinEmpresa } from '../auth/sin-empresa.decorator.js';
+import { RequierePermiso } from '../permisos/requiere-permiso.decorator.js';
 import { CrearEmpresaDto } from './dto/crear-empresa.dto.js';
-import { EmpresasService } from './empresas.service.js';
+import { EditarEmpresaDto } from './dto/editar-empresa.dto.js';
+import { EmpresasService, LOGO_MAXIMO } from './empresas.service.js';
+import { LogoMuyGrandeFilter } from './logo.js';
+
+// Lo que usa de lo que entrega multer.
+type Archivo = { buffer: Buffer };
 
 @Controller('empresas')
 export class EmpresasController {
@@ -20,5 +42,46 @@ export class EmpresasController {
   @Get('actual')
   actual(@SesionActual() sesion: SesionActiva) {
     return this.empresas.actual(sesion.usuario.negocioId);
+  }
+
+  // Ajustes de la empresa (HU-01-18).
+  @RequierePermiso('empresa.editar')
+  @Get('actual/datos')
+  datos(@EmpresaActual() negocioId: string) {
+    return this.empresas.datos(negocioId);
+  }
+
+  @RequierePermiso('empresa.editar')
+  @Patch('actual')
+  editar(@EmpresaActual() negocioId: string, @Body() dto: EditarEmpresaDto) {
+    return this.empresas.editar(negocioId, dto);
+  }
+
+  // Lo ve todo el personal: aparece en la barra superior.
+  @Get('actual/logo')
+  @Header('Cache-Control', 'private, no-cache')
+  async logo(@EmpresaActual() negocioId: string) {
+    const { logo, tipo } = await this.empresas.logo(negocioId);
+    return new StreamableFile(logo, { type: tipo });
+  }
+
+  @RequierePermiso('empresa.editar')
+  @Put('actual/logo')
+  @UseInterceptors(
+    FileInterceptor('logo', { limits: { fileSize: LOGO_MAXIMO, files: 1 } }),
+  )
+  @UseFilters(LogoMuyGrandeFilter)
+  guardarLogo(
+    @EmpresaActual() negocioId: string,
+    @UploadedFile() archivo: Archivo | undefined,
+  ) {
+    return this.empresas.guardarLogo(negocioId, archivo?.buffer);
+  }
+
+  @RequierePermiso('empresa.editar')
+  @Delete('actual/logo')
+  @HttpCode(204)
+  borrarLogo(@EmpresaActual() negocioId: string) {
+    return this.empresas.borrarLogo(negocioId);
   }
 }

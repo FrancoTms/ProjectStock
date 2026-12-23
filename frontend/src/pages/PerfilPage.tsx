@@ -53,7 +53,7 @@ type CampoProps = ComponentProps<typeof Input> & {
   ayuda?: string
 }
 
-function Campo({ id, label, error, ayuda, ...input }: CampoProps) {
+export function Campo({ id, label, error, ayuda, ...input }: CampoProps) {
   const texto = error ?? ayuda
   return (
     <div className="grid gap-2">
@@ -73,7 +73,7 @@ function Campo({ id, label, error, ayuda, ...input }: CampoProps) {
   )
 }
 
-function Aviso({ children }: { children: string }) {
+export function Aviso({ children }: { children: string }) {
   return (
     <p role="status" className="rounded-lg bg-green-50 p-3 text-green-800">
       {children}

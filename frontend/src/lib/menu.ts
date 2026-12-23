@@ -147,7 +147,6 @@ export const MENU: SeccionMenu[] = [
         ruta: '/empresa',
         icono: Building2,
         permisos: ['empresa.editar'],
-        proximamente: true,
       },
       {
         titulo: 'Mi plan',

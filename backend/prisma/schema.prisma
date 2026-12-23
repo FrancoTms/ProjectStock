@@ -24,6 +24,9 @@ model Negocio {
   condicionIva  String?       @map("condicion_iva")
   email         String?
   telefono      String?
+  // Logo de la empresa (HU-01-18): imagen chica, se guarda en la base.
+  logo          Bytes?        @db.MediumBlob
+  logoTipo      String?       @map("logo_tipo")
   estado        EstadoNegocio @default(ACTIVO)
   creadoEn      DateTime      @default(now()) @map("creado_en")
   actualizadoEn DateTime      @updatedAt @map("actualizado_en")
