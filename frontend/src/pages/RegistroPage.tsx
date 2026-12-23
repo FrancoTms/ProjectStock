@@ -1,5 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod'
-import { useMutation } from '@tanstack/react-query'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { isAxiosError } from 'axios'
 import { useForm } from 'react-hook-form'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
@@ -11,6 +11,7 @@ import { Label } from '@/components/ui/label'
 import { api } from '@/lib/api'
 import { AYUDA_PASSWORD, passwordNueva } from '@/lib/password'
 import { usePlanes } from '@/lib/planes'
+import { borrarSesion, useToken } from '@/lib/sesion'
 
 const registroSchema = z.object({
   nombre: z
@@ -38,6 +39,8 @@ const campos = [
 
 export function RegistroPage() {
   const navigate = useNavigate()
+  const queryClient = useQueryClient()
+  const token = useToken()
   // Viene de "Elegir" en la comparación de planes (HU-01-38).
   const codigoPlan = useSearchParams()[0].get('plan')
   const planes = usePlanes()
@@ -53,8 +56,16 @@ export function RegistroPage() {
   })
 
   const registro = useMutation({
-    mutationFn: (datos: RegistroForm) =>
-      api.post('/auth/registro', { ...datos, plan: plan?.codigo }),
+    mutationFn: async (datos: RegistroForm) => {
+      await api.post('/auth/registro', { ...datos, plan: plan?.codigo })
+      // Si había otra cuenta abierta en este navegador, se cierra: si no, el
+      // inicio de sesión la retoma en lugar de entrar con la cuenta nueva.
+      if (token) {
+        await api.post('/auth/logout').catch(() => undefined)
+        borrarSesion()
+        queryClient.clear()
+      }
+    },
     onSuccess: () => navigate('/login', { replace: true, state: { registrado: true } }),
     onError: (error) => {
       if (isAxiosError(error) && error.response?.status === 409) {
@@ -94,6 +105,12 @@ export function RegistroPage() {
             className="grid gap-4"
             onSubmit={handleSubmit((datos) => registro.mutate(datos))}
           >
+            {token && (
+              <p role="status" className="rounded-lg bg-muted p-3 text-sm">
+                Tenés una sesión abierta en este navegador. Al crear la cuenta nueva se cierra, y
+                después ingresás con el correo nuevo.
+              </p>
+            )}
             {campos.map(({ name, label, type, autoComplete, ayuda }) => {
               const error = errors[name]?.message
               const texto = error ?? ayuda
