@@ -1,6 +1,9 @@
+import type { ReactNode } from 'react'
 import { createBrowserRouter, Navigate } from 'react-router-dom'
+import { Layout } from '@/components/menu/Layout'
 import { RutaConPermiso } from '@/components/RutaConPermiso'
 import { RutaProtegida } from '@/components/RutaProtegida'
+import { ITEMS_MENU } from '@/lib/menu'
 import { CambiarPasswordInicialPage } from '@/pages/CambiarPasswordInicialPage'
 import { CrearEmpresaPage } from '@/pages/CrearEmpresaPage'
 import { InicioPage } from '@/pages/InicioPage'
@@ -8,10 +11,17 @@ import { LoginPage } from '@/pages/LoginPage'
 import { PanelPage } from '@/pages/PanelPage'
 import { PerfilPage } from '@/pages/PerfilPage'
 import { PlanesPage } from '@/pages/PlanesPage'
+import { ProximamentePage } from '@/pages/ProximamentePage'
 import { RecuperarPage } from '@/pages/RecuperarPage'
 import { RegistroPage } from '@/pages/RegistroPage'
 import { RestablecerPage } from '@/pages/RestablecerPage'
 import { UsuariosPage } from '@/pages/UsuariosPage'
+
+// Pantallas del menú ya programadas; las demás muestran "Próximamente".
+const PANTALLAS: Record<string, ReactNode> = {
+  '/panel': <PanelPage />,
+  '/usuarios': <UsuariosPage />,
+}
 
 export const router = createBrowserRouter([
   { path: '/', element: <InicioPage /> },
@@ -23,13 +33,27 @@ export const router = createBrowserRouter([
   {
     element: <RutaProtegida />,
     children: [
-      { path: '/panel', element: <PanelPage /> },
       { path: '/cambiar-password', element: <CambiarPasswordInicialPage /> },
-      { path: '/perfil', element: <PerfilPage /> },
       { path: '/empresa/nueva', element: <CrearEmpresaPage /> },
       {
-        element: <RutaConPermiso permisos={['usuarios.ver']} />,
-        children: [{ path: '/usuarios', element: <UsuariosPage /> }],
+        element: <Layout />,
+        children: [
+          { path: '/perfil', element: <PerfilPage /> },
+          // Cada pantalla del menú controla el permiso y el plan, también si se
+          // entra escribiendo la dirección (HU-01-25).
+          ...ITEMS_MENU.map((item) => ({
+            path: item.ruta,
+            element: (
+              <RutaConPermiso
+                permisos={item.permisos}
+                funcion={item.funcion}
+                descripcionFuncion={item.descripcionFuncion}
+              >
+                {PANTALLAS[item.ruta] ?? <ProximamentePage item={item} />}
+              </RutaConPermiso>
+            ),
+          })),
+        ],
       },
     ],
   },

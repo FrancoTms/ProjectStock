@@ -1,0 +1,126 @@
+import { Menu, PanelLeftClose, PanelLeftOpen, X } from 'lucide-react'
+import { useState } from 'react'
+import { Link, Outlet } from 'react-router-dom'
+import { MenuLateral } from '@/components/menu/MenuLateral'
+import { MenuUsuario } from '@/components/menu/MenuUsuario'
+import { Button } from '@/components/ui/button'
+import { useEmpresaActual } from '@/lib/empresa'
+import { useUsuarioActual } from '@/lib/usuario'
+import { cn } from '@/lib/utils'
+
+// La preferencia queda en este navegador.
+const CLAVE_MINIMIZADO = 'stockai.menu-minimizado'
+
+const Marca = ({ corta = false }: { corta?: boolean }) => (
+  <Link to="/panel" className="font-semibold tracking-tight">
+    {corta ? 'S' : 'StockAI'}
+  </Link>
+)
+
+// Menú lateral, barra superior y menú de usuario de las pantallas con sesión.
+export function Layout() {
+  const [minimizado, setMinimizado] = useState(() => localStorage.getItem(CLAVE_MINIMIZADO) === '1')
+  // En pantallas chicas el menú se abre encima del contenido.
+  const [abierto, setAbierto] = useState(false)
+  const usuario = useUsuarioActual()
+  const empresa = useEmpresaActual(!!usuario.data?.negocioId)
+
+  const alternarMinimizado = () => {
+    const nuevo = !minimizado
+    localStorage.setItem(CLAVE_MINIMIZADO, nuevo ? '1' : '0')
+    setMinimizado(nuevo)
+  }
+  const cerrar = () => setAbierto(false)
+
+  return (
+    <div className="flex min-h-svh bg-muted/40">
+      <aside
+        className={cn(
+          'sticky top-0 hidden h-svh shrink-0 flex-col border-r bg-sidebar text-sidebar-foreground transition-[width] md:flex',
+          minimizado ? 'w-16' : 'w-60',
+        )}
+      >
+        <div className={cn('flex h-14 items-center px-5', minimizado && 'justify-center px-0')}>
+          <Marca corta={minimizado} />
+        </div>
+        <div className="flex-1 overflow-y-auto px-2 py-2">
+          <MenuLateral minimizado={minimizado} />
+        </div>
+        <div className={cn('border-t p-2', minimizado && 'flex justify-center')}>
+          <Button
+            variant="ghost"
+            size={minimizado ? 'icon' : 'default'}
+            className={cn(!minimizado && 'w-full justify-start gap-3 px-3')}
+            onClick={alternarMinimizado}
+            aria-label={minimizado ? 'Expandir el menú' : 'Minimizar el menú'}
+            title={minimizado ? 'Expandir el menú' : undefined}
+          >
+            {minimizado ? <PanelLeftOpen /> : <PanelLeftClose />}
+            {!minimizado && 'Minimizar'}
+          </Button>
+        </div>
+      </aside>
+
+      {abierto && (
+        <div
+          className="fixed inset-0 z-40 md:hidden"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Menú principal"
+          onKeyDown={(e) => e.key === 'Escape' && cerrar()}
+        >
+          <div className="absolute inset-0 bg-black/40" onClick={cerrar} aria-hidden />
+          <aside className="relative flex h-full w-64 flex-col bg-sidebar text-sidebar-foreground shadow-lg">
+            <div className="flex h-14 items-center justify-between px-5">
+              <Marca />
+              <Button
+                variant="ghost"
+                size="icon"
+                onClick={cerrar}
+                aria-label="Cerrar el menú"
+                autoFocus
+              >
+                <X />
+              </Button>
+            </div>
+            <div className="flex-1 overflow-y-auto px-2 py-2">
+              <MenuLateral onNavegar={cerrar} />
+            </div>
+          </aside>
+        </div>
+      )}
+
+      <div className="flex min-w-0 flex-1 flex-col">
+        <header className="sticky top-0 z-30 flex h-14 items-center gap-3 border-b bg-background px-4">
+          <Button
+            variant="ghost"
+            size="icon"
+            className="md:hidden"
+            onClick={() => setAbierto(true)}
+            aria-label="Abrir el menú"
+            aria-expanded={abierto}
+          >
+            <Menu />
+          </Button>
+          <div className="min-w-0 flex-1 truncate text-sm">
+            {empresa.data && (
+              <>
+                <span className="font-medium">{empresa.data.nombre}</span>
+                {empresa.data.suscripcion && (
+                  <span className="text-muted-foreground">
+                    {' '}
+                    · Plan {empresa.data.suscripcion.plan.nombre}
+                  </span>
+                )}
+              </>
+            )}
+          </div>
+          <MenuUsuario />
+        </header>
+        <main className="flex-1">
+          <Outlet />
+        </main>
+      </div>
+    </div>
+  )
+}

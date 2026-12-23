@@ -5,6 +5,8 @@ import {
   OnModuleInit,
 } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client.js';
+import { ControlPlanService } from '../planes/control-plan.service.js';
+import type { Funcion } from '../planes/funciones.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import {
   PERMISOS,
@@ -22,7 +24,10 @@ const descripcion = new Map<string, string>(
 export class PermisosService implements OnModuleInit {
   private readonly logger = new Logger(PermisosService.name);
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly controlPlan: ControlPlanService,
+  ) {}
 
   // Al arrancar: el catálogo de la base queda igual al del código, y las empresas
   // creadas antes de HU-01-07 reciben los roles de sistema que les falten.
@@ -64,6 +69,7 @@ export class PermisosService implements OnModuleInit {
             id: true,
             nombre: true,
             clave: true,
+            esAdministrador: true,
             permisos: { select: { permiso: { select: { codigo: true } } } },
           },
         },
@@ -78,9 +84,39 @@ export class PermisosService implements OnModuleInit {
             .map((rp) => rp.permiso.codigo as CodigoPermiso)
             .filter((codigo) => TODOS_LOS_PERMISOS.includes(codigo));
     return {
-      rol: { id: rol.id, nombre: rol.nombre, clave: rol.clave },
+      rol: {
+        id: rol.id,
+        nombre: rol.nombre,
+        clave: rol.clave,
+        esAdministrador: rol.esAdministrador,
+      },
       permisos,
     };
+  }
+
+  // Lo que necesita el menú (HU-01-25): permisos del rol y funciones del plan.
+  // Igual cada pedido vuelve a controlar las dos cosas.
+  async mios(usuarioId: string, negocioId: string | null) {
+    const [delUsuario, plan] = await Promise.all([
+      this.delUsuario(usuarioId),
+      negocioId ? this.planDe(negocioId) : null,
+    ]);
+    return { ...delUsuario, plan };
+  }
+
+  private async planDe(negocioId: string) {
+    try {
+      const plan = await this.controlPlan.planActual(negocioId);
+      return {
+        codigo: plan.codigo,
+        nombre: plan.nombre,
+        funciones: plan.funciones as Funcion[],
+      };
+    } catch (error) {
+      // Una empresa sin plan asignado: el menú muestra todo con candado.
+      if (error instanceof ForbiddenException) return null;
+      throw error;
+    }
   }
 
   async exigir(usuarioId: string, requeridos: CodigoPermiso[]) {

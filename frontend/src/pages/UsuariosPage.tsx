@@ -603,26 +603,18 @@ export function UsuariosPage() {
   const roles = useRoles()
 
   return (
-    <div className="min-h-svh bg-muted/40">
-      <header className="flex items-center justify-between gap-4 border-b bg-background px-6 py-3">
-        <span className="font-medium">StockAI</span>
-        <Button variant="ghost" asChild>
-          <Link to="/panel">Volver al panel</Link>
-        </Button>
-      </header>
-      <main className="mx-auto grid max-w-5xl gap-6 p-6">
-        <h1 className="text-xl font-medium">Usuarios y roles</h1>
-        {roles.isPending && <p>Cargando…</p>}
-        {roles.isError && (
-          <p role="alert">{mensajeDeError(roles.error, 'No pudimos cargar los roles.')}</p>
-        )}
-        {roles.data && (
-          <>
-            <TablaUsuarios yo={yo.data?.id} roles={roles.data} />
-            <MatrizPermisos roles={roles.data} />
-          </>
-        )}
-      </main>
-    </div>
+    <main className="mx-auto grid max-w-5xl gap-6 p-6">
+      <h1 className="text-xl font-medium">Usuarios y roles</h1>
+      {roles.isPending && <p>Cargando…</p>}
+      {roles.isError && (
+        <p role="alert">{mensajeDeError(roles.error, 'No pudimos cargar los roles.')}</p>
+      )}
+      {roles.data && (
+        <>
+          <TablaUsuarios yo={yo.data?.id} roles={roles.data} />
+          <MatrizPermisos roles={roles.data} />
+        </>
+      )}
+    </main>
   )
 }
