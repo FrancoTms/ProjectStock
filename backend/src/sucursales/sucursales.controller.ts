@@ -6,6 +6,7 @@ import {
   ParseUUIDPipe,
   Patch,
   Post,
+  Put,
 } from '@nestjs/common';
 import { EmpresaActual } from '../auth/empresa-actual.decorator.js';
 import { SesionActual } from '../auth/sesion-actual.decorator.js';
@@ -15,6 +16,7 @@ import {
   CrearSucursalDto,
   EditarSucursalDto,
 } from './dto/crear-sucursal.dto.js';
+import { ElegirSucursalDto } from './dto/elegir-sucursal.dto.js';
 import { AccesoSucursalesService } from './acceso-sucursales.service.js';
 import { SucursalesService } from './sucursales.service.js';
 
@@ -33,6 +35,20 @@ export class SucursalesController {
   @Get('mias')
   mias(@SesionActual() sesion: SesionActiva) {
     return this.acceso.disponibles(sesion.usuario.id);
+  }
+
+  // Selector de la barra superior (HU-01-23).
+  @Get('activa')
+  activa(@SesionActual() sesion: SesionActiva) {
+    return this.acceso.activa(sesion.usuario.id);
+  }
+
+  @Put('activa')
+  elegir(
+    @SesionActual() sesion: SesionActiva,
+    @Body() { sucursalId }: ElegirSucursalDto,
+  ) {
+    return this.acceso.elegir(sesion.usuario.id, sucursalId);
   }
 
   @RequierePermiso('sucursales.gestionar')

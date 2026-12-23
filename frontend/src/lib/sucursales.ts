@@ -21,3 +21,30 @@ export const useSucursales = () =>
     queryKey: ['sucursales'],
     queryFn: async () => (await api.get<ListaSucursales>('/sucursales')).data,
   })
+
+export type SucursalPropia = { id: string; nombre: string; esPrincipal: boolean }
+
+// Donde trabaja el usuario de la sesión: el Dueño y los administradores, en todas
+// las activas; los demás, en las asignadas (HU-01-22).
+export const useMisSucursales = (habilitado = true) =>
+  useQuery({
+    queryKey: ['sucursales', 'mias'],
+    queryFn: async () => (await api.get<SucursalPropia[]>('/sucursales/mias')).data,
+    enabled: habilitado,
+  })
+
+// sucursal null = todas (solo Dueño y administradores con más de una).
+export type SucursalActiva = {
+  sucursal: SucursalPropia | null
+  disponibles: SucursalPropia[]
+  puedeVerTodas: boolean
+}
+
+// La sucursal elegida en la barra superior (HU-01-23). Las pantallas que
+// muestran datos por sucursal la leen del backend, que la guarda por usuario.
+export const useSucursalActiva = (habilitado = true) =>
+  useQuery({
+    queryKey: ['sucursales', 'activa'],
+    queryFn: async () => (await api.get<SucursalActiva>('/sucursales/activa')).data,
+    enabled: habilitado,
+  })

@@ -54,6 +54,7 @@ model Sucursal {
   negocio      Negocio           @relation(fields: [negocioId], references: [id], onDelete: Cascade)
   usuarios     UsuarioSucursal[]
   invitaciones Invitacion[]
+  activaDe     Usuario[]         @relation("SucursalActiva")
 
   @@unique([negocioId, nombre])
   @@unique([id, negocioId]) // destino de la FK compuesta de UsuarioSucursal
@@ -87,6 +88,8 @@ model Usuario {
   bloqueadoHasta   DateTime? @map("bloqueado_hasta")
   // Plan que eligió al registrarse; se usa al crear su empresa (HU-01-09).
   planElegidoId    String?   @map("plan_elegido_id")
+  // Sucursal elegida en la barra superior; null = todas (HU-01-23).
+  sucursalActivaId String?   @map("sucursal_activa_id")
   creadoEn         DateTime  @default(now()) @map("creado_en")
   actualizadoEn    DateTime  @updatedAt @map("actualizado_en")
 
@@ -98,6 +101,7 @@ model Usuario {
   recuperaciones       RecuperacionPassword[]
   planElegido          Plan?                  @relation(fields: [planElegidoId], references: [id], onDelete: SetNull)
   invitacionesEnviadas Invitacion[]           @relation("InvitadoPor")
+  sucursalActiva       Sucursal?              @relation("SucursalActiva", fields: [sucursalActivaId], references: [id], onDelete: SetNull)
 
   @@unique([id, negocioId]) // destino de la FK compuesta de UsuarioSucursal
   @@index([negocioId])
