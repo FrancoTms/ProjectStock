@@ -29,7 +29,19 @@ const DATOS_USUARIO = {
   passwordInicial: true,
   ultimoAcceso: true,
   rol: { select: { id: true, clave: true, nombre: true } },
+  // Dueño y administradores acceden a todas sin asignación (HU-01-22).
+  sucursales: {
+    select: { sucursal: { select: { id: true, nombre: true } } },
+    orderBy: { sucursal: { nombre: 'asc' } },
+  },
 } satisfies Prisma.UsuarioSelect;
+
+type FilaUsuario = Prisma.UsuarioGetPayload<{ select: typeof DATOS_USUARIO }>;
+
+const aUsuario = ({ sucursales, ...usuario }: FilaUsuario) => ({
+  ...usuario,
+  sucursales: sucursales.map(({ sucursal }) => sucursal),
+});
 
 type Objetivo = {
   id: string;
@@ -54,10 +66,13 @@ export class UsuariosService {
   ) {}
 
   listar(negocioId: string) {
-    return this.prisma.deEmpresa(negocioId).usuario.findMany({
-      orderBy: [{ activo: 'desc' }, { nombre: 'asc' }],
-      select: DATOS_USUARIO,
-    });
+    return this.prisma
+      .deEmpresa(negocioId)
+      .usuario.findMany({
+        orderBy: [{ activo: 'desc' }, { nombre: 'asc' }],
+        select: DATOS_USUARIO,
+      })
+      .then((usuarios) => usuarios.map(aUsuario));
   }
 
   // Alta con contraseña inicial. En los planes sin cuentas individuales
@@ -91,10 +106,10 @@ export class UsuariosService {
             // (HU-01-13). La compartida la sigue manejando el administrador.
             passwordInicial: !compartida,
           },
-          select: DATOS_USUARIO,
+          select: { id: true },
         });
-        // Por ahora trabaja en la sucursal principal; la asignación de
-        // sucursales va en su propia historia.
+        // Arranca en la sucursal principal; después se le asignan otras
+        // (HU-01-22).
         if (principal) {
           await tx.usuarioSucursal.create({
             data: {
@@ -104,7 +119,12 @@ export class UsuariosService {
             },
           });
         }
-        return usuario;
+        return tx.usuario
+          .findUniqueOrThrow({
+            where: { id: usuario.id },
+            select: DATOS_USUARIO,
+          })
+          .then(aUsuario);
       });
     } catch (error) {
       if (correoEnUso(error)) {
@@ -122,11 +142,14 @@ export class UsuariosService {
   ) {
     await this.objetivo(negocioId, actorId, usuarioId);
     try {
-      return await this.prisma.deEmpresa(negocioId).usuario.update({
-        where: { id: usuarioId },
-        data: dto,
-        select: DATOS_USUARIO,
-      });
+      return await this.prisma
+        .deEmpresa(negocioId)
+        .usuario.update({
+          where: { id: usuarioId },
+          data: dto,
+          select: DATOS_USUARIO,
+        })
+        .then(aUsuario);
     } catch (error) {
       if (correoEnUso(error)) {
         throw new ConflictException('Ese correo ya está en uso');
@@ -174,28 +197,34 @@ export class UsuariosService {
     const usuario = await this.objetivo(negocioId, actorId, usuarioId);
     const db = this.prisma.deEmpresa(negocioId);
     if (usuario.activo === activo) {
-      return db.usuario.findUniqueOrThrow({
-        where: { id: usuarioId },
-        select: DATOS_USUARIO,
-      });
+      return db.usuario
+        .findUniqueOrThrow({
+          where: { id: usuarioId },
+          select: DATOS_USUARIO,
+        })
+        .then(aUsuario);
     }
     if (!activo) {
       return this.prisma.$transaction(async (tx) => {
         await tx.sesion.deleteMany({ where: { usuarioId } });
-        return tx.usuario.update({
-          where: { id: usuarioId, negocioId },
-          data: { activo: false },
-          select: DATOS_USUARIO,
-        });
+        return tx.usuario
+          .update({
+            where: { id: usuarioId, negocioId },
+            data: { activo: false },
+            select: DATOS_USUARIO,
+          })
+          .then(aUsuario);
       });
     }
     const rol = usuario.rol ?? { esAdministrador: false };
     return this.control.conCupo(negocioId, cupos(rol), (tx) =>
-      tx.usuario.update({
-        where: { id: usuarioId },
-        data: { activo: true },
-        select: DATOS_USUARIO,
-      }),
+      tx.usuario
+        .update({
+          where: { id: usuarioId },
+          data: { activo: true },
+          select: DATOS_USUARIO,
+        })
+        .then(aUsuario),
     );
   }
 
@@ -216,11 +245,13 @@ export class UsuariosService {
     const rol = await this.rolAsignable(negocioId, rolId);
 
     const actualizar = (tx: Prisma.TransactionClient) =>
-      tx.usuario.update({
-        where: { id: usuarioId },
-        data: { rolId: rol.id },
-        select: DATOS_USUARIO,
-      });
+      tx.usuario
+        .update({
+          where: { id: usuarioId },
+          data: { rolId: rol.id },
+          select: DATOS_USUARIO,
+        })
+        .then(aUsuario);
 
     // Pasar a un rol de administrador ocupa un lugar más del cupo, si el
     // usuario está activo (los desactivados no ocupan lugar).
@@ -232,6 +263,41 @@ export class UsuariosService {
       return this.control.conCupo(negocioId, ['administradores'], actualizar);
     }
     return actualizar(this.prisma.deEmpresa(negocioId));
+  }
+
+  // Reemplaza las sucursales en las que trabaja un encargado o empleado. Rige
+  // desde su próximo pedido: el acceso se lee de la base cada vez.
+  async asignarSucursales(
+    negocioId: string,
+    actorId: string,
+    usuarioId: string,
+    sucursalIds: string[],
+  ) {
+    const usuario = await this.objetivo(negocioId, actorId, usuarioId);
+    if (usuario.rol?.esAdministrador) {
+      throw new BadRequestException(
+        'Los administradores acceden a todas las sucursales: no hace falta asignarlas',
+      );
+    }
+    const ids = [...new Set(sucursalIds)];
+    const db = this.prisma.deEmpresa(negocioId);
+    const validas = await db.sucursal.count({
+      where: { id: { in: ids }, activa: true },
+    });
+    if (validas !== ids.length) {
+      throw new BadRequestException(
+        'Alguna de las sucursales elegidas no existe o está inactiva',
+      );
+    }
+    await db.$transaction(async (tx) => {
+      await tx.usuarioSucursal.deleteMany({ where: { usuarioId } });
+      await tx.usuarioSucursal.createMany({
+        data: ids.map((sucursalId) => ({ usuarioId, sucursalId, negocioId })),
+      });
+    });
+    return db.usuario
+      .findUniqueOrThrow({ where: { id: usuarioId }, select: DATOS_USUARIO })
+      .then(aUsuario);
   }
 
   // El usuario que se va a modificar. No vale para uno mismo (para eso está

@@ -7,12 +7,14 @@ import {
   ParseUUIDPipe,
   Patch,
   Post,
+  Put,
 } from '@nestjs/common';
 import { EmpresaActual } from '../auth/empresa-actual.decorator.js';
 import { SesionActual } from '../auth/sesion-actual.decorator.js';
 import type { SesionActiva } from '../auth/sesiones.service.js';
 import { RequierePermiso } from '../permisos/requiere-permiso.decorator.js';
 import { AsignarRolDto } from './dto/asignar-rol.dto.js';
+import { AsignarSucursalesDto } from './dto/asignar-sucursales.dto.js';
 import { CambiarEstadoDto } from './dto/cambiar-estado.dto.js';
 import { CambiarPasswordUsuarioDto } from './dto/cambiar-password-usuario.dto.js';
 import { CrearUsuarioDto } from './dto/crear-usuario.dto.js';
@@ -91,5 +93,21 @@ export class UsuariosController {
     @Body() { rolId }: AsignarRolDto,
   ) {
     return this.usuarios.asignarRol(negocioId, sesion.usuario.id, id, rolId);
+  }
+
+  @RequierePermiso('usuarios.gestionar')
+  @Put(':id/sucursales')
+  asignarSucursales(
+    @EmpresaActual() negocioId: string,
+    @SesionActual() sesion: SesionActiva,
+    @Param('id', idUsuario) id: string,
+    @Body() { sucursalIds }: AsignarSucursalesDto,
+  ) {
+    return this.usuarios.asignarSucursales(
+      negocioId,
+      sesion.usuario.id,
+      id,
+      sucursalIds,
+    );
   }
 }
