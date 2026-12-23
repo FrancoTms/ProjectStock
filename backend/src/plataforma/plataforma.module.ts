@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { AuthModule } from '../auth/auth.module.js';
+import { PlanesModule } from '../planes/planes.module.js';
 import { EmpresasPlataformaController } from './empresas/empresas-plataforma.controller.js';
 import { EmpresasPlataformaService } from './empresas/empresas-plataforma.service.js';
 import { PlataformaAuthController } from './plataforma-auth.controller.js';
@@ -9,7 +10,7 @@ import { SesionesPlataformaService } from './sesiones-plataforma.service.js';
 
 // Panel interno del equipo de StockAI, separado del de las empresas.
 @Module({
-  imports: [AuthModule],
+  imports: [AuthModule, PlanesModule],
   controllers: [PlataformaAuthController, EmpresasPlataformaController],
   providers: [
     PlataformaAuthService,

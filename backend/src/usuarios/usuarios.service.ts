@@ -216,7 +216,7 @@ export class UsuariosService {
         return tx.usuario
           .update({
             where: { id: usuarioId, negocioId },
-            data: { activo: false },
+            data: { activo: false, desactivadoPorPlan: false },
             select: DATOS_USUARIO,
           })
           .then(aUsuario);
@@ -227,7 +227,7 @@ export class UsuariosService {
       tx.usuario
         .update({
           where: { id: usuarioId },
-          data: { activo: true },
+          data: { activo: true, desactivadoPorPlan: false },
           select: DATOS_USUARIO,
         })
         .then(aUsuario),

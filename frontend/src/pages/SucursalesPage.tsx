@@ -215,7 +215,13 @@ export function SucursalesPage() {
                       </td>
                       <td className="py-2">{sucursal.direccion ?? '—'}</td>
                       <td className="py-2">{sucursal.telefono ?? '—'}</td>
-                      <td className="py-2">{sucursal.activa ? 'Activa' : 'Inactiva'}</td>
+                      <td className="py-2">
+                        {!sucursal.activa
+                          ? 'Inactiva'
+                          : sucursal.soloConsulta
+                            ? 'Solo consulta (fuera del plan)'
+                            : 'Activa'}
+                      </td>
                       <td className="py-2">{sucursal.usuarios}</td>
                       <td className="py-2 text-right">
                         <Button

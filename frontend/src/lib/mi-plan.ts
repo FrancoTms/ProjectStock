@@ -18,6 +18,8 @@ export type MiPlan = {
   venceEn: string | null
   plan: PlanResumen
   solicitud: { plan: PlanResumen; solicitadoEn: string } | null
+  // Baja a un plan inferior pendiente (HU-01-42).
+  baja: { plan: PlanResumen; aplicaEn: string; cuentasQueSeConservan: number } | null
   uso: Record<'usuarios' | 'administradores' | 'sucursales', Uso>
 }
 
@@ -25,4 +27,38 @@ export const useMiPlan = () =>
   useQuery({
     queryKey: ['mi-plan'],
     queryFn: async () => (await api.get<MiPlan>('/plan')).data,
+  })
+
+// Lo que pasaría al bajar a ese plan, para mostrarlo antes de confirmar.
+// lugar: cuántas se pueden conservar además de la del Dueño o la principal;
+// null = sin límite.
+export type VistaPreviaBaja = {
+  plan: { codigo: string; nombre: string; precioMensual: string | null }
+  aplicaEn: string
+  funcionesQuePierde: string[]
+  cuentaCompartida: boolean
+  usuarios: {
+    lista: {
+      id: string
+      nombre: string
+      apellido: string | null
+      email: string
+      esCompartida: boolean
+      rol: { nombre: string; esAdministrador: boolean } | null
+    }[]
+    lugar: number | null
+    lugarAdministradores: number | null
+  }
+  sucursales: {
+    principal: { id: string; nombre: string } | null
+    otras: { id: string; nombre: string }[]
+    lugar: number | null
+  }
+}
+
+export const useVistaPreviaBaja = (plan: string | null) =>
+  useQuery({
+    queryKey: ['mi-plan', 'baja', plan],
+    queryFn: async () => (await api.get<VistaPreviaBaja>('/plan/baja', { params: { plan } })).data,
+    enabled: !!plan,
   })

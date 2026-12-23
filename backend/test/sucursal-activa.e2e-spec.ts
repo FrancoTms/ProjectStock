@@ -141,6 +141,7 @@ describe('Sucursal activa (e2e)', () => {
       id: suc.norte,
       nombre: 'Norte',
       esPrincipal: false,
+      soloConsulta: false,
     });
 
     // Al volver a ingresar se abre la última utilizada.
@@ -196,9 +197,19 @@ describe('Sucursal activa (e2e)', () => {
     const empleado = await crearUsuario('empleado', 'EMPLEADO');
     const res = await activa(empleado.token);
     expect(res.body).toEqual({
-      sucursal: { id: suc.centro, nombre: 'Casa central', esPrincipal: true },
+      sucursal: {
+        id: suc.centro,
+        nombre: 'Casa central',
+        esPrincipal: true,
+        soloConsulta: false,
+      },
       disponibles: [
-        { id: suc.centro, nombre: 'Casa central', esPrincipal: true },
+        {
+          id: suc.centro,
+          nombre: 'Casa central',
+          esPrincipal: true,
+          soloConsulta: false,
+        },
       ],
       puedeVerTodas: false,
     });

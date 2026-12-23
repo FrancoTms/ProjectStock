@@ -4,6 +4,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { Prisma } from '../../generated/prisma/client.js';
+import { BajaPlanService } from '../../planes/baja-plan.service.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import type { ListarEmpresasDto } from './dto/listar-empresas.dto.js';
 
@@ -31,7 +32,10 @@ const noEncontrada = () => new NotFoundException('No encontramos esa empresa');
 // pero solo sus datos de cuenta, no su operación.
 @Injectable()
 export class EmpresasPlataformaService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly bajas: BajaPlanService,
+  ) {}
 
   async listar({ buscar, estado, plan }: ListarEmpresasDto) {
     const where: Prisma.NegocioWhereInput = {
@@ -99,7 +103,8 @@ export class EmpresasPlataformaService {
       sucursales: _count.sucursales,
       historial: eventos.map(({ admin, ...evento }) => ({
         ...evento,
-        responsable: admin.nombre,
+        // Sin administrador: lo aplicó el sistema a pedido de la empresa.
+        responsable: admin?.nombre ?? 'La empresa',
       })),
     };
   }
@@ -139,12 +144,12 @@ export class EmpresasPlataformaService {
     await this.prisma.$transaction(async (tx) => {
       const plan = await tx.plan.findUnique({
         where: { codigo },
-        select: { id: true, activo: true },
+        select: { id: true, activo: true, orden: true },
       });
       if (!plan?.activo) throw new NotFoundException('Ese plan no existe');
       const suscripcion = await tx.suscripcion.findUnique({
         where: { negocioId: id },
-        select: { planId: true },
+        select: { planId: true, plan: { select: { orden: true } } },
       });
       if (!suscripcion) throw noEncontrada();
       if (suscripcion.planId === plan.id) {
@@ -152,9 +157,22 @@ export class EmpresasPlataformaService {
       }
       await tx.suscripcion.update({
         where: { negocioId: id },
-        // Cualquier pedido pendiente queda resuelto con este cambio.
-        data: { planId: plan.id, planSolicitadoId: null, solicitadoEn: null },
+        // Cualquier pedido pendiente (de subir o de bajar) queda resuelto con
+        // este cambio.
+        data: {
+          planId: plan.id,
+          planSolicitadoId: null,
+          solicitadoEn: null,
+          planBajaId: null,
+          bajaAplicaEn: null,
+          bajaConservaUsuarios: Prisma.DbNull,
+          bajaConservaSucursales: Prisma.DbNull,
+        },
       });
+      // Al subir vuelve lo que había desactivado una baja (HU-01-42).
+      if (plan.orden > suscripcion.plan.orden) {
+        await this.bajas.recuperar(tx, id);
+      }
       await tx.eventoEmpresa.create({
         data: {
           negocioId: id,

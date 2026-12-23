@@ -8,6 +8,8 @@ export type Sucursal = {
   telefono: string | null
   esPrincipal: boolean
   activa: boolean
+  // Quedó fuera del plan tras una baja: se consulta pero no se opera (HU-01-42).
+  soloConsulta: boolean
   creadoEn: string
   // Usuarios activos asignados.
   usuarios: number
@@ -22,7 +24,12 @@ export const useSucursales = () =>
     queryFn: async () => (await api.get<ListaSucursales>('/sucursales')).data,
   })
 
-export type SucursalPropia = { id: string; nombre: string; esPrincipal: boolean }
+export type SucursalPropia = {
+  id: string
+  nombre: string
+  esPrincipal: boolean
+  soloConsulta?: boolean
+}
 
 // Donde trabaja el usuario de la sesión: el Dueño y los administradores, en todas
 // las activas; los demás, en las asignadas (HU-01-22).

@@ -39,7 +39,10 @@ const RECURSOS = {
     singular: 'sucursal',
     plural: 'sucursales',
     contar: (tx: Prisma.TransactionClient, negocioId: string) =>
-      tx.sucursal.count({ where: { negocioId, activa: true } }),
+      // Las que quedaron solo para consulta tras una baja no ocupan lugar.
+      tx.sucursal.count({
+        where: { negocioId, activa: true, soloConsulta: false },
+      }),
   },
 } as const;
 

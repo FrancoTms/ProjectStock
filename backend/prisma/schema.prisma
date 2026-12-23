@@ -59,6 +59,8 @@ model Sucursal {
   telefono      String?
   esPrincipal   Boolean  @default(false) @map("es_principal")
   activa        Boolean  @default(true)
+  // Fuera del plan tras una baja (HU-01-42): se consulta pero no se opera.
+  soloConsulta  Boolean  @default(false) @map("solo_consulta")
   creadoEn      DateTime @default(now()) @map("creado_en")
   actualizadoEn DateTime @updatedAt @map("actualizado_en")
 
@@ -79,39 +81,42 @@ model Sucursal {
 // negocioId y rolId quedan en null desde el registro hasta que el usuario crea
 // su negocio o se suma a uno; se asignan siempre los dos juntos.
 model Usuario {
-  id               String    @id @default(uuid())
-  negocioId        String?   @map("negocio_id")
-  rolId            String?   @map("rol_id")
-  email            String    @unique
-  nombre           String
-  apellido         String?
-  passwordHash     String    @map("password_hash")
-  activo           Boolean   @default(true)
+  id                 String    @id @default(uuid())
+  negocioId          String?   @map("negocio_id")
+  rolId              String?   @map("rol_id")
+  email              String    @unique
+  nombre             String
+  apellido           String?
+  passwordHash       String    @map("password_hash")
+  activo             Boolean   @default(true)
   // Cuenta de empleado que comparte todo el personal (plan Intermedio). Su correo
   // y su contraseña los maneja el administrador (HU-01-08).
-  esCompartida     Boolean   @default(false) @map("es_compartida")
+  esCompartida       Boolean   @default(false) @map("es_compartida")
+  // La desactivó una baja de plan (HU-01-42): se reactiva al volver a un plan
+  // que la permita.
+  desactivadoPorPlan Boolean   @default(false) @map("desactivado_por_plan")
   // Tiene la contraseña inicial que le dio el administrador: hasta cambiarla
   // solo puede usar el cambio de contraseña (HU-01-13).
-  passwordInicial  Boolean   @default(false) @map("password_inicial")
+  passwordInicial    Boolean   @default(false) @map("password_inicial")
   // Confirmó que el correo es suyo. Sin eso no puede crear una empresa (HU-01-14).
   // Las cuentas que da de alta un administrador ya nacen verificadas.
-  emailVerificado  Boolean   @default(false) @map("email_verificado")
-  ultimoAcceso     DateTime? @map("ultimo_acceso")
+  emailVerificado    Boolean   @default(false) @map("email_verificado")
+  ultimoAcceso       DateTime? @map("ultimo_acceso")
   // Contraseñas incorrectas seguidas; al llegar al límite se fija bloqueadoHasta.
-  intentosFallidos Int       @default(0) @map("intentos_fallidos")
-  bloqueadoHasta   DateTime? @map("bloqueado_hasta")
+  intentosFallidos   Int       @default(0) @map("intentos_fallidos")
+  bloqueadoHasta     DateTime? @map("bloqueado_hasta")
   // Verificación en dos pasos (HU-01-16). El secreto de la app de autenticación va
   // cifrado; mientras dosPasosDesde sea null, falta confirmarlo con un código.
-  dosPasosSecreto  String?   @map("dos_pasos_secreto")
-  dosPasosDesde    DateTime? @map("dos_pasos_desde")
+  dosPasosSecreto    String?   @map("dos_pasos_secreto")
+  dosPasosDesde      DateTime? @map("dos_pasos_desde")
   // Intervalo del último código aceptado: ese código y los anteriores ya no sirven.
-  dosPasosUltimo   Int?      @map("dos_pasos_ultimo")
+  dosPasosUltimo     Int?      @map("dos_pasos_ultimo")
   // Plan que eligió al registrarse; se usa al crear su empresa (HU-01-09).
-  planElegidoId    String?   @map("plan_elegido_id")
+  planElegidoId      String?   @map("plan_elegido_id")
   // Sucursal elegida en la barra superior; null = todas (HU-01-23).
-  sucursalActivaId String?   @map("sucursal_activa_id")
-  creadoEn         DateTime  @default(now()) @map("creado_en")
-  actualizadoEn    DateTime  @updatedAt @map("actualizado_en")
+  sucursalActivaId   String?   @map("sucursal_activa_id")
+  creadoEn           DateTime  @default(now()) @map("creado_en")
+  actualizadoEn      DateTime  @updatedAt @map("actualizado_en")
 
   negocio              Negocio?               @relation(fields: [negocioId], references: [id], onDelete: Cascade)
   // La FK compuesta impide asignar un rol de otro negocio.
@@ -339,6 +344,7 @@ model Plan {
   usuariosQueLoEligieron Usuario[]
   suscripciones          Suscripcion[]   @relation("PlanVigente")
   solicitudes            Suscripcion[]   @relation("PlanSolicitado")
+  bajasProgramadas       Suscripcion[]   @relation("PlanBaja")
   eventosComoAnterior    EventoEmpresa[] @relation("EventoPlanAnterior")
   eventosComoNuevo       EventoEmpresa[] @relation("EventoPlanNuevo")
 
@@ -354,21 +360,28 @@ enum EstadoSuscripcion {
 // Suscripción de cada empresa: una por empresa. plan es el que rige sus límites;
 // si pidió uno superior, queda en planSolicitado hasta que StockAI lo active.
 model Suscripcion {
-  id               String            @id @default(uuid())
-  negocioId        String            @unique @map("negocio_id")
-  planId           String            @map("plan_id")
-  planSolicitadoId String?           @map("plan_solicitado_id")
-  solicitadoEn     DateTime?         @map("solicitado_en")
-  estado           EstadoSuscripcion @default(ACTIVA)
-  iniciaEn         DateTime          @default(now()) @map("inicia_en")
+  id                     String            @id @default(uuid())
+  negocioId              String            @unique @map("negocio_id")
+  planId                 String            @map("plan_id")
+  planSolicitadoId       String?           @map("plan_solicitado_id")
+  solicitadoEn           DateTime?         @map("solicitado_en")
+  // Baja a un plan inferior pedida por el Dueño (HU-01-42). Se aplica en
+  // bajaAplicaEn, con las cuentas y sucursales que eligió conservar.
+  planBajaId             String?           @map("plan_baja_id")
+  bajaAplicaEn           DateTime?         @map("baja_aplica_en")
+  bajaConservaUsuarios   Json?             @map("baja_conserva_usuarios")
+  bajaConservaSucursales Json?             @map("baja_conserva_sucursales")
+  estado                 EstadoSuscripcion @default(ACTIVA)
+  iniciaEn               DateTime          @default(now()) @map("inicia_en")
   // null = sin vencimiento (lo define HU-01-43).
-  venceEn          DateTime?         @map("vence_en")
-  creadoEn         DateTime          @default(now()) @map("creado_en")
-  actualizadoEn    DateTime          @updatedAt @map("actualizado_en")
+  venceEn                DateTime?         @map("vence_en")
+  creadoEn               DateTime          @default(now()) @map("creado_en")
+  actualizadoEn          DateTime          @updatedAt @map("actualizado_en")
 
   negocio        Negocio @relation(fields: [negocioId], references: [id], onDelete: Cascade)
   plan           Plan    @relation("PlanVigente", fields: [planId], references: [id])
   planSolicitado Plan?   @relation("PlanSolicitado", fields: [planSolicitadoId], references: [id], onDelete: SetNull)
+  planBaja       Plan?   @relation("PlanBaja", fields: [planBajaId], references: [id], onDelete: SetNull)
 
   @@index([planId])
   @@map("suscripciones")
@@ -408,17 +421,18 @@ enum TipoEventoEmpresa {
 model EventoEmpresa {
   id             String            @id @default(uuid())
   negocioId      String            @map("negocio_id")
-  adminId        String            @map("admin_id")
+  adminId        String?           @map("admin_id")
   tipo           TipoEventoEmpresa
   motivo         String?           @db.VarChar(300)
   planAnteriorId String?           @map("plan_anterior_id")
   planNuevoId    String?           @map("plan_nuevo_id")
   creadoEn       DateTime          @default(now()) @map("creado_en")
 
-  negocio      Negocio         @relation(fields: [negocioId], references: [id], onDelete: Cascade)
-  admin        AdminPlataforma @relation(fields: [adminId], references: [id])
-  planAnterior Plan?           @relation("EventoPlanAnterior", fields: [planAnteriorId], references: [id])
-  planNuevo    Plan?           @relation("EventoPlanNuevo", fields: [planNuevoId], references: [id])
+  negocio      Negocio          @relation(fields: [negocioId], references: [id], onDelete: Cascade)
+  // null: lo hizo la empresa, por ejemplo al aplicarse una baja de plan (HU-01-42).
+  admin        AdminPlataforma? @relation(fields: [adminId], references: [id], onDelete: Restrict)
+  planAnterior Plan?            @relation("EventoPlanAnterior", fields: [planAnteriorId], references: [id])
+  planNuevo    Plan?            @relation("EventoPlanNuevo", fields: [planNuevoId], references: [id])
 
   @@index([negocioId, creadoEn])
   @@index([adminId])

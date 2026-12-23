@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
+import { BajarPlan } from '@/components/BajarPlan'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { api } from '@/lib/api'
@@ -69,6 +70,7 @@ export function MiPlanPage() {
   const usuarios = useUsuarios()
   const formato = useFormato()
   const [aviso, setAviso] = useState<Aviso | null>(null)
+  const [bajandoA, setBajandoA] = useState<string | null>(null)
 
   const alTerminar = (datos: MiPlan, texto: string) => {
     queryClient.setQueryData(['mi-plan'], datos)
@@ -90,6 +92,19 @@ export function MiPlanPage() {
         texto: mensajeDeError(
           error,
           'No pudimos enviar el pedido. Probá de nuevo en unos minutos.',
+        ),
+      }),
+  })
+  const cancelarBaja = useMutation({
+    mutationFn: async () => (await api.delete<MiPlan>('/plan/baja')).data,
+    onSuccess: (datos) =>
+      alTerminar(datos, 'Cancelaste el cambio de plan. Seguís con tu plan actual.'),
+    onError: (error) =>
+      setAviso({
+        tipo: 'error',
+        texto: mensajeDeError(
+          error,
+          'No pudimos cancelar el cambio. Probá de nuevo en unos minutos.',
         ),
       }),
   })
@@ -115,11 +130,11 @@ export function MiPlanPage() {
     )
   }
 
-  const { plan, solicitud, uso, estado, iniciaEn, venceEn } = miPlan.data
+  const { plan, solicitud, baja, uso, estado, iniciaEn, venceEn } = miPlan.data
   const lista = planes.data ?? []
   const posicionActual = lista.findIndex((p) => p.codigo === plan.codigo)
   const tieneCompartida = usuarios.data?.some((u) => u.esCompartida && u.activo)
-  const ocupado = pedir.isPending || cancelar.isPending
+  const ocupado = pedir.isPending || cancelar.isPending || cancelarBaja.isPending
 
   return (
     <div className="grid gap-6">
@@ -187,10 +202,38 @@ export function MiPlanPage() {
         </div>
       )}
 
+      {baja && (
+        <div
+          role="status"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-4"
+        >
+          <p>
+            Programaste el paso al plan <strong>{baja.plan.nombre}</strong>. Se aplica el{' '}
+            {formato.fecha(baja.aplicaEn)}: hasta entonces seguís con el plan {plan.nombre}.
+          </p>
+          <Button variant="outline" disabled={ocupado} onClick={() => cancelarBaja.mutate()}>
+            Cancelar el cambio
+          </Button>
+        </div>
+      )}
+
+      {bajandoA && (
+        <BajarPlan
+          plan={bajandoA}
+          onCerrar={() => setBajandoA(null)}
+          onListo={(datos, texto) => {
+            setBajandoA(null)
+            alTerminar(datos, texto)
+          }}
+        />
+      )}
+
       <Card>
         <CardHeader>
           <CardTitle>Comparar planes</CardTitle>
-          <CardDescription>Elegí un plan superior para sumar usuarios y funciones.</CardDescription>
+          <CardDescription>
+            Pedí un plan superior para sumar usuarios y funciones, o pasá a uno más económico.
+          </CardDescription>
         </CardHeader>
         <CardContent>
           <div className="grid gap-4 md:grid-cols-3">
@@ -230,10 +273,17 @@ export function MiPlanPage() {
                       propias y desactivarla cuando quieras.
                     </p>
                   )}
-                  {!superior && !esActual && (
-                    <p className="text-xs text-muted-foreground">
-                      Para bajar de plan, comunicate con StockAI.
-                    </p>
+                  {!superior && !esActual && baja?.plan.codigo === opcion.codigo && (
+                    <p className="text-sm font-medium">Cambio programado</p>
+                  )}
+                  {!superior && !esActual && baja?.plan.codigo !== opcion.codigo && (
+                    <Button
+                      variant="outline"
+                      disabled={ocupado}
+                      onClick={() => setBajandoA(opcion.codigo)}
+                    >
+                      Pasar a {opcion.nombre}
+                    </Button>
                   )}
                 </div>
               )
