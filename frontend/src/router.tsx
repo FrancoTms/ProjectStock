@@ -1,4 +1,5 @@
 import { createBrowserRouter, Navigate } from 'react-router-dom'
+import { RutaConPermiso } from '@/components/RutaConPermiso'
 import { RutaProtegida } from '@/components/RutaProtegida'
 import { CrearEmpresaPage } from '@/pages/CrearEmpresaPage'
 import { InicioPage } from '@/pages/InicioPage'
@@ -9,6 +10,7 @@ import { PlanesPage } from '@/pages/PlanesPage'
 import { RecuperarPage } from '@/pages/RecuperarPage'
 import { RegistroPage } from '@/pages/RegistroPage'
 import { RestablecerPage } from '@/pages/RestablecerPage'
+import { UsuariosPage } from '@/pages/UsuariosPage'
 
 export const router = createBrowserRouter([
   { path: '/', element: <InicioPage /> },
@@ -23,6 +25,10 @@ export const router = createBrowserRouter([
       { path: '/panel', element: <PanelPage /> },
       { path: '/perfil', element: <PerfilPage /> },
       { path: '/empresa/nueva', element: <CrearEmpresaPage /> },
+      {
+        element: <RutaConPermiso permisos={['usuarios.ver']} />,
+        children: [{ path: '/usuarios', element: <UsuariosPage /> }],
+      },
     ],
   },
   { path: '*', element: <Navigate to="/" replace /> },

@@ -158,7 +158,6 @@ describe('Control de límites y funciones por plan (e2e)', () => {
         .send({ nombre: NOMBRE, plan: 'BASICO' })
         .expect(201);
       negocioId = res.body.id;
-      await prisma.rol.create({ data: { nombre: 'Empleado', negocioId } });
     });
 
     it('rechaza una función que el plan no incluye e indica cuál la incluye', async () => {

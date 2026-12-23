@@ -67,6 +67,16 @@ const rechazo = (codigo: string, message: string, datos: object = {}) =>
 export class ControlPlanService {
   constructor(private readonly prisma: PrismaService) {}
 
+  // Para mostrar qué está disponible sin rechazar el pedido.
+  async incluyeFuncion(negocioId: string | null, funcion: Funcion) {
+    return incluye(await this.planVigente(this.prisma, negocioId), funcion);
+  }
+
+  // Plan vigente con sus límites, para mostrar lo disponible.
+  planActual(negocioId: string | null) {
+    return this.planVigente(this.prisma, negocioId);
+  }
+
   // En los controladores conviene usar @RequiereFuncion().
   async exigirFuncion(negocioId: string | null, funcion: Funcion) {
     const plan = await this.planVigente(this.prisma, negocioId);

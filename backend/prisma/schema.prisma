@@ -144,6 +144,8 @@ model Rol {
   nombre          String
   descripcion     String?
   esSistema       Boolean  @default(false) @map("es_sistema")
+  // Roles de sistema: DUENO, ADMINISTRADOR, ENCARGADO o EMPLEADO. null = personalizado (HU-01-17).
+  clave           String?  @db.VarChar(30)
   // Los usuarios con este rol ocupan el cupo de administradores del plan.
   esAdministrador Boolean  @default(false) @map("es_administrador")
   creadoEn        DateTime @default(now()) @map("creado_en")
@@ -155,6 +157,7 @@ model Rol {
   invitaciones Invitacion[]
 
   @@unique([negocioId, nombre])
+  @@unique([negocioId, clave])
   @@unique([id, negocioId]) // destino de las FK compuestas de Usuario, RolPermiso e Invitacion
   @@index([negocioId])
   @@map("roles")

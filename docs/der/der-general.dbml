@@ -128,15 +128,17 @@ Table roles {
   negocio_id varchar [not null, ref: > negocios.id]
   nombre varchar [not null]
   es_sistema boolean [default: false, note: 'Dueño, Administrador, Encargado, Empleado']
+  clave varchar [note: 'DUENO, ADMINISTRADOR, ENCARGADO, EMPLEADO; null = rol personalizado']
   es_administrador boolean [not null, default: false, note: 'ocupa el cupo de administradores del plan']
   indexes {
     (negocio_id, nombre) [unique]
+    (negocio_id, clave) [unique]
   }
 }
 
 Table permisos {
   id varchar [pk]
-  codigo varchar [unique, not null, note: 'ej: stock.ver, usuarios.invitar']
+  codigo varchar [unique, not null, note: 'ej: stock.ver, usuarios.gestionar']
   modulo varchar [not null]
   descripcion varchar
   Note: 'Catálogo global, igual para todos los negocios'

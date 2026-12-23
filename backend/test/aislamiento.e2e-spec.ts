@@ -132,7 +132,7 @@ describe('Aislamiento de datos entre empresas (e2e)', () => {
       negocioId: negocio.id,
       usuarioId: negocio.usuarios[0].id,
       sucursalId: negocio.sucursales[0].id,
-      rolId: negocio.roles[0].id,
+      rolId: negocio.roles.find((rol) => rol.clave === 'DUENO')!.id,
       db: prisma.deEmpresa(negocio.id),
     };
   };

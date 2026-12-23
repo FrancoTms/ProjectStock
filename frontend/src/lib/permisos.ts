@@ -1,0 +1,77 @@
+import { useQuery } from '@tanstack/react-query'
+import { isAxiosError } from 'axios'
+import { api } from '@/lib/api'
+
+export type ClaveRol = 'DUENO' | 'ADMINISTRADOR' | 'ENCARGADO' | 'EMPLEADO'
+
+export type MisPermisos = {
+  rol: { id: string; nombre: string; clave: ClaveRol | null } | null
+  permisos: string[]
+}
+
+export type Permiso = { codigo: string; modulo: string; descripcion: string }
+
+export type Rol = {
+  id: string
+  clave: ClaveRol | null
+  nombre: string
+  descripcion: string | null
+  esSistema: boolean
+  esAdministrador: boolean
+  permisos: string[]
+  usuarios: number
+  // Si el plan deja asignarlo.
+  disponible: boolean
+}
+
+export type UsuarioDeEmpresa = {
+  id: string
+  nombre: string
+  email: string
+  activo: boolean
+  rol: { id: string; clave: ClaveRol | null; nombre: string } | null
+}
+
+// Se vuelven a pedir al volver a la pestaña: un cambio de rol se ve sin
+// cerrar sesión. Igual el backend controla cada pedido.
+export const usePermisos = () => {
+  const consulta = useQuery({
+    queryKey: ['permisos', 'mios'],
+    queryFn: async () => (await api.get<MisPermisos>('/permisos/mios')).data,
+  })
+  const permisos = consulta.data?.permisos ?? []
+  return {
+    ...consulta,
+    puede: (...requeridos: string[]) => requeridos.every((p) => permisos.includes(p)),
+  }
+}
+
+export const useCatalogoPermisos = () =>
+  useQuery({
+    queryKey: ['permisos', 'catalogo'],
+    queryFn: async () => (await api.get<Permiso[]>('/permisos')).data,
+    staleTime: Infinity,
+  })
+
+export const useRoles = (habilitado = true) =>
+  useQuery({
+    queryKey: ['roles'],
+    queryFn: async () => (await api.get<Rol[]>('/roles')).data,
+    enabled: habilitado,
+  })
+
+export const useUsuarios = (habilitado = true) =>
+  useQuery({
+    queryKey: ['usuarios'],
+    queryFn: async () => (await api.get<UsuarioDeEmpresa[]>('/usuarios')).data,
+    enabled: habilitado,
+  })
+
+// El mensaje del backend (acceso denegado, plan, cupo) o uno genérico.
+export const mensajeDeError = (error: unknown, generico: string) => {
+  if (isAxiosError<{ message?: unknown }>(error)) {
+    const { message } = error.response?.data ?? {}
+    if (typeof message === 'string' && error.response!.status < 500) return message
+  }
+  return generico
+}

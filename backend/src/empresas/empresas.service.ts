@@ -4,6 +4,7 @@ import {
   Injectable,
 } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client.js';
+import { prepararRolesDeSistema } from '../permisos/roles-de-sistema.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { CrearEmpresaDto } from './dto/crear-empresa.dto.js';
 
@@ -11,7 +12,6 @@ import { CrearEmpresaDto } from './dto/crear-empresa.dto.js';
 // StockAI lo active (HU-01-36).
 const PLAN_INICIAL = 'BASICO';
 const NOMBRE_SUCURSAL_PRINCIPAL = 'Casa central';
-const NOMBRE_ROL_DUENO = 'Dueño';
 
 const RESUMEN_PLAN = { codigo: true, nombre: true } satisfies Prisma.PlanSelect;
 
@@ -59,15 +59,6 @@ export class EmpresasService {
           sucursales: {
             create: { nombre: NOMBRE_SUCURSAL_PRINCIPAL, esPrincipal: true },
           },
-          roles: {
-            // El Dueño tiene todos los permisos sin necesidad de asignárselos (HU-01-07).
-            create: {
-              nombre: NOMBRE_ROL_DUENO,
-              descripcion: 'Creó la empresa y tiene todos los permisos',
-              esSistema: true,
-              esAdministrador: true,
-            },
-          },
           suscripcion: {
             create: {
               planId: inicial.id,
@@ -79,16 +70,17 @@ export class EmpresasService {
         select: {
           id: true,
           sucursales: { select: { id: true } },
-          roles: { select: { id: true } },
         },
       });
+      // Dueño, Administrador, Encargado y Empleado (HU-01-07).
+      const roles = await prepararRolesDeSistema(tx, negocio.id);
 
       // La condición negocioId: null se vuelve a evaluar dentro de la
       // transacción: si llegan dos pedidos a la vez, el segundo no encuentra la
       // fila y se deshace todo lo que creó.
       const { count } = await tx.usuario.updateMany({
         where: { id: usuarioId, negocioId: null },
-        data: { negocioId: negocio.id, rolId: negocio.roles[0].id },
+        data: { negocioId: negocio.id, rolId: roles.DUENO },
       });
       if (count === 0) throw yaTieneEmpresa();
 
