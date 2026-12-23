@@ -8,6 +8,7 @@ import { compare, hash } from 'bcrypt';
 import { Prisma } from '../generated/prisma/client.js';
 import { PlanesService } from '../planes/planes.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { DosPasosService } from './dos-pasos.service.js';
 import { LoginDto } from './dto/login.dto.js';
 import { RegistroDto } from './dto/registro.dto.js';
 import { SesionesService } from './sesiones.service.js';
@@ -31,6 +32,14 @@ export function errorDeBloqueo(hasta?: Date) {
   );
 }
 
+const errorDeCodigo = (codigo: string, message: string) =>
+  new UnauthorizedException({
+    statusCode: 401,
+    error: 'Unauthorized',
+    codigo,
+    message,
+  });
+
 @Injectable()
 export class AuthService {
   constructor(
@@ -38,6 +47,7 @@ export class AuthService {
     private readonly sesiones: SesionesService,
     private readonly planes: PlanesService,
     private readonly verificacion: VerificacionService,
+    private readonly dosPasos: DosPasosService,
   ) {}
 
   async registrar({ nombre, email, password, plan }: RegistroDto) {
@@ -74,7 +84,7 @@ export class AuthService {
     }
   }
 
-  async login({ email, password }: LoginDto, userAgent?: string) {
+  async login({ email, password, codigo }: LoginDto, userAgent?: string) {
     const usuario = await this.prisma.usuario.findUnique({ where: { email } });
 
     if (usuario?.bloqueadoHasta && usuario.bloqueadoHasta > new Date()) {
@@ -94,6 +104,24 @@ export class AuthService {
       throw new ForbiddenException(
         'Tu cuenta está desactivada. Contactá al administrador.',
       );
+    }
+
+    if (usuario.dosPasosDesde) {
+      // Todavía no se borran los intentos fallidos: si no, quien sabe la
+      // contraseña podría probar códigos sin límite.
+      if (!codigo?.trim()) {
+        throw errorDeCodigo(
+          'CODIGO_REQUERIDO',
+          'Ingresá el código de verificación',
+        );
+      }
+      if (!(await this.dosPasos.usarCodigo(usuario, codigo))) {
+        await this.registrarFallo(usuario.id);
+        throw errorDeCodigo(
+          'CODIGO_INCORRECTO',
+          'El código no es correcto o ya se usó',
+        );
+      }
     }
 
     // La condición se vuelve a evaluar en la base: si la cuenta se bloqueó por
@@ -122,6 +150,7 @@ export class AuthService {
     };
   }
 
+  // Contraseña o código incorrectos: suman para el mismo bloqueo.
   private async registrarFallo(id: string) {
     const { intentosFallidos } = await this.prisma.usuario.update({
       where: { id },

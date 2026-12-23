@@ -43,10 +43,19 @@ export class RecuperacionService {
     await this.prisma.$transaction(async (tx) => {
       // Va primero porque bloquea la fila del usuario: dos restablecimientos
       // simultáneos se procesan de a uno.
-      await tx.usuario.update({
+      const { dosPasosDesde } = await tx.usuario.update({
         where: { id: usuarioId },
-        data: { passwordHash, intentosFallidos: 0, bloqueadoHasta: null },
+        data: { passwordHash },
+        select: { dosPasosDesde: true },
       });
+      // Con la verificación en dos pasos el bloqueo sigue: si no, quien entró al
+      // correo podría probar códigos sin límite (HU-01-16).
+      if (!dosPasosDesde) {
+        await tx.usuario.update({
+          where: { id: usuarioId },
+          data: { intentosFallidos: 0, bloqueadoHasta: null },
+        });
+      }
       const { count } = await tx.recuperacionPassword.deleteMany({
         where: { id: recuperacion.id },
       });

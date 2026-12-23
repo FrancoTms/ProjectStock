@@ -90,6 +90,12 @@ model Usuario {
   // Contraseñas incorrectas seguidas; al llegar al límite se fija bloqueadoHasta.
   intentosFallidos Int       @default(0) @map("intentos_fallidos")
   bloqueadoHasta   DateTime? @map("bloqueado_hasta")
+  // Verificación en dos pasos (HU-01-16). El secreto de la app de autenticación va
+  // cifrado; mientras dosPasosDesde sea null, falta confirmarlo con un código.
+  dosPasosSecreto  String?   @map("dos_pasos_secreto")
+  dosPasosDesde    DateTime? @map("dos_pasos_desde")
+  // Intervalo del último código aceptado: ese código y los anteriores ya no sirven.
+  dosPasosUltimo   Int?      @map("dos_pasos_ultimo")
   // Plan que eligió al registrarse; se usa al crear su empresa (HU-01-09).
   planElegidoId    String?   @map("plan_elegido_id")
   // Sucursal elegida en la barra superior; null = todas (HU-01-23).
@@ -104,6 +110,7 @@ model Usuario {
   sesiones             Sesion[]
   recuperaciones       RecuperacionPassword[]
   verificaciones       VerificacionCorreo[]
+  codigosRecuperacion  CodigoRecuperacion[]
   planElegido          Plan?                  @relation(fields: [planElegidoId], references: [id], onDelete: SetNull)
   invitacionesEnviadas Invitacion[]           @relation("InvitadoPor")
   sucursalActiva       Sucursal?              @relation("SucursalActiva", fields: [sucursalActivaId], references: [id], onDelete: SetNull)
@@ -161,6 +168,20 @@ model VerificacionCorreo {
 
   @@index([usuarioId])
   @@map("verificaciones_correo")
+}
+
+// Código para ingresar sin la app de autenticación (HU-01-16). Se guarda solo el
+// hash, y la fila se borra al usarlo.
+model CodigoRecuperacion {
+  id         String   @id @default(uuid())
+  usuarioId  String   @map("usuario_id")
+  codigoHash String   @map("codigo_hash")
+  creadoEn   DateTime @default(now()) @map("creado_en")
+
+  usuario Usuario @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+
+  @@unique([usuarioId, codigoHash])
+  @@map("codigos_recuperacion")
 }
 
 model UsuarioSucursal {
