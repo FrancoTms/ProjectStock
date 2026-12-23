@@ -4,6 +4,7 @@ import { isAxiosError } from 'axios'
 import { type ComponentProps, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { z } from 'zod'
+import { VerificacionDosPasos } from '@/components/VerificacionDosPasos'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
@@ -301,7 +302,10 @@ export function PerfilPage() {
               pedíselo al administrador de la empresa.
             </p>
           ) : (
-            <CambioPassword />
+            <>
+              <CambioPassword />
+              <VerificacionDosPasos />
+            </>
           )}
         </>
       )}
