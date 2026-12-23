@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { Link, Outlet } from 'react-router-dom'
 import { MenuLateral } from '@/components/menu/MenuLateral'
 import { MenuUsuario } from '@/components/menu/MenuUsuario'
+import { SelectorSucursal } from '@/components/menu/SelectorSucursal'
 import { Button } from '@/components/ui/button'
 import { useEmpresaActual, useLogoEmpresa } from '@/lib/empresa'
 import { useUsuarioActual } from '@/lib/usuario'
@@ -106,9 +107,10 @@ export function Layout() {
           {logo.data && (
             <img src={logo.data} alt="" className="size-8 shrink-0 rounded object-contain" />
           )}
+          {/* En el celular el lugar queda para el selector de sucursal. */}
           <div className="min-w-0 flex-1 truncate text-sm">
             {empresa.data && (
-              <>
+              <span className="hidden sm:inline">
                 <span className="font-medium">{empresa.data.nombre}</span>
                 {empresa.data.suscripcion && (
                   <span className="text-muted-foreground">
@@ -116,9 +118,10 @@ export function Layout() {
                     · Plan {empresa.data.suscripcion.plan.nombre}
                   </span>
                 )}
-              </>
+              </span>
             )}
           </div>
+          {usuario.data?.negocioId && <SelectorSucursal />}
           <MenuUsuario />
         </header>
         <main className="flex-1">

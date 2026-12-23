@@ -23,6 +23,7 @@ import {
   useUsuarios,
 } from '@/lib/permisos'
 import type { Usuario } from '@/lib/sesion'
+import { type SucursalPropia, useMisSucursales } from '@/lib/sucursales'
 
 type Aviso = { tipo: 'ok' | 'error'; texto: string; plan?: boolean }
 
@@ -343,6 +344,71 @@ function CambiarPassword({
   )
 }
 
+// Encargados y empleados trabajan solo en las sucursales asignadas (HU-01-22).
+function AsignarSucursales({
+  usuario,
+  sucursales,
+  onListo,
+}: {
+  usuario: UsuarioDeEmpresa
+  sucursales: SucursalPropia[]
+  onListo: (aviso?: Aviso) => void
+}) {
+  const queryClient = useQueryClient()
+  const [elegidas, setElegidas] = useState(() => usuario.sucursales.map((s) => s.id))
+  const guardar = useMutation({
+    mutationFn: () => api.put(`/usuarios/${usuario.id}/sucursales`, { sucursalIds: elegidas }),
+    onSuccess: () => {
+      refrescar(queryClient)
+      // La pantalla de sucursales muestra cuántos usuarios tiene cada una.
+      void queryClient.invalidateQueries({ queryKey: ['sucursales'] })
+      onListo({ tipo: 'ok', texto: `Actualizamos las sucursales de ${usuario.nombre}.` })
+    },
+  })
+  const alternar = (id: string) =>
+    setElegidas((actuales) =>
+      actuales.includes(id) ? actuales.filter((otra) => otra !== id) : [...actuales, id],
+    )
+
+  return (
+    <form
+      className="grid gap-2"
+      onSubmit={(e) => {
+        e.preventDefault()
+        guardar.mutate()
+      }}
+    >
+      <fieldset className="flex flex-wrap gap-x-4 gap-y-1">
+        <legend className="mb-1 text-sm font-medium">Sucursales de {usuario.nombre}</legend>
+        {sucursales.map((sucursal) => (
+          <label key={sucursal.id} className="flex items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              checked={elegidas.includes(sucursal.id)}
+              onChange={() => alternar(sucursal.id)}
+            />
+            {sucursal.nombre}
+          </label>
+        ))}
+      </fieldset>
+      <div className="flex flex-wrap items-center gap-2">
+        <Button type="submit" size="sm" disabled={guardar.isPending || elegidas.length === 0}>
+          Guardar
+        </Button>
+        <Button type="button" size="sm" variant="ghost" onClick={() => onListo()}>
+          Cancelar
+        </Button>
+        {elegidas.length === 0 && (
+          <span className="text-sm text-muted-foreground">Elegí al menos una sucursal.</span>
+        )}
+      </div>
+      {guardar.isError && (
+        <AvisoError error={guardar.error} generico="No pudimos guardar las sucursales." />
+      )}
+    </form>
+  )
+}
+
 function BotonEstado({
   usuario,
   onAviso,
@@ -386,8 +452,16 @@ function TablaUsuarios({ yo, roles }: { yo?: string; roles: Rol[] }) {
   const usuarios = useUsuarios()
   const empresa = useEmpresaActual()
   const [aviso, setAviso] = useState<Aviso | null>(null)
-  const [abierto, setAbierto] = useState<{ id: string; que: 'editar' | 'password' } | null>(null)
+  const [abierto, setAbierto] = useState<{
+    id: string
+    que: 'editar' | 'password' | 'sucursales'
+  } | null>(null)
   const gestiona = puede('usuarios.gestionar')
+  // Con una sola sucursal no hay nada que asignar.
+  const sucursales = useMisSucursales(gestiona)
+  const variasSucursales = (sucursales.data?.length ?? 0) > 1
+  const esAdministrador = (usuario: UsuarioDeEmpresa) =>
+    roles.find((rol) => rol.id === usuario.rol?.id)?.esAdministrador ?? false
   // En Básico no hay ningún rol para asignar: no se pueden sumar usuarios.
   const puedeSumar = roles.some((rol) => rol.disponible)
   const plan = empresa.data?.suscripcion?.plan.nombre
@@ -439,6 +513,7 @@ function TablaUsuarios({ yo, roles }: { yo?: string; roles: Rol[] }) {
                 <th className="py-2 font-normal">Nombre</th>
                 <th className="py-2 font-normal">Correo</th>
                 <th className="py-2 font-normal">Rol</th>
+                <th className="py-2 font-normal">Sucursales</th>
                 <th className="py-2 font-normal">Estado</th>
                 {gestiona && <th className="py-2 font-normal">Acciones</th>}
               </tr>
@@ -468,6 +543,11 @@ function TablaUsuarios({ yo, roles }: { yo?: string; roles: Rol[] }) {
                           (usuario.rol?.nombre ?? 'Sin rol')
                         )}
                       </td>
+                      <td className="py-2">
+                        {esAdministrador(usuario)
+                          ? 'Todas'
+                          : usuario.sucursales.map((s) => s.nombre).join(', ') || 'Ninguna'}
+                      </td>
                       <td className="py-2">{usuario.activo ? 'Activo' : 'Inactivo'}</td>
                       {gestiona && (
                         <td className="py-2">
@@ -487,6 +567,15 @@ function TablaUsuarios({ yo, roles }: { yo?: string; roles: Rol[] }) {
                               >
                                 Contraseña
                               </Button>
+                              {variasSucursales && usuario.activo && !esAdministrador(usuario) && (
+                                <Button
+                                  size="sm"
+                                  variant="ghost"
+                                  onClick={() => setAbierto({ id: usuario.id, que: 'sucursales' })}
+                                >
+                                  Sucursales
+                                </Button>
+                              )}
                               <BotonEstado usuario={usuario} onAviso={setAviso} />
                             </div>
                           )}
@@ -495,9 +584,18 @@ function TablaUsuarios({ yo, roles }: { yo?: string; roles: Rol[] }) {
                     </tr>
                     {abiertoAca && (
                       <tr>
-                        <td colSpan={5} className="pb-3">
+                        <td colSpan={6} className="pb-3">
                           {abiertoAca === 'editar' ? (
                             <EditarUsuario usuario={usuario} onListo={() => setAbierto(null)} />
+                          ) : abiertoAca === 'sucursales' ? (
+                            <AsignarSucursales
+                              usuario={usuario}
+                              sucursales={sucursales.data ?? []}
+                              onListo={(nuevo) => {
+                                setAbierto(null)
+                                if (nuevo) setAviso(nuevo)
+                              }}
+                            />
                           ) : (
                             <CambiarPassword
                               usuario={usuario}

@@ -35,6 +35,8 @@ export type UsuarioDeEmpresa = {
   esCompartida: boolean
   ultimoAcceso: string | null
   rol: { id: string; clave: ClaveRol | null; nombre: string } | null
+  // Asignadas. El Dueño y los administradores trabajan en todas igual.
+  sucursales: { id: string; nombre: string }[]
 }
 
 // Se vuelven a pedir al volver a la pestaña: un cambio de rol se ve sin

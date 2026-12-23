@@ -65,6 +65,7 @@ Table usuarios {
   intentos_fallidos int [not null, default: 0]
   bloqueado_hasta datetime [note: 'se fija tras 5 intentos fallidos seguidos']
   plan_elegido_id varchar [ref: > planes.id, note: 'plan elegido al registrarse; se usa al crear la empresa']
+  sucursal_activa_id varchar [ref: > sucursales.id, note: 'sucursal elegida en la barra superior; null = todas']
 }
 
 Table planes {
