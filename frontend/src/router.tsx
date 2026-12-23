@@ -23,6 +23,7 @@ import { RegistroPage } from '@/pages/RegistroPage'
 import { RestablecerPage } from '@/pages/RestablecerPage'
 import { SucursalesPage } from '@/pages/SucursalesPage'
 import { UsuariosPage } from '@/pages/UsuariosPage'
+import { VerificarCorreoPage } from '@/pages/VerificarCorreoPage'
 
 // Pantallas del menú ya programadas; las demás muestran "Próximamente".
 const PANTALLAS: Record<string, ReactNode> = {
@@ -39,6 +40,7 @@ export const router = createBrowserRouter([
   { path: '/login', element: <LoginPage /> },
   { path: '/recuperar', element: <RecuperarPage /> },
   { path: '/restablecer', element: <RestablecerPage /> },
+  { path: '/verificar', element: <VerificarCorreoPage /> },
   { path: '/invitacion', element: <AceptarInvitacionPage /> },
   // Panel interno del equipo de StockAI, con su propia sesión (HU-01-35).
   { path: '/plataforma/login', element: <PlataformaLoginPage /> },

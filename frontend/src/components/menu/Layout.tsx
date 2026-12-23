@@ -1,6 +1,7 @@
 import { Menu, PanelLeftClose, PanelLeftOpen, X } from 'lucide-react'
 import { useState } from 'react'
 import { Link, Outlet } from 'react-router-dom'
+import { AvisoVerificacion } from '@/components/AvisoVerificacion'
 import { MenuLateral } from '@/components/menu/MenuLateral'
 import { MenuUsuario } from '@/components/menu/MenuUsuario'
 import { SelectorSucursal } from '@/components/menu/SelectorSucursal'
@@ -125,6 +126,11 @@ export function Layout() {
           <MenuUsuario />
         </header>
         <main className="flex-1">
+          {usuario.data && !usuario.data.emailVerificado && (
+            <div className="px-6 pt-6">
+              <AvisoVerificacion usuario={usuario.data} />
+            </div>
+          )}
           <Outlet />
         </main>
       </div>

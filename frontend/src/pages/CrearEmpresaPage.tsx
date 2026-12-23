@@ -5,6 +5,7 @@ import { useEffect } from 'react'
 import { useForm } from 'react-hook-form'
 import { Link, Navigate, useNavigate } from 'react-router-dom'
 import { z } from 'zod'
+import { AvisoVerificacion } from '@/components/AvisoVerificacion'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
@@ -63,7 +64,10 @@ export function CrearEmpresaPage() {
     },
     onError: (error) => {
       const estado = isAxiosError(error) ? error.response?.status : undefined
-      if (estado === 409) {
+      if (isAxiosError(error) && error.response?.data?.codigo === 'CORREO_SIN_VERIFICAR') {
+        // Al actualizar el usuario se muestra el aviso en lugar del formulario.
+        void queryClient.invalidateQueries({ queryKey: ['usuario'] })
+      } else if (estado === 409) {
         void queryClient.invalidateQueries({ queryKey: ['usuario'] })
         setError('root', { message: 'Ya pertenecés a una empresa: no podés crear otra.' })
       } else {
@@ -73,6 +77,23 @@ export function CrearEmpresaPage() {
   })
 
   if (usuario.data?.negocioId) return <Navigate to="/panel" replace />
+  if (usuario.data && !usuario.data.emailVerificado) {
+    return (
+      <main className="flex min-h-svh items-center justify-center bg-slate-100 p-6">
+        <Card className="w-full max-w-lg">
+          <CardHeader>
+            <CardTitle>Crear tu empresa</CardTitle>
+          </CardHeader>
+          <CardContent className="grid justify-items-start gap-4">
+            <AvisoVerificacion usuario={usuario.data} />
+            <Button variant="ghost" size="lg" asChild>
+              <Link to="/panel">Volver al panel</Link>
+            </Button>
+          </CardContent>
+        </Card>
+      </main>
+    )
+  }
 
   return (
     <main className="flex min-h-svh items-center justify-center bg-slate-100 p-6">

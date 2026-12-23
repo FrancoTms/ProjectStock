@@ -22,9 +22,11 @@ export function PanelPage() {
           {sinEmpresa && (
             <div className="mt-3 grid justify-items-start gap-3">
               <p className="text-muted-foreground">Todavía no tenés una empresa asociada.</p>
-              <Button asChild>
-                <Link to="/empresa/nueva">Crear mi empresa</Link>
-              </Button>
+              {usuario.data.emailVerificado && (
+                <Button asChild>
+                  <Link to="/empresa/nueva">Crear mi empresa</Link>
+                </Button>
+              )}
             </div>
           )}
           {empresa.data && (
