@@ -1,5 +1,6 @@
 import { useDeferredValue, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -103,6 +104,9 @@ export function EmpresasClientesPage() {
                   <th className="py-2 text-right font-normal">Usuarios</th>
                   <th className="py-2 pl-4 font-normal">Alta</th>
                   <th className="py-2 font-normal">Último acceso</th>
+                  <th className="py-2 font-normal">
+                    <span className="sr-only">Acciones</span>
+                  </th>
                 </tr>
               </thead>
               <tbody>
@@ -136,6 +140,18 @@ export function EmpresasClientesPage() {
                     <td className="py-2 text-right">{empresa.usuarios}</td>
                     <td className="py-2 pl-4">{formatearFecha(empresa.creadoEn)}</td>
                     <td className="py-2">{formatearFecha(empresa.ultimoAcceso, true)}</td>
+                    <td className="py-2 text-right">
+                      {/* El cambio de plan y la suspensión se hacen en el detalle. */}
+                      <Button
+                        asChild
+                        size="sm"
+                        variant={empresa.planSolicitado ? 'default' : 'outline'}
+                      >
+                        <Link to={`/plataforma/empresas/${empresa.id}`}>
+                          {empresa.planSolicitado ? 'Revisar pedido' : 'Gestionar'}
+                        </Link>
+                      </Button>
+                    </td>
                   </tr>
                 ))}
               </tbody>
