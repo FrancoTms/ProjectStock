@@ -136,14 +136,42 @@ describe('Roles y permisos (e2e)', () => {
 
   it('el Dueño tiene todos los permisos', async () => {
     const res = await como(dueno).get('/api/permisos/mios').expect(200);
-    expect(res.body.rol).toMatchObject({ nombre: 'Dueño', clave: 'DUENO' });
+    expect(res.body.rol).toMatchObject({
+      nombre: 'Dueño',
+      clave: 'DUENO',
+      esAdministrador: true,
+    });
     expect(ordenar(res.body.permisos)).toEqual(ordenar(TODOS_LOS_PERMISOS));
   });
 
-  it('sin empresa no hay rol ni permisos', async () => {
+  it('sin empresa no hay rol, permisos ni plan', async () => {
     const token = await registrar('suelto');
     const res = await como(token).get('/api/permisos/mios').expect(200);
-    expect(res.body).toEqual({ rol: null, permisos: [] });
+    expect(res.body).toEqual({ rol: null, permisos: [], plan: null });
+  });
+
+  // El menú (HU-01-25) pone candado a lo que el plan no incluye.
+  it('informa las funciones del plan vigente', async () => {
+    let res = await como(dueno).get('/api/permisos/mios').expect(200);
+    expect(res.body.plan).toEqual({
+      codigo: 'BASICO',
+      nombre: 'Básico',
+      funciones: [],
+    });
+
+    await cambiarPlan('COMPLETO');
+    res = await como(dueno).get('/api/permisos/mios').expect(200);
+    expect(res.body.plan.codigo).toBe('COMPLETO');
+    expect(res.body.plan.funciones).toContain('REGISTRO_ACTIVIDAD');
+  });
+
+  it('el empleado no figura como administrador', async () => {
+    const empleado = await sumarALaEmpresa('empleado');
+    const res = await como(empleado).get('/api/permisos/mios').expect(200);
+    expect(res.body.rol).toMatchObject({
+      clave: 'EMPLEADO',
+      esAdministrador: false,
+    });
   });
 
   it('muestra los permisos agrupados por módulo', async () => {

@@ -13,7 +13,7 @@ export class PermisosController {
   @SinEmpresa()
   @Get('mios')
   mios(@SesionActual() sesion: SesionActiva) {
-    return this.permisos.delUsuario(sesion.usuario.id);
+    return this.permisos.mios(sesion.usuario.id, sesion.usuario.negocioId);
   }
 
   @RequierePermiso('usuarios.ver')

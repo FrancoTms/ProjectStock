@@ -3,7 +3,6 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { isAxiosError } from 'axios'
 import { type ComponentProps, useState } from 'react'
 import { useForm } from 'react-hook-form'
-import { Link } from 'react-router-dom'
 import { z } from 'zod'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -287,33 +286,25 @@ export function PerfilPage() {
   })
 
   return (
-    <div className="min-h-svh bg-slate-100">
-      <header className="flex items-center justify-between gap-4 border-b bg-background px-6 py-3">
-        <span className="font-medium">StockAI</span>
-        <Button variant="outline" asChild>
-          <Link to="/panel">Volver al panel</Link>
-        </Button>
-      </header>
-      <main className="mx-auto grid max-w-lg gap-6 p-6">
-        <h1 className="text-xl font-medium">Mi perfil</h1>
-        {perfil.isPending && <p>Cargando…</p>}
-        {perfil.isError && (
-          <p role="alert">No pudimos cargar tus datos. Probá recargar la página.</p>
-        )}
-        {perfil.data && (
-          <>
-            <DatosPersonales perfil={perfil.data} />
-            {perfil.data.esCompartida ? (
-              <p className="text-muted-foreground">
-                Esta cuenta la comparte todo el personal. Si hay que cambiar la contraseña,
-                pedíselo al administrador de la empresa.
-              </p>
-            ) : (
-              <CambioPassword />
-            )}
-          </>
-        )}
-      </main>
-    </div>
+    <main className="mx-auto grid max-w-lg gap-6 p-6">
+      <h1 className="text-xl font-medium">Mi perfil</h1>
+      {perfil.isPending && <p>Cargando…</p>}
+      {perfil.isError && (
+        <p role="alert">No pudimos cargar tus datos. Probá recargar la página.</p>
+      )}
+      {perfil.data && (
+        <>
+          <DatosPersonales perfil={perfil.data} />
+          {perfil.data.esCompartida ? (
+            <p className="text-muted-foreground">
+              Esta cuenta la comparte todo el personal. Si hay que cambiar la contraseña,
+              pedíselo al administrador de la empresa.
+            </p>
+          ) : (
+            <CambioPassword />
+          )}
+        </>
+      )}
+    </main>
   )
 }

@@ -1,9 +1,8 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useQueryClient } from '@tanstack/react-query'
 import { Navigate, useNavigate } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
-import { api } from '@/lib/api'
-import { borrarSesion, type Usuario } from '@/lib/sesion'
-import { useUsuarioActual } from '@/lib/usuario'
+import type { Usuario } from '@/lib/sesion'
+import { useCerrarSesion, useUsuarioActual } from '@/lib/usuario'
 import { CambioPassword } from '@/pages/PerfilPage'
 
 // Primer ingreso de un usuario creado por el administrador (HU-01-13).
@@ -11,10 +10,7 @@ export function CambiarPasswordInicialPage() {
   const queryClient = useQueryClient()
   const navigate = useNavigate()
   const usuario = useUsuarioActual()
-  const logout = useMutation({
-    mutationFn: () => api.post('/auth/logout'),
-    onSettled: () => borrarSesion(),
-  })
+  const logout = useCerrarSesion()
 
   if (usuario.data && !usuario.data.passwordInicial) return <Navigate to="/panel" replace />
 

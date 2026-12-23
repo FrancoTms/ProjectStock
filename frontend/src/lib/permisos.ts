@@ -5,8 +5,10 @@ import { api } from '@/lib/api'
 export type ClaveRol = 'DUENO' | 'ADMINISTRADOR' | 'ENCARGADO' | 'EMPLEADO'
 
 export type MisPermisos = {
-  rol: { id: string; nombre: string; clave: ClaveRol | null } | null
+  rol: { id: string; nombre: string; clave: ClaveRol | null; esAdministrador: boolean } | null
   permisos: string[]
+  // Plan vigente de la empresa con sus funciones, para el candado del menú.
+  plan: { codigo: string; nombre: string; funciones: string[] } | null
 }
 
 export type Permiso = { codigo: string; modulo: string; descripcion: string }
