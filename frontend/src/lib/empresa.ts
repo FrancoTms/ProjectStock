@@ -7,6 +7,10 @@ type ResumenPlan = { codigo: string; nombre: string }
 export type Empresa = {
   id: string
   nombre: string
+  // Preferencias (HU-01-19). Para mostrar fechas e importes, usá useFormato().
+  moneda: string
+  zonaHoraria: string
+  stockNegativo: 'NO_PERMITIR' | 'PERMITIR_CON_AVISO'
   suscripcion: {
     estado: 'ACTIVA' | 'SUSPENDIDA' | 'VENCIDA'
     plan: ResumenPlan
