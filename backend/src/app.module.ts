@@ -4,6 +4,7 @@ import { AuthModule } from './auth/auth.module.js';
 import { EmpresasModule } from './empresas/empresas.module.js';
 import { PerfilModule } from './perfil/perfil.module.js';
 import { PlanesModule } from './planes/planes.module.js';
+import { PlataformaModule } from './plataforma/plataforma.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 import { SucursalesModule } from './sucursales/sucursales.module.js';
 import { UsuariosModule } from './usuarios/usuarios.module.js';
@@ -19,6 +20,7 @@ import { ConfigModule } from '@nestjs/config';
     EmpresasModule,
     UsuariosModule,
     SucursalesModule,
+    PlataformaModule,
   ],
   controllers: [AppController],
 })

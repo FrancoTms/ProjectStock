@@ -13,7 +13,18 @@ Table admins_plataforma {
   nombre varchar [not null]
   password_hash varchar [not null]
   activo boolean [default: true]
+  intentos_fallidos int [default: 0]
+  bloqueado_hasta datetime
+  ultimo_acceso datetime
   Note: 'Equipo de StockAI (super admin). No pertenece a ningún negocio'
+}
+
+Table sesiones_plataforma {
+  id varchar [pk]
+  admin_id varchar [not null, ref: > admins_plataforma.id]
+  expira_en datetime [not null]
+  creado_en datetime
+  Note: 'Sesiones del panel interno, separadas de las de las empresas'
 }
 
 // ═══════════════ 1. ADMINISTRACIÓN ═══════════════

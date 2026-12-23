@@ -39,5 +39,7 @@ import { SesionesService } from './sesiones.service.js';
     { provide: APP_GUARD, useClass: EmpresaGuard },
     { provide: APP_GUARD, useClass: PermisosGuard },
   ],
+  // El panel de StockAI firma sus propias sesiones con la misma clave.
+  exports: [JwtModule],
 })
 export class AuthModule {}
