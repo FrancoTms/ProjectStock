@@ -74,7 +74,7 @@ export class AuthService {
     }
   }
 
-  async login({ email, password }: LoginDto) {
+  async login({ email, password }: LoginDto, userAgent?: string) {
     const usuario = await this.prisma.usuario.findUnique({ where: { email } });
 
     if (usuario?.bloqueadoHasta && usuario.bloqueadoHasta > new Date()) {
@@ -109,7 +109,7 @@ export class AuthService {
     if (count === 0) throw errorDeBloqueo();
 
     return {
-      token: await this.sesiones.crear(usuario.id),
+      token: await this.sesiones.crear(usuario.id, userAgent),
       usuario: {
         id: usuario.id,
         nombre: usuario.nombre,

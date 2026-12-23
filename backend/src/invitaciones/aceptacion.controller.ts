@@ -1,4 +1,4 @@
-import { Body, Controller, HttpCode, Post } from '@nestjs/common';
+import { Body, Controller, Headers, HttpCode, Post } from '@nestjs/common';
 import { Publica } from '../auth/publica.decorator.js';
 import { SesionActual } from '../auth/sesion-actual.decorator.js';
 import type { SesionActiva } from '../auth/sesiones.service.js';
@@ -25,8 +25,11 @@ export class AceptacionController {
 
   @Publica()
   @Post('aceptacion/cuenta-nueva')
-  aceptarConCuentaNueva(@Body() dto: AceptarConCuentaNuevaDto) {
-    return this.aceptacion.aceptarConCuentaNueva(dto);
+  aceptarConCuentaNueva(
+    @Body() dto: AceptarConCuentaNuevaDto,
+    @Headers('user-agent') userAgent?: string,
+  ) {
+    return this.aceptacion.aceptarConCuentaNueva(dto, userAgent);
   }
 
   // Con la cuenta que ya tiene: hay que haber iniciado sesión con ella.

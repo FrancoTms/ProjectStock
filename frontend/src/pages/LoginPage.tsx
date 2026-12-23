@@ -76,7 +76,8 @@ export function LoginPage() {
           >
             {expirada ? (
               <p role="status" className="rounded-lg bg-amber-50 p-3 text-amber-900">
-                Tu sesión expiró. Volvé a iniciar sesión para continuar.
+                Tu sesión expiró o se cerró desde otro dispositivo. Volvé a iniciar sesión para
+                continuar.
               </p>
             ) : (
               aviso && (

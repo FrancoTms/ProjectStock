@@ -1,4 +1,14 @@
-import { Body, Controller, Get, HttpCode, Post } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Headers,
+  HttpCode,
+  Param,
+  ParseUUIDPipe,
+  Post,
+} from '@nestjs/common';
 import { AuthService } from './auth.service.js';
 import { LoginDto } from './dto/login.dto.js';
 import { RecuperacionDto } from './dto/recuperacion.dto.js';
@@ -12,6 +22,8 @@ import { type SesionActiva, SesionesService } from './sesiones.service.js';
 import { SinCambioPassword } from './sin-cambio-password.decorator.js';
 import { SinEmpresa } from './sin-empresa.decorator.js';
 import { VerificacionService } from './verificacion.service.js';
+
+const idSesion = new ParseUUIDPipe({ errorHttpStatusCode: 404 });
 
 @SinEmpresa()
 @Controller('auth')
@@ -32,8 +44,8 @@ export class AuthController {
   @Publica()
   @Post('login')
   @HttpCode(200)
-  login(@Body() dto: LoginDto) {
-    return this.auth.login(dto);
+  login(@Body() dto: LoginDto, @Headers('user-agent') userAgent?: string) {
+    return this.auth.login(dto, userAgent);
   }
 
   // Responde igual exista o no la cuenta.
@@ -76,5 +88,26 @@ export class AuthController {
   @HttpCode(204)
   logout(@SesionActual() sesion: SesionActiva) {
     return this.sesiones.cerrar(sesion.id);
+  }
+
+  @Get('sesiones')
+  listarSesiones(@SesionActual() sesion: SesionActiva) {
+    return this.sesiones.listar(sesion);
+  }
+
+  // Todas menos la actual.
+  @Delete('sesiones')
+  @HttpCode(204)
+  cerrarLasDemas(@SesionActual() sesion: SesionActiva) {
+    return this.sesiones.cerrarLasDemas(sesion);
+  }
+
+  @Delete('sesiones/:id')
+  @HttpCode(204)
+  cerrarSesion(
+    @SesionActual() sesion: SesionActiva,
+    @Param('id', idSesion) id: string,
+  ) {
+    return this.sesiones.cerrarPropia(sesion, id);
   }
 }

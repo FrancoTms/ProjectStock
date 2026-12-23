@@ -21,6 +21,7 @@ import { ProximamentePage } from '@/pages/ProximamentePage'
 import { RecuperarPage } from '@/pages/RecuperarPage'
 import { RegistroPage } from '@/pages/RegistroPage'
 import { RestablecerPage } from '@/pages/RestablecerPage'
+import { SesionesPage } from '@/pages/SesionesPage'
 import { SucursalesPage } from '@/pages/SucursalesPage'
 import { UsuariosPage } from '@/pages/UsuariosPage'
 import { VerificarCorreoPage } from '@/pages/VerificarCorreoPage'
@@ -61,6 +62,7 @@ export const router = createBrowserRouter([
         element: <Layout />,
         children: [
           { path: '/perfil', element: <PerfilPage /> },
+          { path: '/sesiones', element: <SesionesPage /> },
           // Cada pantalla del menú controla el permiso y el plan, también si se
           // entra escribiendo la dirección (HU-01-25).
           ...ITEMS_MENU.map((item) => ({
