@@ -6,6 +6,7 @@ import { AppModule } from './../src/app.module.js';
 import { TODOS_LOS_PERMISOS } from './../src/permisos/catalogo.js';
 import { cargarPlanes } from './../src/planes/cargar-planes.js';
 import { PrismaService } from './../src/prisma/prisma.service.js';
+import { borrarEmpresas } from './borrar-empresas.js';
 
 const ordenar = (lista: (string | null)[]) =>
   [...lista].sort((a, b) => (a ?? '').localeCompare(b ?? ''));
@@ -78,9 +79,7 @@ describe('Roles y permisos (e2e)', () => {
     await prisma.usuario.deleteMany({
       where: { email: { endsWith: DOMINIO } },
     });
-    await prisma.negocio.deleteMany({
-      where: { nombre: { endsWith: SUFIJO } },
-    });
+    await borrarEmpresas(prisma, { nombre: { endsWith: SUFIJO } });
   };
 
   beforeAll(async () => {

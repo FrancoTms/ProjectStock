@@ -1,13 +1,22 @@
 import { Prisma } from '../generated/prisma/client.js';
 import { PERMISOS, ROLES_DE_SISTEMA, type ClaveRol } from './catalogo.js';
 
-// Sincroniza la tabla permisos con el catálogo del código.
+// Sincroniza la tabla permisos con el catálogo del código. Primero crea los que
+// faltan sin fallar por duplicados: varios procesos pueden arrancar a la vez
+// (por ejemplo, los archivos de test en paralelo) y un upsert ahí choca.
 export async function cargarPermisos(db: Prisma.TransactionClient) {
+  await db.permiso.createMany({
+    data: PERMISOS.map(({ codigo, modulo, descripcion }) => ({
+      codigo,
+      modulo,
+      descripcion,
+    })),
+    skipDuplicates: true,
+  });
   for (const { codigo, modulo, descripcion } of PERMISOS) {
-    await db.permiso.upsert({
+    await db.permiso.update({
       where: { codigo },
-      update: { modulo, descripcion },
-      create: { codigo, modulo, descripcion },
+      data: { modulo, descripcion },
     });
   }
 }

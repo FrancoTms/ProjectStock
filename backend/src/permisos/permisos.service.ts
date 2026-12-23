@@ -4,6 +4,7 @@ import {
   Logger,
   OnModuleInit,
 } from '@nestjs/common';
+import { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import {
   PERMISOS,
@@ -35,7 +36,15 @@ export class PermisosService implements OnModuleInit {
       select: { id: true },
     });
     for (const { id } of negocios) {
-      await this.prisma.$transaction((tx) => prepararRolesDeSistema(tx, id));
+      try {
+        await this.prisma.$transaction((tx) => prepararRolesDeSistema(tx, id));
+      } catch (error) {
+        // Otro proceso que arrancó a la vez ya los creó.
+        const duplicado =
+          error instanceof Prisma.PrismaClientKnownRequestError &&
+          error.code === 'P2002';
+        if (!duplicado) throw error;
+      }
     }
     if (negocios.length) {
       this.logger.log(

@@ -5,6 +5,7 @@ import { App } from 'supertest/types.js';
 import { AppModule } from './../src/app.module.js';
 import { cargarPlanes } from './../src/planes/cargar-planes.js';
 import { PrismaService } from './../src/prisma/prisma.service.js';
+import { borrarEmpresas } from './borrar-empresas.js';
 
 describe('Creación de empresa (e2e)', () => {
   let app: INestApplication<App>;
@@ -38,9 +39,7 @@ describe('Creación de empresa (e2e)', () => {
     await prisma.usuario.deleteMany({
       where: { email: { endsWith: DOMINIO } },
     });
-    await prisma.negocio.deleteMany({
-      where: { nombre: { endsWith: ' e2e' } },
-    });
+    await borrarEmpresas(prisma, { nombre: NOMBRE });
   };
 
   beforeAll(async () => {
