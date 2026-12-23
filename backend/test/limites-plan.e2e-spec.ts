@@ -21,6 +21,7 @@ import { PlanesModule } from './../src/planes/planes.module.js';
 import { RequiereFuncion } from './../src/planes/requiere-funcion.decorator.js';
 import { PrismaService } from './../src/prisma/prisma.service.js';
 import { borrarEmpresas } from './borrar-empresas.js';
+import { borrarUsuarios } from './borrar-usuarios.js';
 
 class SinPermisoGuard implements CanActivate {
   canActivate(): boolean {
@@ -106,9 +107,7 @@ describe('Control de límites y funciones por plan (e2e)', () => {
       tx.sucursal.create({ data: { nombre, negocioId } }),
     );
   const limpiar = async () => {
-    await prisma.usuario.deleteMany({
-      where: { email: { endsWith: DOMINIO } },
-    });
+    await borrarUsuarios(prisma, { email: { endsWith: DOMINIO } });
     await borrarEmpresas(prisma, { nombre: NOMBRE });
     await prisma.plan.deleteMany({ where: { codigo: PLAN_PRUEBA } });
   };

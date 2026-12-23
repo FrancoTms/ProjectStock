@@ -72,6 +72,9 @@ model Usuario {
   apellido         String?
   passwordHash     String    @map("password_hash")
   activo           Boolean   @default(true)
+  // Cuenta de empleado que comparte todo el personal (plan Intermedio). Su correo
+  // y su contraseña los maneja el administrador (HU-01-08).
+  esCompartida     Boolean   @default(false) @map("es_compartida")
   ultimoAcceso     DateTime? @map("ultimo_acceso")
   // Contraseñas incorrectas seguidas; al llegar al límite se fija bloqueadoHasta.
   intentosFallidos Int       @default(0) @map("intentos_fallidos")

@@ -39,11 +39,12 @@ export class PermisosService implements OnModuleInit {
       try {
         await this.prisma.$transaction((tx) => prepararRolesDeSistema(tx, id));
       } catch (error) {
-        // Otro proceso que arrancó a la vez ya los creó.
-        const duplicado =
+        // P2002: otro proceso que arrancó a la vez ya los creó.
+        // P2003: la empresa se borró mientras tanto.
+        const esperable =
           error instanceof Prisma.PrismaClientKnownRequestError &&
-          error.code === 'P2002';
-        if (!duplicado) throw error;
+          ['P2002', 'P2003'].includes(error.code);
+        if (!esperable) throw error;
       }
     }
     if (negocios.length) {

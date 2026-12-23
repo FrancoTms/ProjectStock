@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   Injectable,
 } from '@nestjs/common';
 import { compare, hash } from 'bcrypt';
@@ -15,8 +16,14 @@ const DATOS_PERFIL = {
   nombre: true,
   apellido: true,
   email: true,
+  esCompartida: true,
   actualizadoEn: true,
 } satisfies Prisma.UsuarioSelect;
+
+const soloElAdministrador = () =>
+  new ForbiddenException(
+    'La cuenta compartida no puede cambiar su correo ni su contraseña: lo hace el administrador',
+  );
 
 @Injectable()
 export class PerfilService {
@@ -30,6 +37,9 @@ export class PerfilService {
   }
 
   async actualizar(usuarioId: string, dto: ActualizarPerfilDto) {
+    if (dto.email !== undefined && (await this.esCompartida(usuarioId))) {
+      throw soloElAdministrador();
+    }
     try {
       return await this.prisma.usuario.update({
         where: { id: usuarioId },
@@ -53,10 +63,12 @@ export class PerfilService {
     sesionId: string,
     { passwordActual, passwordNueva }: CambiarPasswordDto,
   ) {
-    const { passwordHash } = await this.prisma.usuario.findUniqueOrThrow({
-      where: { id: usuarioId },
-      select: { passwordHash: true },
-    });
+    const { passwordHash, esCompartida } =
+      await this.prisma.usuario.findUniqueOrThrow({
+        where: { id: usuarioId },
+        select: { passwordHash: true, esCompartida: true },
+      });
+    if (esCompartida) throw soloElAdministrador();
     // 400 y no 401: un 401 hace que el front cierre la sesión.
     if (!(await compare(passwordActual, passwordHash))) {
       throw new BadRequestException('La contraseña actual no es correcta');
@@ -75,5 +87,14 @@ export class PerfilService {
       // Un enlace de recuperación pedido antes ya no tiene sentido.
       this.prisma.recuperacionPassword.deleteMany({ where: { usuarioId } }),
     ]);
+  }
+
+  // La cuenta del plan Intermedio que comparte todo el personal (HU-01-08).
+  private async esCompartida(usuarioId: string) {
+    const { esCompartida } = await this.prisma.usuario.findUniqueOrThrow({
+      where: { id: usuarioId },
+      select: { esCompartida: true },
+    });
+    return esCompartida;
   }
 }

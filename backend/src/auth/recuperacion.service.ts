@@ -64,9 +64,11 @@ export class RecuperacionService {
   private async enviarEnlace(email: string) {
     const usuario = await this.prisma.usuario.findUnique({
       where: { email },
-      select: { id: true, activo: true },
+      select: { id: true, activo: true, esCompartida: true },
     });
-    if (!usuario?.activo) return;
+    // La contraseña de la cuenta compartida la cambia el administrador: si no,
+    // cualquiera con acceso al correo del local podría cambiarla.
+    if (!usuario?.activo || usuario.esCompartida) return;
 
     const ahora = Date.now();
     await this.prisma.recuperacionPassword.deleteMany({

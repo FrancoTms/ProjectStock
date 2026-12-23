@@ -5,6 +5,7 @@ export const FUNCIONES = {
   // Administración
   PERMISOS_EMPLEADO: 'los permisos de la cuenta de empleado',
   ROL_ENCARGADO: 'el rol Encargado',
+  CUENTAS_INDIVIDUALES: 'una cuenta propia para cada empleado',
   ROLES_PERSONALIZADOS: 'los roles personalizados',
   INVITACIONES: 'las invitaciones por correo',
   GRAFICOS_PANEL: 'los gráficos del panel general',

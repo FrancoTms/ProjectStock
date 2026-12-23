@@ -16,6 +16,8 @@ type Perfil = {
   nombre: string
   apellido: string | null
   email: string
+  // Cuenta del personal del plan Intermedio: correo y contraseña los maneja el administrador.
+  esCompartida: boolean
   actualizadoEn: string
 }
 
@@ -99,7 +101,8 @@ function DatosPersonales({ perfil }: { perfil: Perfil }) {
   })
 
   const actualizar = useMutation({
-    mutationFn: async (datos: DatosForm) => (await api.patch<Perfil>('/perfil', datos)).data,
+    mutationFn: async (datos: Partial<DatosForm>) =>
+      (await api.patch<Perfil>('/perfil', datos)).data,
     onMutate: () => setGuardado(false),
     onSuccess: (nuevo) => {
       queryClient.setQueryData(['perfil'], nuevo)
@@ -129,7 +132,9 @@ function DatosPersonales({ perfil }: { perfil: Perfil }) {
         <form
           noValidate
           className="grid gap-4"
-          onSubmit={handleSubmit((datos) => actualizar.mutate(datos))}
+          onSubmit={handleSubmit((datos) =>
+            actualizar.mutate(perfil.esCompartida ? { ...datos, email: undefined } : datos),
+          )}
         >
           {guardado && <Aviso>Guardamos tus datos.</Aviso>}
           <Campo
@@ -151,7 +156,13 @@ function DatosPersonales({ perfil }: { perfil: Perfil }) {
             label="Correo"
             type="email"
             autoComplete="email"
+            readOnly={perfil.esCompartida}
             error={errors.email?.message}
+            ayuda={
+              perfil.esCompartida
+                ? 'Es la cuenta compartida del personal: el correo lo cambia el administrador.'
+                : undefined
+            }
             {...register('email')}
           />
           {errors.root && (
@@ -278,7 +289,14 @@ export function PerfilPage() {
         {perfil.data && (
           <>
             <DatosPersonales perfil={perfil.data} />
-            <CambioPassword />
+            {perfil.data.esCompartida ? (
+              <p className="text-muted-foreground">
+                Esta cuenta la comparte todo el personal. Si hay que cambiar la contraseña,
+                pedíselo al administrador de la empresa.
+              </p>
+            ) : (
+              <CambioPassword />
+            )}
           </>
         )}
       </main>
