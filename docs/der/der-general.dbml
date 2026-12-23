@@ -143,7 +143,7 @@ Table permisos {
 }
 
 Table roles_permisos {
-  rol_id varchar [ref: > roles.id]
+  rol_id varchar [ref: > roles.id, note: 'FK compuesta con negocio_id: el rol es del mismo negocio']
   permiso_id varchar [ref: > permisos.id]
   negocio_id varchar [not null]
   indexes {
@@ -162,7 +162,7 @@ Table invitaciones {
   id varchar [pk]
   negocio_id varchar [not null, ref: > negocios.id]
   email varchar [not null]
-  rol_id varchar [not null, ref: > roles.id]
+  rol_id varchar [not null, ref: > roles.id, note: 'FK compuesta con negocio_id: el rol es del mismo negocio']
   sucursal_id varchar [ref: > sucursales.id]
   token_hash varchar [unique, not null]
   estado estado_invitacion [default: 'PENDIENTE']

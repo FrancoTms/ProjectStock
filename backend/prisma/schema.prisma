@@ -155,7 +155,7 @@ model Rol {
   invitaciones Invitacion[]
 
   @@unique([negocioId, nombre])
-  @@unique([id, negocioId]) // destino de la FK compuesta de Usuario
+  @@unique([id, negocioId]) // destino de las FK compuestas de Usuario, RolPermiso e Invitacion
   @@index([negocioId])
   @@map("roles")
 }
@@ -175,7 +175,8 @@ model RolPermiso {
   permisoId String @map("permiso_id")
   negocioId String @map("negocio_id")
 
-  rol     Rol     @relation(fields: [rolId], references: [id], onDelete: Cascade)
+  // La FK compuesta impide tocar los permisos de un rol de otro negocio.
+  rol     Rol     @relation(fields: [rolId, negocioId], references: [id, negocioId], onDelete: Cascade)
   permiso Permiso @relation(fields: [permisoId], references: [id], onDelete: Cascade)
 
   @@id([rolId, permisoId])
@@ -205,7 +206,8 @@ model Invitacion {
   creadoEn      DateTime         @default(now()) @map("creado_en")
 
   negocio     Negocio   @relation(fields: [negocioId], references: [id], onDelete: Cascade)
-  rol         Rol       @relation(fields: [rolId], references: [id])
+  // La FK compuesta impide invitar con un rol de otro negocio.
+  rol         Rol       @relation(fields: [rolId, negocioId], references: [id, negocioId], onDelete: Restrict)
   sucursal    Sucursal? @relation(fields: [sucursalId], references: [id], onDelete: SetNull)
   invitadoPor Usuario?  @relation("InvitadoPor", fields: [invitadoPorId], references: [id], onDelete: SetNull)
 
