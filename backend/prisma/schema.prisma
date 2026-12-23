@@ -261,7 +261,10 @@ model Invitacion {
   id            String           @id @default(uuid())
   negocioId     String           @map("negocio_id")
   email         String
-  rolId         String           @map("rol_id")
+  // null = el rol se eliminó después de cerrarse la invitación (HU-01-17): queda
+  // rolNombre para el historial. Una pendiente siempre tiene rol.
+  rolId         String?          @map("rol_id")
+  rolNombre     String?          @map("rol_nombre")
   tokenHash     String           @unique @map("token_hash")
   estado        EstadoInvitacion @default(PENDIENTE)
   enviadaEn     DateTime         @default(now()) @map("enviada_en") // último envío del enlace
@@ -272,7 +275,7 @@ model Invitacion {
 
   negocio     Negocio              @relation(fields: [negocioId], references: [id], onDelete: Cascade)
   // La FK compuesta impide invitar con un rol de otro negocio.
-  rol         Rol                  @relation(fields: [rolId, negocioId], references: [id, negocioId], onDelete: Restrict)
+  rol         Rol?                 @relation(fields: [rolId, negocioId], references: [id, negocioId], onDelete: Restrict)
   sucursales  InvitacionSucursal[]
   invitadoPor Usuario?             @relation("InvitadoPor", fields: [invitadoPorId], references: [id], onDelete: SetNull)
 

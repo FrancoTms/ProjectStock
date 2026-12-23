@@ -132,6 +132,26 @@ export class PermisosService implements OnModuleInit {
     });
   }
 
+  // Quien administra usuarios, invitaciones o roles no puede darle a otro, ni
+  // manejar, un rol con más permisos que el suyo.
+  async exigirRolNoSuperior(
+    negocioId: string,
+    actorId: string,
+    rolId: string,
+    mensaje: string,
+  ) {
+    const [{ permisos: propios }, delRol] = await Promise.all([
+      this.delUsuario(actorId),
+      this.prisma.deEmpresa(negocioId).rolPermiso.findMany({
+        where: { rolId },
+        select: { permiso: { select: { codigo: true } } },
+      }),
+    ]);
+    const codigos: string[] = propios;
+    if (delRol.every(({ permiso }) => codigos.includes(permiso.codigo))) return;
+    throw new ForbiddenException(mensaje);
+  }
+
   catalogo() {
     return PERMISOS;
   }

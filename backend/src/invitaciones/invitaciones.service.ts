@@ -1,7 +1,6 @@
 import {
   BadRequestException,
   ConflictException,
-  ForbiddenException,
   Injectable,
   Logger,
   NotFoundException,
@@ -34,6 +33,7 @@ const DATOS_INVITACION = {
   expiraEn: true,
   invitadoPor: { select: { nombre: true, apellido: true } },
   rol: { select: { id: true, nombre: true, esAdministrador: true } },
+  rolNombre: true,
   sucursales: {
     select: { sucursal: { select: { id: true, nombre: true } } },
     orderBy: { sucursal: { nombre: 'asc' } },
@@ -41,6 +41,8 @@ const DATOS_INVITACION = {
 } satisfies Prisma.InvitacionSelect;
 
 const aInvitacion = ({
+  rol,
+  rolNombre,
   sucursales,
   ...invitacion
 }: Prisma.InvitacionGetPayload<{ select: typeof DATOS_INVITACION }>) => ({
@@ -50,6 +52,12 @@ const aInvitacion = ({
     invitacion.estado === 'PENDIENTE' && invitacion.expiraEn <= new Date()
       ? EstadoInvitacion.EXPIRADA
       : invitacion.estado,
+  // El rol se pudo eliminar después (HU-01-17): queda el nombre que tenía.
+  rol: rol ?? {
+    id: null,
+    nombre: rolNombre ?? 'Rol eliminado',
+    esAdministrador: false,
+  },
   sucursales: sucursales.map(({ sucursal }) => sucursal),
 });
 
@@ -147,6 +155,11 @@ export class InvitacionesService {
   // Una vencida vuelve a quedar pendiente.
   async reenviar(negocioId: string, actorId: string, id: string) {
     const actual = await this.buscar(negocioId, id);
+    if (!actual.rol.id) {
+      throw new ConflictException(
+        `El rol ${actual.rol.nombre} ya no existe. Enviá una invitación nueva con otro rol.`,
+      );
+    }
     await this.exigirRolNoSuperior(negocioId, actorId, actual.rol.id);
     await this.exigirCorreoDisponible(actual.email);
 
@@ -169,7 +182,11 @@ export class InvitacionesService {
         if (otra) throw this.yaInvitado(aInvitacion(otra));
 
         const { count } = await tx.invitacion.updateMany({
-          where: { id, estado: { in: ['PENDIENTE', 'EXPIRADA'] } },
+          where: {
+            id,
+            estado: { in: ['PENDIENTE', 'EXPIRADA'] },
+            rolId: { not: null },
+          },
           data: { estado: 'PENDIENTE', tokenHash, ...envio() },
         });
         if (count === 0) {
@@ -225,22 +242,15 @@ export class InvitacionesService {
     return aInvitacion(invitacion);
   }
 
+  // Sin rol, la invitación ya está cerrada: no hay nada que comparar.
   private async exigirRolNoSuperior(
     negocioId: string,
     actorId: string,
-    rolId: string,
+    rolId: string | null,
     mensaje = 'No podés invitar con un rol que tenga más permisos que el tuyo',
   ) {
-    const [{ permisos: propios }, delRol] = await Promise.all([
-      this.permisos.delUsuario(actorId),
-      this.prisma.deEmpresa(negocioId).rolPermiso.findMany({
-        where: { rolId },
-        select: { permiso: { select: { codigo: true } } },
-      }),
-    ]);
-    const codigos: string[] = propios;
-    if (delRol.every(({ permiso }) => codigos.includes(permiso.codigo))) return;
-    throw new ForbiddenException(mensaje);
+    if (!rolId) return;
+    await this.permisos.exigirRolNoSuperior(negocioId, actorId, rolId, mensaje);
   }
 
   // Un administrador accede a todas: si no se eligió ninguna queda la

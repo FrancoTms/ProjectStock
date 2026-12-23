@@ -8,6 +8,7 @@ import { hash } from 'bcrypt';
 import { BCRYPT_ROUNDS } from '../auth/auth.service.js';
 import { Prisma } from '../generated/prisma/client.js';
 import { ROLES_DE_SISTEMA } from '../permisos/catalogo.js';
+import { PermisosService } from '../permisos/permisos.service.js';
 import {
   ControlPlanService,
   type Recurso,
@@ -63,6 +64,7 @@ export class UsuariosService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly control: ControlPlanService,
+    private readonly permisos: PermisosService,
   ) {}
 
   listar(negocioId: string) {
@@ -78,9 +80,10 @@ export class UsuariosService {
   // Alta con contraseña inicial. En los planes sin cuentas individuales
   // (Intermedio) el empleado es la cuenta que comparte todo el personal; el
   // límite de usuarios del plan hace que sea una sola.
-  async crear(negocioId: string, dto: CrearUsuarioDto) {
+  async crear(negocioId: string, actorId: string, dto: CrearUsuarioDto) {
     const db = this.prisma.deEmpresa(negocioId);
     const rol = await this.rolAsignable(negocioId, dto.rolId);
+    await this.exigirRolNoSuperior(negocioId, actorId, rol.id);
     const [individuales, principal, passwordHash] = await Promise.all([
       this.control.incluyeFuncion(negocioId, 'CUENTAS_INDIVIDUALES'),
       db.sucursal.findFirst({
@@ -246,6 +249,7 @@ export class UsuariosService {
       rolDelDueno: 'El rol del Dueño no se puede cambiar',
     });
     const rol = await this.rolAsignable(negocioId, rolId);
+    await this.exigirRolNoSuperior(negocioId, actorId, rol.id);
 
     const actualizar = (tx: Prisma.TransactionClient) =>
       tx.usuario
@@ -304,7 +308,8 @@ export class UsuariosService {
   }
 
   // El usuario que se va a modificar. No vale para uno mismo (para eso está
-  // Mi perfil) ni para el Dueño, que solo se gestiona él.
+  // Mi perfil) ni para el Dueño, que solo se gestiona él, ni para quien tenga
+  // más permisos que el actor.
   private async objetivo(
     negocioId: string,
     actorId: string,
@@ -330,7 +335,28 @@ export class UsuariosService {
     if (!usuario) throw new NotFoundException('No existe ese usuario');
     if (usuario.rol?.clave === 'DUENO')
       throw new ConflictException(rolDelDueno);
+    if (usuario.rol) {
+      await this.permisos.exigirRolNoSuperior(
+        negocioId,
+        actorId,
+        usuario.rol.id,
+        'No podés gestionar a un usuario que tenga más permisos que vos',
+      );
+    }
     return usuario;
+  }
+
+  private exigirRolNoSuperior(
+    negocioId: string,
+    actorId: string,
+    rolId: string,
+  ) {
+    return this.permisos.exigirRolNoSuperior(
+      negocioId,
+      actorId,
+      rolId,
+      'No podés asignar un rol que tenga más permisos que el tuyo',
+    );
   }
 
   // El rol tiene que ser de la empresa, no el del Dueño y estar en el plan.
