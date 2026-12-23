@@ -102,6 +102,9 @@ export class UsuariosService {
             email: dto.email,
             passwordHash,
             esCompartida: compartida,
+            // El correo lo define el administrador: no se pide verificarlo
+            // (HU-01-14).
+            emailVerificado: true,
             // Con cuenta propia, en el primer ingreso define su contraseña
             // (HU-01-13). La compartida la sigue manejando el administrador.
             passwordInicial: !compartida,

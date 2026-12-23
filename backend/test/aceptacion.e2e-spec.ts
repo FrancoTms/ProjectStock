@@ -8,6 +8,7 @@ import { cargarPlanes } from './../src/planes/cargar-planes.js';
 import { PrismaService } from './../src/prisma/prisma.service.js';
 import { borrarEmpresas } from './borrar-empresas.js';
 import { borrarUsuarios } from './borrar-usuarios.js';
+import { verificarCorreo } from './verificar-correo.js';
 
 describe('Aceptación de invitación (e2e)', () => {
   let app: INestApplication<App>;
@@ -36,6 +37,7 @@ describe('Aceptación de invitación (e2e)', () => {
       .set('Authorization', `Bearer ${token}`);
   const registrar = async (email: string) => {
     await post('auth/registro', { nombre: 'Ana', email, password }).expect(201);
+    await verificarCorreo(prisma, email);
     const res = await post('auth/login', { email, password }).expect(200);
     return res.body.token as string;
   };
@@ -160,6 +162,7 @@ describe('Aceptación de invitación (e2e)', () => {
       email: invitado,
       negocioId,
       passwordInicial: false,
+      emailVerificado: true,
     });
     const mios = await get('permisos/mios', body.token).expect(200);
     expect(mios.body.rol.clave).toBe('EMPLEADO');
@@ -186,6 +189,11 @@ describe('Aceptación de invitación (e2e)', () => {
 
   it('con cuenta sin empresa: la asocia sin crear otra', async () => {
     const sesion = await registrar(invitado);
+    // El enlace de la invitación también prueba que el correo es suyo (HU-01-14).
+    await prisma.usuario.update({
+      where: { email: invitado },
+      data: { emailVerificado: false },
+    });
     const previa = await cuenta();
     const { id, token } = await invitar({ rolId: roles.ENCARGADO });
     expect((await consultar(token).expect(200)).body.tieneCuenta).toBe(true);
@@ -202,6 +210,7 @@ describe('Aceptación de invitación (e2e)', () => {
       id: previa!.id,
       negocioId,
       rolId: roles.ENCARGADO,
+      emailVerificado: true,
       passwordHash: previa!.passwordHash,
     });
     expect(usuario!.sucursales).toHaveLength(2);

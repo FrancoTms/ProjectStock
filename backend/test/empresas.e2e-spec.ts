@@ -7,6 +7,7 @@ import { cargarPlanes } from './../src/planes/cargar-planes.js';
 import { PrismaService } from './../src/prisma/prisma.service.js';
 import { borrarEmpresas } from './borrar-empresas.js';
 import { borrarUsuarios } from './borrar-usuarios.js';
+import { verificarCorreo } from './verificar-correo.js';
 
 describe('Creación de empresa (e2e)', () => {
   let app: INestApplication<App>;
@@ -66,6 +67,7 @@ describe('Creación de empresa (e2e)', () => {
       .post('/api/auth/registro')
       .send({ nombre: 'Ana', email, password })
       .expect(201);
+    await verificarCorreo(prisma, email);
   });
 
   afterAll(async () => {

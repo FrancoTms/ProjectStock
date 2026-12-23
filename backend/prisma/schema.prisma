@@ -83,6 +83,9 @@ model Usuario {
   // Tiene la contraseña inicial que le dio el administrador: hasta cambiarla
   // solo puede usar el cambio de contraseña (HU-01-13).
   passwordInicial  Boolean   @default(false) @map("password_inicial")
+  // Confirmó que el correo es suyo. Sin eso no puede crear una empresa (HU-01-14).
+  // Las cuentas que da de alta un administrador ya nacen verificadas.
+  emailVerificado  Boolean   @default(false) @map("email_verificado")
   ultimoAcceso     DateTime? @map("ultimo_acceso")
   // Contraseñas incorrectas seguidas; al llegar al límite se fija bloqueadoHasta.
   intentosFallidos Int       @default(0) @map("intentos_fallidos")
@@ -100,6 +103,7 @@ model Usuario {
   sucursales           UsuarioSucursal[]
   sesiones             Sesion[]
   recuperaciones       RecuperacionPassword[]
+  verificaciones       VerificacionCorreo[]
   planElegido          Plan?                  @relation(fields: [planElegidoId], references: [id], onDelete: SetNull)
   invitacionesEnviadas Invitacion[]           @relation("InvitadoPor")
   sucursalActiva       Sucursal?              @relation("SucursalActiva", fields: [sucursalActivaId], references: [id], onDelete: SetNull)
@@ -136,6 +140,23 @@ model RecuperacionPassword {
 
   @@index([usuarioId])
   @@map("recuperaciones_password")
+}
+
+// Enlace para verificar el correo (HU-01-14). Se guarda solo el hash del token. Las
+// filas duran lo mismo que el enlace y también sirven para limitar los reenvíos.
+model VerificacionCorreo {
+  id        String   @id @default(uuid())
+  usuarioId String   @map("usuario_id")
+  // Correo al que se mandó: si la cuenta lo cambia, el enlace deja de servir.
+  email     String
+  tokenHash String   @unique @map("token_hash")
+  expiraEn  DateTime @map("expira_en")
+  creadoEn  DateTime @default(now()) @map("creado_en")
+
+  usuario Usuario @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+
+  @@index([usuarioId])
+  @@map("verificaciones_correo")
 }
 
 model UsuarioSucursal {

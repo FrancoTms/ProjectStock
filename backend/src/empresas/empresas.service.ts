@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
   PayloadTooLargeException,
@@ -48,6 +49,14 @@ const DATOS_AJUSTES = {
 const yaTieneEmpresa = () =>
   new ConflictException('Ya pertenecés a una empresa: no podés crear otra');
 
+const correoSinVerificar = () =>
+  new ForbiddenException({
+    statusCode: 403,
+    error: 'Forbidden',
+    codigo: 'CORREO_SIN_VERIFICAR',
+    message: 'Antes de crear tu empresa tenés que verificar tu correo',
+  });
+
 @Injectable()
 export class EmpresasService {
   constructor(private readonly prisma: PrismaService) {}
@@ -55,9 +64,10 @@ export class EmpresasService {
   async crear(usuarioId: string, { nombre, plan }: CrearEmpresaDto) {
     const usuario = await this.prisma.usuario.findUniqueOrThrow({
       where: { id: usuarioId },
-      select: { negocioId: true },
+      select: { negocioId: true, emailVerificado: true },
     });
     if (usuario.negocioId) throw yaTieneEmpresa();
+    if (!usuario.emailVerificado) throw correoSinVerificar();
 
     const [elegido, inicial] = await Promise.all([
       this.prisma.plan.findFirst({ where: { codigo: plan, activo: true } }),

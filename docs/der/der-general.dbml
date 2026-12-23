@@ -90,6 +90,7 @@ Table usuarios {
   activo boolean [default: true]
   es_compartida boolean [not null, default: false, note: 'cuenta de empleado que comparte el personal (plan Intermedio)']
   password_inicial boolean [not null, default: false, note: 'debe cambiar la contraseña que le dio el administrador en el primer ingreso']
+  email_verificado boolean [not null, default: false, note: 'sin verificar no puede crear una empresa']
   ultimo_acceso datetime
   intentos_fallidos int [not null, default: 0]
   bloqueado_hasta datetime [note: 'se fija tras 5 intentos fallidos seguidos']
@@ -145,6 +146,16 @@ Table recuperaciones_password {
   expira_en datetime [not null, note: '30 minutos desde el pedido']
   creado_en datetime
   Note: 'Enlaces de recuperación pendientes. Usar uno borra todos los del usuario'
+}
+
+Table verificaciones_correo {
+  id varchar [pk]
+  usuario_id varchar [not null, ref: > usuarios.id]
+  email varchar [not null, note: 'correo al que se mandó: si la cuenta lo cambia, el enlace no sirve']
+  token_hash varchar [unique, not null, note: 'solo el hash: el token viaja en el correo']
+  expira_en datetime [not null, note: '24 horas desde el envío']
+  creado_en datetime
+  Note: 'Enlaces para verificar el correo. También sirven para limitar los reenvíos'
 }
 
 Table usuarios_sucursales {
@@ -483,6 +494,7 @@ TableGroup administracion [color: #2563EB] {
   suscripciones
   sesiones
   recuperaciones_password
+  verificaciones_correo
   usuarios_sucursales
   roles
   permisos

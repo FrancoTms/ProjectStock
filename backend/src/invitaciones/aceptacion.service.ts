@@ -112,6 +112,8 @@ export class AceptacionService {
             nombre,
             email,
             passwordHash,
+            // El enlace le llegó a ese correo: ya es suyo (HU-01-14).
+            emailVerificado: true,
             ultimoAcceso: new Date(),
           },
           select: { id: true },
@@ -148,7 +150,7 @@ export class AceptacionService {
       // cuenta creó o se sumó a otra empresa mientras tanto, no se toca.
       const filas = await tx.$executeRaw`
         UPDATE usuarios
-        SET negocio_id = ${negocioId}, rol_id = ${rol.id}, actualizado_en = ${new Date()}
+        SET negocio_id = ${negocioId}, rol_id = ${rol.id}, email_verificado = true, actualizado_en = ${new Date()}
         WHERE id = ${usuario.id} AND negocio_id IS NULL`;
       if (filas === 0) throw yaTieneEmpresa();
       return usuario.id;

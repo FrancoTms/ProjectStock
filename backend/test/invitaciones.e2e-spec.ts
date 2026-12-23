@@ -9,6 +9,7 @@ import { cargarPlanes } from './../src/planes/cargar-planes.js';
 import { PrismaService } from './../src/prisma/prisma.service.js';
 import { borrarEmpresas } from './borrar-empresas.js';
 import { borrarUsuarios } from './borrar-usuarios.js';
+import { verificarCorreo } from './verificar-correo.js';
 
 describe('Invitación de usuarios por correo (e2e)', () => {
   let app: INestApplication<App>;
@@ -51,6 +52,8 @@ describe('Invitación de usuarios por correo (e2e)', () => {
       .post('/api/auth/registro')
       .send({ nombre, email, password })
       .expect(201);
+    await verificarCorreo(prisma, email);
+    enviar.mockClear(); // el de verificación del registro
     return ingresar(email);
   };
   const ingresar = async (email: string) =>
