@@ -8,7 +8,9 @@ import { Publica } from './publica.decorator.js';
 import { RecuperacionService } from './recuperacion.service.js';
 import { SesionActual } from './sesion-actual.decorator.js';
 import { type SesionActiva, SesionesService } from './sesiones.service.js';
+import { SinEmpresa } from './sin-empresa.decorator.js';
 
+@SinEmpresa()
 @Controller('auth')
 export class AuthController {
   constructor(

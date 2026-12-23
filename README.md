@@ -63,6 +63,13 @@ Abrir http://localhost:5173 → tiene que decir "✅ API: ok · Base: ok"
 - Commits: Conventional Commits con scope → `feat(backend): ...`, `fix(frontend): ...`
 - PR siempre a `dev`, nunca a `main`
 
+## Aislamiento entre empresas
+Cada empresa ve solo sus datos. En todo módulo operativo del backend:
+- La empresa sale de la sesión con `@EmpresaActual()`. Nunca se recibe por la URL, el body ni la query
+- Las consultas van con `prisma.deEmpresa(negocioId)`, no con `prisma` directo. Filtra solo, y un registro ajeno responde 404 "No encontrado"
+- Todo modelo con datos de una empresa lleva `negocioId`: con eso alcanza para que quede aislado. Las relaciones entre esos modelos usan FK compuesta (`[rolId, negocioId]`), así la base impide mezclar empresas
+- Las rutas exigen tener empresa. `@SinEmpresa()` es solo para la cuenta propia y los pasos previos a crearla
+
 ## Problemas comunes
 - **No aparecen planes para elegir**: las migraciones crean las tablas vacías. Corré `npx prisma db seed` desde `backend/`.
 - **`npm --version` da 12.x**: bajá a 11 con `npm install -g npm@11`. npm 12 puede reescribir el `package-lock.json` con otro formato.

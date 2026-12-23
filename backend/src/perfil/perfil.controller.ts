@@ -1,12 +1,14 @@
 import { Body, Controller, Get, HttpCode, Patch } from '@nestjs/common';
 import { SesionActual } from '../auth/sesion-actual.decorator.js';
 import type { SesionActiva } from '../auth/sesiones.service.js';
+import { SinEmpresa } from '../auth/sin-empresa.decorator.js';
 import { ActualizarPerfilDto } from './dto/actualizar-perfil.dto.js';
 import { CambiarPasswordDto } from './dto/cambiar-password.dto.js';
 import { PerfilService } from './perfil.service.js';
 
 // El usuario sale siempre de la sesión, nunca de un parámetro: cada uno solo
 // puede ver y editar su propia cuenta.
+@SinEmpresa()
 @Controller('perfil')
 export class PerfilController {
   constructor(private readonly perfil: PerfilService) {}
