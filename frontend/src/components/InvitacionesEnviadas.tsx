@@ -104,7 +104,7 @@ function Tabla({ invitaciones }: { invitaciones: Invitacion[] }) {
                       </div>
                     ) : (
                       <div className="flex flex-wrap gap-1">
-                        {(pendiente || estado === 'EXPIRADA') && (
+                        {(pendiente || estado === 'EXPIRADA') && rol.id && (
                           <Button
                             size="sm"
                             variant="outline"

@@ -11,7 +11,8 @@ export type Invitacion = {
   expiraEn: string
   // null = la hizo StockAI.
   invitadoPor: { nombre: string; apellido: string | null } | null
-  rol: { id: string; nombre: string; esAdministrador: boolean }
+  // id null = el rol se eliminó después.
+  rol: { id: string | null; nombre: string; esAdministrador: boolean }
   sucursales: { id: string; nombre: string }[]
 }
 
