@@ -1,8 +1,10 @@
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
+import { ConPermiso } from '@/components/ConPermiso'
 import { Button } from '@/components/ui/button'
 import { api } from '@/lib/api'
 import { useEmpresaActual } from '@/lib/empresa'
+import { usePermisos } from '@/lib/permisos'
 import { borrarSesion, type Usuario } from '@/lib/sesion'
 
 export function PanelPage() {
@@ -14,6 +16,7 @@ export function PanelPage() {
   const sinEmpresa = usuario.data && !usuario.data.negocioId
   const empresa = useEmpresaActual(!!usuario.data?.negocioId)
   const suscripcion = empresa.data?.suscripcion
+  const { data: misPermisos } = usePermisos()
 
   const logout = useMutation({
     mutationFn: () => api.post('/auth/logout'),
@@ -26,6 +29,11 @@ export function PanelPage() {
       <header className="flex items-center justify-between gap-4 border-b bg-background px-6 py-3">
         <span className="font-medium">StockAI</span>
         <div className="flex gap-2">
+          <ConPermiso permisos={['usuarios.ver']}>
+            <Button variant="ghost" asChild>
+              <Link to="/usuarios">Usuarios y roles</Link>
+            </Button>
+          </ConPermiso>
           <Button variant="ghost" asChild>
             <Link to="/perfil">Mi perfil</Link>
           </Button>
@@ -51,6 +59,7 @@ export function PanelPage() {
             {empresa.data && (
               <p className="mt-1 text-muted-foreground">
                 {empresa.data.nombre}
+                {misPermisos?.rol && <> · {misPermisos.rol.nombre}</>}
                 {suscripcion && <> · Plan {suscripcion.plan.nombre}</>}
               </p>
             )}

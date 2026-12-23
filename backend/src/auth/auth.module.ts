@@ -3,6 +3,8 @@ import { ConfigService } from '@nestjs/config';
 import { APP_GUARD } from '@nestjs/core';
 import { JwtModule } from '@nestjs/jwt';
 import { CorreoModule } from '../correo/correo.module.js';
+import { PermisosGuard } from '../permisos/permisos.guard.js';
+import { PermisosModule } from '../permisos/permisos.module.js';
 import { PlanesModule } from '../planes/planes.module.js';
 import { AuthController } from './auth.controller.js';
 import { AuthService } from './auth.service.js';
@@ -15,6 +17,7 @@ import { SesionesService } from './sesiones.service.js';
   imports: [
     CorreoModule,
     PlanesModule,
+    PermisosModule,
     JwtModule.registerAsync({
       inject: [ConfigService],
       useFactory: (config: ConfigService) => ({
@@ -29,9 +32,10 @@ import { SesionesService } from './sesiones.service.js';
     AuthService,
     SesionesService,
     RecuperacionService,
-    // En este orden: la empresa sale de la sesión.
+    // En este orden: la empresa y el rol salen de la sesión.
     { provide: APP_GUARD, useClass: SesionGuard },
     { provide: APP_GUARD, useClass: EmpresaGuard },
+    { provide: APP_GUARD, useClass: PermisosGuard },
   ],
 })
 export class AuthModule {}

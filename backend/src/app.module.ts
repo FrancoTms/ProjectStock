@@ -5,6 +5,7 @@ import { EmpresasModule } from './empresas/empresas.module.js';
 import { PerfilModule } from './perfil/perfil.module.js';
 import { PlanesModule } from './planes/planes.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
+import { UsuariosModule } from './usuarios/usuarios.module.js';
 import { ConfigModule } from '@nestjs/config';
 
 @Module({
@@ -15,6 +16,7 @@ import { ConfigModule } from '@nestjs/config';
     PerfilModule,
     PlanesModule,
     EmpresasModule,
+    UsuariosModule,
   ],
   controllers: [AppController],
 })

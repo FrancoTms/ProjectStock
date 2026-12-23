@@ -21,6 +21,7 @@ import {
   type ClienteEmpresa,
   PrismaService,
 } from './../src/prisma/prisma.service.js';
+import { borrarEmpresas } from './borrar-empresas.js';
 
 type Datos = { nombre: string; negocioId: string };
 
@@ -132,7 +133,7 @@ describe('Aislamiento de datos entre empresas (e2e)', () => {
       negocioId: negocio.id,
       usuarioId: negocio.usuarios[0].id,
       sucursalId: negocio.sucursales[0].id,
-      rolId: negocio.roles[0].id,
+      rolId: negocio.roles.find((rol) => rol.clave === 'DUENO')!.id,
       db: prisma.deEmpresa(negocio.id),
     };
   };
@@ -142,9 +143,7 @@ describe('Aislamiento de datos entre empresas (e2e)', () => {
     await prisma.usuario.deleteMany({
       where: { email: { endsWith: DOMINIO } },
     });
-    await prisma.negocio.deleteMany({
-      where: { nombre: { endsWith: SUFIJO } },
-    });
+    await borrarEmpresas(prisma, { nombre: { endsWith: SUFIJO } });
   };
 
   beforeAll(async () => {

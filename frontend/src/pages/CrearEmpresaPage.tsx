@@ -57,6 +57,8 @@ export function CrearEmpresaPage() {
     onSuccess: (empresa) => {
       queryClient.setQueryData(['empresa'], empresa)
       void queryClient.invalidateQueries({ queryKey: ['usuario'] })
+      // Ahora es Dueño: tiene todos los permisos.
+      void queryClient.invalidateQueries({ queryKey: ['permisos'] })
       return navigate('/panel', { replace: true })
     },
     onError: (error) => {
