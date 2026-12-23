@@ -69,6 +69,7 @@ export class SesionesService {
             activo: true,
             esCompartida: true,
             passwordInicial: true,
+            negocio: { select: { estado: true } },
           },
         },
       },
@@ -87,8 +88,15 @@ export class SesionesService {
       });
     }
 
-    const { id, nombre, email, negocioId, esCompartida, passwordInicial } =
-      sesion.usuario;
+    const {
+      id,
+      nombre,
+      email,
+      negocioId,
+      esCompartida,
+      passwordInicial,
+      negocio,
+    } = sesion.usuario;
     return {
       id: sesion.id,
       usuario: {
@@ -98,6 +106,8 @@ export class SesionesService {
         negocioId,
         esCompartida,
         passwordInicial,
+        // Se lee en cada pedido: una suspensión rige de inmediato (HU-01-36).
+        estadoEmpresa: negocio?.estado ?? null,
       },
     };
   }

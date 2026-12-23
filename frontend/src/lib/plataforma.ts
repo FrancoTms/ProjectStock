@@ -60,3 +60,68 @@ export const useAdminPlataforma = () =>
     queryKey: ['plataforma', 'admin'],
     queryFn: async () => (await apiPlataforma.get<AdminPlataforma>('/auth/me')).data,
   })
+
+// Gestión de empresas (HU-01-36).
+export type EstadoEmpresa = 'ACTIVO' | 'SUSPENDIDO' | 'BAJA'
+
+type ResumenPlan = { codigo: string; nombre: string }
+
+export type EmpresaCliente = {
+  id: string
+  nombre: string
+  razonSocial: string | null
+  cuit: string | null
+  estado: EstadoEmpresa
+  creadoEn: string
+  plan: ResumenPlan | null
+  planSolicitado: ResumenPlan | null
+  solicitadoEn: string | null
+  usuarios: number
+  ultimoAcceso: string | null
+}
+
+export type EventoEmpresa = {
+  id: string
+  tipo: 'SUSPENSION' | 'REACTIVACION' | 'CAMBIO_PLAN'
+  motivo: string | null
+  creadoEn: string
+  responsable: string
+  planAnterior: ResumenPlan | null
+  planNuevo: ResumenPlan | null
+}
+
+export type DetalleEmpresa = EmpresaCliente & {
+  email: string | null
+  telefono: string | null
+  dueno: { nombre: string; email: string } | null
+  sucursales: number
+  historial: EventoEmpresa[]
+}
+
+export type FiltrosEmpresas = { buscar: string; estado: string; plan: string }
+
+export const ESTADOS: Record<EstadoEmpresa, string> = {
+  ACTIVO: 'Activa',
+  SUSPENDIDO: 'Suspendida',
+  BAJA: 'De baja',
+}
+
+export const useEmpresasClientes = (filtros: FiltrosEmpresas) =>
+  useQuery({
+    queryKey: ['plataforma', 'empresas', filtros],
+    queryFn: async () =>
+      (await apiPlataforma.get<EmpresaCliente[]>('/empresas', { params: filtros })).data,
+    placeholderData: (anterior) => anterior,
+  })
+
+export const useEmpresaCliente = (id: string) =>
+  useQuery({
+    queryKey: ['plataforma', 'empresa', id],
+    queryFn: async () => (await apiPlataforma.get<DetalleEmpresa>(`/empresas/${id}`)).data,
+  })
+
+const fechaHora = new Intl.DateTimeFormat('es-AR', { dateStyle: 'short', timeStyle: 'short' })
+const fecha = new Intl.DateTimeFormat('es-AR', { dateStyle: 'short' })
+
+export const formatearFecha = (valor: string | null, conHora = false) =>
+  valor ? (conHora ? fechaHora : fecha).format(new Date(valor)) : '—'

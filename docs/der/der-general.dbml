@@ -27,6 +27,24 @@ Table sesiones_plataforma {
   Note: 'Sesiones del panel interno, separadas de las de las empresas'
 }
 
+Enum tipo_evento_empresa {
+  SUSPENSION
+  REACTIVACION
+  CAMBIO_PLAN
+}
+
+Table eventos_empresa {
+  id varchar [pk]
+  negocio_id varchar [not null, ref: > negocios.id]
+  admin_id varchar [not null, ref: > admins_plataforma.id]
+  tipo tipo_evento_empresa [not null]
+  motivo varchar(300)
+  plan_anterior_id varchar [ref: > planes.id]
+  plan_nuevo_id varchar [ref: > planes.id]
+  creado_en datetime
+  Note: 'Suspensiones, reactivaciones y cambios de plan hechos desde el panel de StockAI (HU-01-36)'
+}
+
 // ═══════════════ 1. ADMINISTRACIÓN ═══════════════
 
 Enum estado_negocio {
