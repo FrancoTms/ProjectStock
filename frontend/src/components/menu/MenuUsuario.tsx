@@ -1,4 +1,4 @@
-import { ChevronDown, LogOut, UserRound } from 'lucide-react'
+import { ChevronDown, LogOut, MonitorSmartphone, UserRound } from 'lucide-react'
 import { DropdownMenu } from 'radix-ui'
 import { Link } from 'react-router-dom'
 import { usePermisos } from '@/lib/permisos'
@@ -42,6 +42,12 @@ export function MenuUsuario() {
             <Link to="/perfil">
               <UserRound className="size-4" aria-hidden />
               Mi perfil
+            </Link>
+          </DropdownMenu.Item>
+          <DropdownMenu.Item asChild className={OPCION}>
+            <Link to="/sesiones">
+              <MonitorSmartphone className="size-4" aria-hidden />
+              Sesiones activas
             </Link>
           </DropdownMenu.Item>
           <DropdownMenu.Item
