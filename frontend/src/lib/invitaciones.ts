@@ -9,6 +9,17 @@ export type Invitacion = {
   sucursales: { id: string; nombre: string }[]
 }
 
+// Lo que ve la persona invitada antes de aceptar (HU-01-11).
+export type InvitacionRecibida = {
+  email: string
+  expiraEn: string
+  empresa: string
+  rol: { nombre: string; esAdministrador: boolean }
+  sucursales: { id: string; nombre: string }[]
+  // Ya se registró con ese correo: acepta con esa cuenta.
+  tieneCuenta: boolean
+}
+
 type Rechazo = { codigo?: string; invitacion?: Invitacion }
 
 const rechazo = (error: unknown) =>
@@ -23,3 +34,6 @@ export const correoNoDisponible = (error: unknown) =>
 
 // El correo no salió: el backend manda un 503 con el motivo.
 export const correoNoEnviado = (error: unknown) => rechazo(error)?.codigo === 'CORREO_NO_ENVIADO'
+
+// La persona se registró con ese correo después de abrir el enlace.
+export const cuentaExistente = (error: unknown) => rechazo(error)?.codigo === 'CUENTA_EXISTENTE'

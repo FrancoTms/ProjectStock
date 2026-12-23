@@ -37,7 +37,9 @@ export function LoginPage() {
     formState: { errors },
   } = useForm<LoginForm>({
     resolver: zodResolver(loginSchema),
-    defaultValues: { email: '', password: '' },
+    // Quien viene de una invitación entra con el correo invitado y después vuelve
+    // a aceptarla (HU-01-11).
+    defaultValues: { email: state?.email ?? '', password: '' },
   })
 
   const login = useMutation({
@@ -51,7 +53,7 @@ export function LoginPage() {
     },
   })
 
-  if (token) return <Navigate to="/panel" replace />
+  if (token) return <Navigate to={state?.volverA ?? '/panel'} replace />
 
   const estado = isAxiosError(login.error) ? login.error.response?.status : undefined
   const mensajeError =
