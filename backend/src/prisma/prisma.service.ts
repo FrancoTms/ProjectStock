@@ -2,6 +2,9 @@ import { Injectable, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PrismaMariaDb } from '@prisma/adapter-mariadb';
 import { PrismaClient } from '../generated/prisma/client.js';
+import { aislarEmpresa } from './aislamiento.js';
+
+export type ClienteEmpresa = Omit<PrismaClient, '$on' | '$extends'>;
 
 @Injectable()
 export class PrismaService
@@ -20,6 +23,15 @@ export class PrismaService
         connectionLimit: 10,
       }),
     });
+  }
+
+  // Cliente que solo ve y modifica datos de esa empresa. Es el que tienen que
+  // usar los módulos operativos, con el negocioId que da @EmpresaActual().
+  deEmpresa(negocioId: string): ClienteEmpresa {
+    // Prisma ignora los filtros en undefined: sin este control vería todo.
+    if (!negocioId) throw new Error('deEmpresa() necesita un negocioId');
+    // La extensión no cambia los tipos, solo lo que se consulta.
+    return this.$extends(aislarEmpresa(negocioId)) as unknown as ClienteEmpresa;
   }
 
   async onModuleInit() {

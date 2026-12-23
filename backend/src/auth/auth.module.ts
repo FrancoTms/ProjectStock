@@ -6,6 +6,7 @@ import { CorreoModule } from '../correo/correo.module.js';
 import { PlanesModule } from '../planes/planes.module.js';
 import { AuthController } from './auth.controller.js';
 import { AuthService } from './auth.service.js';
+import { EmpresaGuard } from './empresa.guard.js';
 import { RecuperacionService } from './recuperacion.service.js';
 import { SesionGuard } from './sesion.guard.js';
 import { SesionesService } from './sesiones.service.js';
@@ -28,7 +29,9 @@ import { SesionesService } from './sesiones.service.js';
     AuthService,
     SesionesService,
     RecuperacionService,
+    // En este orden: la empresa sale de la sesión.
     { provide: APP_GUARD, useClass: SesionGuard },
+    { provide: APP_GUARD, useClass: EmpresaGuard },
   ],
 })
 export class AuthModule {}

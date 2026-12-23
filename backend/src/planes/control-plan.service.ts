@@ -1,4 +1,5 @@
 import { ForbiddenException, Injectable } from '@nestjs/common';
+import { sinEmpresa } from '../auth/empresa.guard.js';
 import { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { FUNCIONES, type Funcion } from './funciones.js';
@@ -91,19 +92,21 @@ export class ControlPlanService {
   // para crear, reactivar o pasar a administrador; un administrador nuevo ocupa
   // dos cupos: ['usuarios', 'administradores'].
   // La operación tiene que usar el `tx` que recibe.
-  conCupo<T>(
+  // El `tx` está limitado a la empresa, igual que deEmpresa().
+  async conCupo<T>(
     negocioId: string | null,
     recursos: Recurso[],
     operacion: (tx: Prisma.TransactionClient) => Promise<T>,
   ) {
-    return this.prisma.$transaction(async (tx) => {
+    if (!negocioId) throw sinEmpresa();
+    return this.prisma.deEmpresa(negocioId).$transaction(async (tx) => {
       // Bloquea la suscripción: si llegan dos altas a la vez, la segunda espera y
       // cuenta lo que creó la primera. Tiene que ser la primera consulta de la
       // transacción, porque la primera lectura común fija lo que ven las demás.
       await tx.$queryRaw`SELECT id FROM suscripciones WHERE negocio_id = ${negocioId} FOR UPDATE`;
       const plan = await this.planVigente(tx, negocioId);
       for (const recurso of recursos) {
-        await this.exigirCupo(tx, negocioId!, plan, recurso);
+        await this.exigirCupo(tx, negocioId, plan, recurso);
       }
       return operacion(tx);
     });
@@ -145,9 +148,7 @@ export class ControlPlanService {
     db: Prisma.TransactionClient,
     negocioId: string | null,
   ) {
-    if (!negocioId) {
-      throw rechazo('SIN_EMPRESA', 'Primero tenés que crear tu empresa');
-    }
+    if (!negocioId) throw sinEmpresa();
     const suscripcion = await db.suscripcion.findUnique({
       where: { negocioId },
       select: { plan: { select: DATOS_PLAN } },

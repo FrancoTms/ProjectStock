@@ -2,9 +2,11 @@ import { Body, Controller, Get, Put } from '@nestjs/common';
 import { Publica } from '../auth/publica.decorator.js';
 import { SesionActual } from '../auth/sesion-actual.decorator.js';
 import type { SesionActiva } from '../auth/sesiones.service.js';
+import { SinEmpresa } from '../auth/sin-empresa.decorator.js';
 import { ElegirPlanDto } from './dto/elegir-plan.dto.js';
 import { PlanesService } from './planes.service.js';
 
+@SinEmpresa()
 @Controller('planes')
 export class PlanesController {
   constructor(private readonly planes: PlanesService) {}
