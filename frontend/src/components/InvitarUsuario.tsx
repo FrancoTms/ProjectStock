@@ -1,5 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod'
-import { useMutation } from '@tanstack/react-query'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 import { Link } from 'react-router-dom'
@@ -12,7 +12,7 @@ import { Label } from '@/components/ui/label'
 import { api } from '@/lib/api'
 import {
   correoNoDisponible,
-  correoNoEnviado,
+  errorDeEnvio,
   type Invitacion,
   invitacionPendiente,
 } from '@/lib/invitaciones'
@@ -33,11 +33,6 @@ const esquema = (roles: Rol[]) =>
         sucursalIds.length > 0 || roles.find((rol) => rol.id === rolId)?.esAdministrador,
       { path: ['sucursalIds'], message: 'Elegí al menos una sucursal' },
     )
-
-const generico = (error: unknown) =>
-  correoNoEnviado(error)
-    ? 'No pudimos enviar el correo de invitación. Probá de nuevo en unos minutos.'
-    : 'No pudimos enviar la invitación.'
 
 // Ya había una invitación para ese correo: se reenvía en vez de crear otra.
 function ReenviarPendiente({
@@ -72,13 +67,14 @@ function ReenviarPendiente({
         {reenviar.isPending ? 'Reenviando…' : 'Reenviar invitación'}
       </Button>
       {reenviar.isError && (
-        <AvisoError error={reenviar.error} generico={generico(reenviar.error)} />
+        <AvisoError error={reenviar.error} generico={errorDeEnvio(reenviar.error)} />
       )}
     </div>
   )
 }
 
 function Formulario({ roles, sucursales }: { roles: Rol[]; sucursales: SucursalPropia[] }) {
+  const queryClient = useQueryClient()
   const [enviada, setEnviada] = useState<string | null>(null)
   const {
     register,
@@ -103,6 +99,7 @@ function Formulario({ roles, sucursales }: { roles: Rol[]; sucursales: SucursalP
     setEnviada(email)
     invitar.reset()
     reset()
+    void queryClient.invalidateQueries({ queryKey: ['invitaciones'] })
   }
   const invitar = useMutation({
     mutationFn: async ({ sucursalIds, ...datos }: InvitarForm) =>
@@ -189,7 +186,7 @@ function Formulario({ roles, sucursales }: { roles: Rol[]; sucursales: SucursalP
           <ReenviarPendiente key={pendiente.id} invitacion={pendiente} onReenviada={listo} />
         )}
         {invitar.isError && !pendiente && !correoNoDisponible(invitar.error) && (
-          <AvisoError error={invitar.error} generico={generico(invitar.error)} />
+          <AvisoError error={invitar.error} generico={errorDeEnvio(invitar.error)} />
         )}
       </div>
     </form>

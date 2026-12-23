@@ -6,6 +6,7 @@ import { useForm } from 'react-hook-form'
 import { Link } from 'react-router-dom'
 import { z } from 'zod'
 import { AvisoError, MensajeCampo } from '@/components/AvisosFormulario'
+import { InvitacionesEnviadas } from '@/components/InvitacionesEnviadas'
 import { InvitarUsuario } from '@/components/InvitarUsuario'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -691,7 +692,12 @@ export function UsuariosPage() {
       {roles.data && (
         <>
           <TablaUsuarios yo={yo.data?.id} roles={roles.data} />
-          {puede('usuarios.gestionar') && <InvitarUsuario roles={roles.data} />}
+          {puede('usuarios.gestionar') && (
+            <>
+              <InvitarUsuario roles={roles.data} />
+              <InvitacionesEnviadas />
+            </>
+          )}
           <MatrizPermisos roles={roles.data} />
         </>
       )}
