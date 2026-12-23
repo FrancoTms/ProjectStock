@@ -1,9 +1,11 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { isAxiosError } from 'axios'
+import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { Link, Navigate, useLocation } from 'react-router-dom'
 import { z } from 'zod'
+import { CodigoIngreso } from '@/components/CodigoIngreso'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
@@ -22,6 +24,9 @@ const campos = [
   { name: 'email', label: 'Correo', type: 'email', autoComplete: 'email' },
   { name: 'password', label: 'Contraseña', type: 'password', autoComplete: 'current-password' },
 ] as const
+
+const codigoDe = (error: unknown) =>
+  isAxiosError<{ codigo?: string }>(error) ? error.response?.data?.codigo : undefined
 
 export function LoginPage() {
   const { state } = useLocation()
@@ -42,14 +47,21 @@ export function LoginPage() {
     defaultValues: { email: state?.email ?? '', password: '' },
   })
 
+  // Con la verificación en dos pasos, la contraseña ya aceptada se guarda en
+  // memoria y se vuelve a mandar junto con el código (HU-01-16).
+  const [pendiente, setPendiente] = useState<LoginForm | null>(null)
+
   const login = useMutation({
-    mutationFn: async (datos: LoginForm) =>
+    mutationFn: async (datos: LoginForm & { codigo?: string }) =>
       (await api.post<{ token: string; usuario: Usuario }>('/auth/login', datos)).data,
     onSuccess: ({ token, usuario }) => {
       // Descarta lo que haya quedado en memoria de una sesión anterior.
       queryClient.clear()
       queryClient.setQueryData(['usuario'], usuario)
       guardarSesion(token)
+    },
+    onError: (error, { email, password }) => {
+      if (codigoDe(error) === 'CODIGO_REQUERIDO') setPendiente({ email, password })
     },
   })
 
@@ -60,6 +72,36 @@ export function LoginPage() {
     isAxiosError(login.error) && (estado === 401 || estado === 403)
       ? login.error.response?.data.message
       : 'No pudimos iniciar sesión. Probá de nuevo en unos minutos.'
+
+  if (pendiente) {
+    return (
+      <main className="flex min-h-svh items-center justify-center bg-slate-100 p-6">
+        <Card className="w-full max-w-sm">
+          <CardHeader>
+            <CardTitle>Verificación en dos pasos</CardTitle>
+            <CardDescription className="wrap-anywhere">
+              Falta un paso para entrar con {pendiente.email}.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <CodigoIngreso
+              error={
+                login.isError && codigoDe(login.error) !== 'CODIGO_REQUERIDO'
+                  ? mensajeError
+                  : undefined
+              }
+              enviando={login.isPending}
+              onEnviar={(codigo) => login.mutate({ ...pendiente, codigo })}
+              onVolver={() => {
+                setPendiente(null)
+                login.reset()
+              }}
+            />
+          </CardContent>
+        </Card>
+      </main>
+    )
+  }
 
   return (
     <main className="flex min-h-svh items-center justify-center bg-slate-100 p-6">

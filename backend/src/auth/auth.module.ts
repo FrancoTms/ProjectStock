@@ -9,6 +9,8 @@ import { PlanesModule } from '../planes/planes.module.js';
 import { AuthController } from './auth.controller.js';
 import { AuthService } from './auth.service.js';
 import { CambioPasswordGuard } from './cambio-password.guard.js';
+import { DosPasosController } from './dos-pasos.controller.js';
+import { DosPasosService } from './dos-pasos.service.js';
 import { EmpresaGuard } from './empresa.guard.js';
 import { RecuperacionService } from './recuperacion.service.js';
 import { SesionGuard } from './sesion.guard.js';
@@ -29,12 +31,13 @@ import { VerificacionService } from './verificacion.service.js';
       }),
     }),
   ],
-  controllers: [AuthController],
+  controllers: [AuthController, DosPasosController],
   providers: [
     AuthService,
     SesionesService,
     RecuperacionService,
     VerificacionService,
+    DosPasosService,
     // En este orden: la contraseña pendiente, la empresa y el rol salen de la sesión.
     { provide: APP_GUARD, useClass: SesionGuard },
     { provide: APP_GUARD, useClass: CambioPasswordGuard },

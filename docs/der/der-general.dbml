@@ -94,6 +94,9 @@ Table usuarios {
   ultimo_acceso datetime
   intentos_fallidos int [not null, default: 0]
   bloqueado_hasta datetime [note: 'se fija tras 5 intentos fallidos seguidos']
+  dos_pasos_secreto varchar [note: 'secreto de la app de autenticación, cifrado (HU-01-16)']
+  dos_pasos_desde datetime [note: 'null = desactivada o sin confirmar']
+  dos_pasos_ultimo int [note: 'intervalo del último código aceptado: no se puede repetir']
   plan_elegido_id varchar [ref: > planes.id, note: 'plan elegido al registrarse; se usa al crear la empresa']
   sucursal_activa_id varchar [ref: > sucursales.id, note: 'sucursal elegida en la barra superior; null = todas']
 }
@@ -158,6 +161,17 @@ Table verificaciones_correo {
   expira_en datetime [not null, note: '24 horas desde el envío']
   creado_en datetime
   Note: 'Enlaces para verificar el correo. También sirven para limitar los reenvíos'
+}
+
+Table codigos_recuperacion {
+  id varchar [pk]
+  usuario_id varchar [not null, ref: > usuarios.id]
+  codigo_hash varchar [not null, note: 'solo el hash: el código se muestra una única vez']
+  creado_en datetime
+  indexes {
+    (usuario_id, codigo_hash) [unique]
+  }
+  Note: 'Códigos de un solo uso para ingresar sin la app de autenticación (HU-01-16). Usar uno borra la fila'
 }
 
 Table usuarios_sucursales {
