@@ -70,6 +70,12 @@ Cada empresa ve solo sus datos. En todo módulo operativo del backend:
 - Todo modelo con datos de una empresa lleva `negocioId`: con eso alcanza para que quede aislado. Las relaciones entre esos modelos usan FK compuesta (`[rolId, negocioId]`), así la base impide mezclar empresas
 - Las rutas exigen tener empresa. `@SinEmpresa()` es solo para la cuenta propia y los pasos previos a crearla
 
+## Fechas e importes
+Cada empresa elige su moneda y su zona horaria (Empresa → Preferencias):
+- Las fechas se guardan en UTC. En el frontend, las pantallas de la empresa las muestran con `useFormato()` (`lib/preferencias.ts`), nunca con `toLocaleString()`. Los importes, igual
+- En el backend, los cortes por día (reportes, cierres de caja) van con la `zonaHoraria` de la empresa
+- La moneda no se puede cambiar si ya hay importes. Al crear una tabla con precios u operaciones, sumala a `EmpresasService.tieneImportes()`
+
 ## Problemas comunes
 - **No aparecen planes para elegir**: las migraciones crean las tablas vacías. Corré `npx prisma db seed` desde `backend/`.
 - **`npm --version` da 12.x**: bajá a 11 con `npm install -g npm@11`. npm 12 puede reescribir el `package-lock.json` con otro formato.

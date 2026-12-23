@@ -1,5 +1,5 @@
-const fechaHora = new Intl.DateTimeFormat('es-AR', { dateStyle: 'short', timeStyle: 'short' })
-const fecha = new Intl.DateTimeFormat('es-AR', { dateStyle: 'short' })
+import { crearFormato } from '@/lib/formato'
 
-export const formatearFecha = (valor: string | null, conHora = false) =>
-  valor ? (conHora ? fechaHora : fecha).format(new Date(valor)) : '—'
+// Con la hora del dispositivo, para el panel interno de StockAI. Las pantallas de
+// la empresa usan useFormato(), que respeta su zona horaria (HU-01-19).
+export const formatearFecha = crearFormato().fecha

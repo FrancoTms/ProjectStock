@@ -3,7 +3,7 @@ import { AvisoError } from '@/components/AvisosFormulario'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { api } from '@/lib/api'
-import { formatearFecha } from '@/lib/fechas'
+import { useFormato } from '@/lib/preferencias'
 import { useUsuarioActual } from '@/lib/usuario'
 
 type Sesion = {
@@ -19,6 +19,7 @@ const nombreDe = ({ dispositivo }: Sesion) => dispositivo ?? 'Dispositivo descon
 
 function Lista({ sesiones }: { sesiones: Sesion[] }) {
   const queryClient = useQueryClient()
+  const formato = useFormato()
   // Sin sesión: se cierran todas las demás.
   const cerrar = useMutation({
     mutationFn: (sesion: Sesion | null) =>
@@ -59,17 +60,17 @@ function Lista({ sesiones }: { sesiones: Sesion[] }) {
                 )}
               </p>
               <p className="text-muted-foreground">
-                Última actividad: {formatearFecha(sesion.ultimaActividad, true)}
+                Última actividad: {formato.fecha(sesion.ultimaActividad, true)}
               </p>
               <p className="text-muted-foreground">
-                Iniciada: {formatearFecha(sesion.creadoEn, true)}
+                Iniciada: {formato.fecha(sesion.creadoEn, true)}
               </p>
             </div>
             {!sesion.esActual && (
               <Button
                 size="sm"
                 variant="outline"
-                aria-label={`Cerrar la sesión de ${nombreDe(sesion)} iniciada el ${formatearFecha(sesion.creadoEn, true)}`}
+                aria-label={`Cerrar la sesión de ${nombreDe(sesion)} iniciada el ${formato.fecha(sesion.creadoEn, true)}`}
                 disabled={cerrar.isPending}
                 onClick={() => cerrar.mutate(sesion)}
               >

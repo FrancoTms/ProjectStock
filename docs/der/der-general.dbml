@@ -53,6 +53,11 @@ Enum estado_negocio {
   BAJA
 }
 
+Enum regla_stock_negativo {
+  NO_PERMITIR
+  PERMITIR_CON_AVISO
+}
+
 Table negocios {
   id varchar [pk]
   nombre varchar [not null]
@@ -63,6 +68,9 @@ Table negocios {
   telefono varchar
   logo mediumblob [note: 'Imagen PNG, JPG o WebP de hasta 1 MB']
   logo_tipo varchar
+  moneda char(3) [not null, default: 'ARS', note: 'ISO 4217. No cambia si ya hay precios u operaciones (HU-01-19)']
+  zona_horaria varchar(40) [not null, default: 'America/Argentina/Buenos_Aires', note: 'IANA. Las fechas se guardan en UTC']
+  stock_negativo regla_stock_negativo [not null, default: 'NO_PERMITIR', note: 'La aplican las salidas de stock (HU-02-28)']
   estado estado_negocio [default: 'ACTIVO']
   creado_en datetime
 }

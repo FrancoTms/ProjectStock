@@ -4,9 +4,9 @@ import { AvisoError } from '@/components/AvisosFormulario'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { api } from '@/lib/api'
-import { formatearFecha } from '@/lib/fechas'
 import { errorDeEnvio, type Invitacion, useInvitaciones } from '@/lib/invitaciones'
 import { usePermisos } from '@/lib/permisos'
+import { useFormato } from '@/lib/preferencias'
 
 const ESTADOS: Record<Invitacion['estado'], string> = {
   PENDIENTE: 'Pendiente',
@@ -21,6 +21,7 @@ type Accion = { invitacion: Invitacion; que: keyof typeof ACCIONES }
 
 function Tabla({ invitaciones }: { invitaciones: Invitacion[] }) {
   const queryClient = useQueryClient()
+  const formato = useFormato()
   // Revocar pide confirmación: el enlace que ya se mandó no se puede recuperar.
   const [porRevocar, setPorRevocar] = useState<string | null>(null)
   const accion = useMutation({
@@ -77,11 +78,11 @@ function Tabla({ invitaciones }: { invitaciones: Invitacion[] }) {
                     {ESTADOS[estado]}
                     {pendiente && (
                       <span className="block text-xs text-muted-foreground">
-                        Vence el {formatearFecha(expiraEn, true)}
+                        Vence el {formato.fecha(expiraEn, true)}
                       </span>
                     )}
                   </td>
-                  <td className="py-2 pr-4">{formatearFecha(enviadaEn, true)}</td>
+                  <td className="py-2 pr-4">{formato.fecha(enviadaEn, true)}</td>
                   <td className="py-2 pr-4">
                     {invitadoPor
                       ? [invitadoPor.nombre, invitadoPor.apellido].filter(Boolean).join(' ')

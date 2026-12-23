@@ -21,6 +21,7 @@ import { SinEmpresa } from '../auth/sin-empresa.decorator.js';
 import { RequierePermiso } from '../permisos/requiere-permiso.decorator.js';
 import { CrearEmpresaDto } from './dto/crear-empresa.dto.js';
 import { EditarEmpresaDto } from './dto/editar-empresa.dto.js';
+import { EditarPreferenciasDto } from './dto/editar-preferencias.dto.js';
 import { EmpresasService, LOGO_MAXIMO } from './empresas.service.js';
 import { LogoMuyGrandeFilter } from './logo.js';
 
@@ -55,6 +56,23 @@ export class EmpresasController {
   @Patch('actual')
   editar(@EmpresaActual() negocioId: string, @Body() dto: EditarEmpresaDto) {
     return this.empresas.editar(negocioId, dto);
+  }
+
+  // Moneda, zona horaria y reglas de operación (HU-01-19). Para usarlas en las
+  // pantallas, todo el personal las recibe en GET actual.
+  @RequierePermiso('empresa.editar')
+  @Get('actual/preferencias')
+  preferencias(@EmpresaActual() negocioId: string) {
+    return this.empresas.preferencias(negocioId);
+  }
+
+  @RequierePermiso('empresa.editar')
+  @Patch('actual/preferencias')
+  editarPreferencias(
+    @EmpresaActual() negocioId: string,
+    @Body() dto: EditarPreferenciasDto,
+  ) {
+    return this.empresas.editarPreferencias(negocioId, dto);
   }
 
   // Lo ve todo el personal: aparece en la barra superior.

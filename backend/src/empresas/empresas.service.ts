@@ -12,6 +12,7 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { formatearCuit } from './cuit.js';
 import { CrearEmpresaDto } from './dto/crear-empresa.dto.js';
 import { EditarEmpresaDto } from './dto/editar-empresa.dto.js';
+import { EditarPreferenciasDto } from './dto/editar-preferencias.dto.js';
 import { MENSAJE_LOGO_GRANDE, tipoDeImagen } from './logo.js';
 
 // Toda empresa arranca con este plan. Uno superior queda solicitado hasta que
@@ -22,9 +23,16 @@ export const LOGO_MAXIMO = 1024 * 1024;
 
 const RESUMEN_PLAN = { codigo: true, nombre: true } satisfies Prisma.PlanSelect;
 
+const PREFERENCIAS = {
+  moneda: true,
+  zonaHoraria: true,
+  stockNegativo: true,
+} satisfies Prisma.NegocioSelect;
+
 const DATOS_EMPRESA = {
   id: true,
   nombre: true,
+  ...PREFERENCIAS,
   suscripcion: {
     select: {
       estado: true,
@@ -151,6 +159,38 @@ export class EmpresasService {
       data: { ...dto, cuit: cuit ? formatearCuit(cuit) : cuit },
     });
     return this.datos(negocioId);
+  }
+
+  async preferencias(negocioId: string) {
+    const [preferencias, tieneImportes] = await Promise.all([
+      this.prisma.negocio.findUniqueOrThrow({
+        where: { id: negocioId },
+        select: PREFERENCIAS,
+      }),
+      this.tieneImportes(negocioId),
+    ]);
+    return { ...preferencias, monedaEditable: !tieneImportes };
+  }
+
+  async editarPreferencias(negocioId: string, dto: EditarPreferenciasDto) {
+    if (dto.moneda) {
+      const { moneda, monedaEditable } = await this.preferencias(negocioId);
+      if (dto.moneda !== moneda && !monedaEditable) {
+        throw new ConflictException(
+          'No se puede cambiar la moneda: ya hay productos con precio u operaciones registradas',
+        );
+      }
+    }
+    await this.prisma.negocio.update({ where: { id: negocioId }, data: dto });
+    return this.preferencias(negocioId);
+  }
+
+  // Si la empresa ya tiene productos con precio u operaciones, la moneda no se
+  // puede cambiar: los importes guardados pasarían a leerse en otra.
+  // PENDIENTE: todavía no hay tablas con importes. La historia que cree la
+  // primera (productos, MOD-02) tiene que consultarla acá; lo recuerda un test.
+  async tieneImportes(_negocioId: string): Promise<boolean> {
+    return false;
   }
 
   async guardarLogo(negocioId: string, archivo: Buffer | undefined) {

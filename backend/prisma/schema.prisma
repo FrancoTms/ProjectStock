@@ -16,20 +16,30 @@ enum EstadoNegocio {
   BAJA
 }
 
+// Qué pasa con una salida mayor al stock disponible (HU-02-28).
+enum ReglaStockNegativo {
+  NO_PERMITIR
+  PERMITIR_CON_AVISO
+}
+
 model Negocio {
-  id            String        @id @default(uuid())
+  id            String             @id @default(uuid())
   nombre        String
-  razonSocial   String?       @map("razon_social")
-  cuit          String?       @db.VarChar(13)
-  condicionIva  String?       @map("condicion_iva")
+  razonSocial   String?            @map("razon_social")
+  cuit          String?            @db.VarChar(13)
+  condicionIva  String?            @map("condicion_iva")
   email         String?
   telefono      String?
   // Logo de la empresa (HU-01-18): imagen chica, se guarda en la base.
-  logo          Bytes?        @db.MediumBlob
-  logoTipo      String?       @map("logo_tipo")
-  estado        EstadoNegocio @default(ACTIVO)
-  creadoEn      DateTime      @default(now()) @map("creado_en")
-  actualizadoEn DateTime      @updatedAt @map("actualizado_en")
+  logo          Bytes?             @db.MediumBlob
+  logoTipo      String?            @map("logo_tipo")
+  // Preferencias (HU-01-19). La moneda es un código ISO 4217 y la zona, uno de IANA.
+  moneda        String             @default("ARS") @db.Char(3)
+  zonaHoraria   String             @default("America/Argentina/Buenos_Aires") @map("zona_horaria") @db.VarChar(40)
+  stockNegativo ReglaStockNegativo @default(NO_PERMITIR) @map("stock_negativo")
+  estado        EstadoNegocio      @default(ACTIVO)
+  creadoEn      DateTime           @default(now()) @map("creado_en")
+  actualizadoEn DateTime           @updatedAt @map("actualizado_en")
 
   sucursales   Sucursal[]
   usuarios     Usuario[]

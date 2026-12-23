@@ -11,6 +11,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { api } from '@/lib/api'
 import { AYUDA_PASSWORD, passwordNueva } from '@/lib/password'
+import { useFormato } from '@/lib/preferencias'
 
 type Perfil = {
   nombre: string
@@ -84,6 +85,7 @@ export function Aviso({ children }: { children: string }) {
 
 function DatosPersonales({ perfil }: { perfil: Perfil }) {
   const queryClient = useQueryClient()
+  const formato = useFormato()
   const [guardado, setGuardado] = useState(false)
   const {
     register,
@@ -125,7 +127,7 @@ function DatosPersonales({ perfil }: { perfil: Perfil }) {
       <CardHeader>
         <CardTitle>Datos personales</CardTitle>
         <CardDescription>
-          Última actualización: {new Date(perfil.actualizadoEn).toLocaleString('es-AR')}
+          Última actualización: {formato.fecha(perfil.actualizadoEn, true)}
         </CardDescription>
       </CardHeader>
       <CardContent>

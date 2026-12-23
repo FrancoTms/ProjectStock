@@ -8,8 +8,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { api } from '@/lib/api'
-import { formatearFecha } from '@/lib/fechas'
 import { usePermisos } from '@/lib/permisos'
+import { useFormato } from '@/lib/preferencias'
 
 type Estado = { activadaEn: string | null; codigosRestantes: number }
 type Inicio = { secreto: string; uri: string }
@@ -232,6 +232,7 @@ function CodigosRecuperacion({ codigos, onListo }: { codigos: string[]; onListo:
 
 function Activa({ estado, onDesactivada }: { estado: Estado; onDesactivada: () => void }) {
   const queryClient = useQueryClient()
+  const formato = useFormato()
   const [desactivando, setDesactivando] = useState(false)
   const [password, setPassword] = useState('')
   const desactivar = useMutation({
@@ -252,7 +253,7 @@ function Activa({ estado, onDesactivada }: { estado: Estado; onDesactivada: () =
       <div className="grid gap-1">
         <p className="flex flex-wrap items-center gap-2">
           <span className="rounded-full bg-green-50 px-2 py-0.5 text-xs text-green-800">Activa</span>
-          Desde el {formatearFecha(activadaEn)}
+          Desde el {formato.fecha(activadaEn)}
         </p>
         <p className="text-muted-foreground">
           Códigos de recuperación sin usar: {codigosRestantes}
