@@ -140,7 +140,6 @@ export const MENU: SeccionMenu[] = [
         ruta: '/sucursales',
         icono: Store,
         permisos: ['sucursales.gestionar'],
-        proximamente: true,
       },
       {
         titulo: 'Empresa',

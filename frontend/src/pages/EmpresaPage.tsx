@@ -269,7 +269,7 @@ function Logo() {
 export function EmpresaPage() {
   const datos = useDatosEmpresa()
   return (
-    <main className="mx-auto grid max-w-2xl gap-6 p-6">
+    <div className="mx-auto grid max-w-2xl gap-6 p-6">
       <h1 className="text-xl font-medium">Empresa</h1>
       {datos.isPending && <p>Cargando…</p>}
       {datos.isError && (
@@ -281,6 +281,6 @@ export function EmpresaPage() {
           <Logo />
         </>
       )}
-    </main>
+    </div>
   )
 }

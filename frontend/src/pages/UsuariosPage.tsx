@@ -603,7 +603,7 @@ export function UsuariosPage() {
   const roles = useRoles()
 
   return (
-    <main className="mx-auto grid max-w-5xl gap-6 p-6">
+    <div className="mx-auto grid max-w-5xl gap-6 p-6">
       <h1 className="text-xl font-medium">Usuarios y roles</h1>
       {roles.isPending && <p>Cargando…</p>}
       {roles.isError && (
@@ -615,6 +615,6 @@ export function UsuariosPage() {
           <MatrizPermisos roles={roles.data} />
         </>
       )}
-    </main>
+    </div>
   )
 }
