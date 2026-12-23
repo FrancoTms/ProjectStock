@@ -1,12 +1,13 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { describirDispositivo } from './dispositivo.js';
 
 const UNIDADES = { m: 60_000, h: 3_600_000, d: 86_400_000 };
 
-// Para no escribir en la base en cada request, el vencimiento se corre como
-// mucho una vez por minuto.
+// Para no escribir en la base en cada request, el vencimiento y la última
+// actividad se actualizan como mucho una vez por minuto.
 const INTERVALO_RENOVACION = 60_000;
 
 export function duracionEnMs(valor: string) {
@@ -35,13 +36,17 @@ export class SesionesService {
     this.duracion = duracionEnMs(config.getOrThrow<string>('JWT_EXPIRES_IN'));
   }
 
-  async crear(usuarioId: string) {
+  async crear(usuarioId: string, userAgent?: string) {
     const ahora = Date.now();
     await this.prisma.sesion.deleteMany({
       where: { usuarioId, expiraEn: { lte: new Date(ahora) } },
     });
     const sesion = await this.prisma.sesion.create({
-      data: { usuarioId, expiraEn: new Date(ahora + this.duracion) },
+      data: {
+        usuarioId,
+        dispositivo: describirDispositivo(userAgent),
+        expiraEn: new Date(ahora + this.duracion),
+      },
     });
     // El vencimiento lo controla la fila de la sesión, no el token.
     return this.jwt.signAsync({ sid: sesion.id });
@@ -85,7 +90,10 @@ export class SesionesService {
       // updateMany no falla si la sesión se cerró en el medio.
       await this.prisma.sesion.updateMany({
         where: { id: sesion.id },
-        data: { expiraEn: new Date(nuevoVencimiento) },
+        data: {
+          expiraEn: new Date(nuevoVencimiento),
+          ultimaActividad: new Date(ahora),
+        },
       });
     }
 
@@ -117,5 +125,36 @@ export class SesionesService {
 
   async cerrar(id: string) {
     await this.prisma.sesion.deleteMany({ where: { id } });
+  }
+
+  // Dónde está abierta la cuenta (HU-01-15). La actual va primero.
+  async listar({ id: actualId, usuario }: SesionActiva) {
+    const sesiones = await this.prisma.sesion.findMany({
+      where: { usuarioId: usuario.id, expiraEn: { gt: new Date() } },
+      select: {
+        id: true,
+        dispositivo: true,
+        creadoEn: true,
+        ultimaActividad: true,
+      },
+      orderBy: { ultimaActividad: 'desc' },
+    });
+    return sesiones
+      .map((sesion) => ({ ...sesion, esActual: sesion.id === actualId }))
+      .sort((a, b) => Number(b.esActual) - Number(a.esActual));
+  }
+
+  // Solo las propias: la de otra cuenta responde igual que una que no existe.
+  async cerrarPropia({ usuario }: SesionActiva, id: string) {
+    const { count } = await this.prisma.sesion.deleteMany({
+      where: { id, usuarioId: usuario.id },
+    });
+    if (count === 0) throw new NotFoundException('Esa sesión ya está cerrada');
+  }
+
+  async cerrarLasDemas({ id, usuario }: SesionActiva) {
+    await this.prisma.sesion.deleteMany({
+      where: { usuarioId: usuario.id, id: { not: id } },
+    });
   }
 }

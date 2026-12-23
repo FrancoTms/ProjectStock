@@ -116,10 +116,14 @@ model Usuario {
 // Sesión iniciada. El JWT solo lleva su id: al cerrar sesión se borra la fila y el
 // token deja de servir. expiraEn se corre con el uso (vence por inactividad).
 model Sesion {
-  id        String   @id @default(uuid())
-  usuarioId String   @map("usuario_id")
-  expiraEn  DateTime @map("expira_en")
-  creadoEn  DateTime @default(now()) @map("creado_en")
+  id              String   @id @default(uuid())
+  usuarioId       String   @map("usuario_id")
+  // "Chrome en Windows"; null = no se reconoció (HU-01-15).
+  dispositivo     String?  @db.VarChar(60)
+  // Se actualiza junto con expiraEn, como mucho una vez por minuto.
+  ultimaActividad DateTime @default(now()) @map("ultima_actividad")
+  expiraEn        DateTime @map("expira_en")
+  creadoEn        DateTime @default(now()) @map("creado_en")
 
   usuario Usuario @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
 

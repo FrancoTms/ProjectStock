@@ -134,6 +134,8 @@ Table suscripciones {
 Table sesiones {
   id varchar [pk]
   usuario_id varchar [not null, ref: > usuarios.id]
+  dispositivo varchar(60) [note: 'navegador y sistema; null = no se reconoció (HU-01-15)']
+  ultima_actividad datetime [not null, note: 'se actualiza como mucho una vez por minuto']
   expira_en datetime [not null, note: 'se corre con el uso: vence por inactividad']
   creado_en datetime
   Note: 'El JWT lleva el id de la sesión. Cerrar sesión borra la fila'

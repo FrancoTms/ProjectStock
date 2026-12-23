@@ -95,11 +95,10 @@ export class AceptacionService {
     };
   }
 
-  async aceptarConCuentaNueva({
-    token,
-    nombre,
-    password,
-  }: AceptarConCuentaNuevaDto) {
+  async aceptarConCuentaNueva(
+    { token, nombre, password }: AceptarConCuentaNuevaDto,
+    userAgent?: string,
+  ) {
     const invitacion = await this.vigente(token);
     const { email, negocioId, rol } = invitacion;
     const passwordHash = await hash(password, BCRYPT_ROUNDS);
@@ -120,7 +119,7 @@ export class AceptacionService {
         });
         return id;
       });
-      return { token: await this.sesiones.crear(usuarioId) };
+      return { token: await this.sesiones.crear(usuarioId, userAgent) };
     } catch (error) {
       if (
         error instanceof Prisma.PrismaClientKnownRequestError &&
