@@ -1,0 +1,301 @@
+import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { ArrowLeft } from 'lucide-react'
+import { type FormEvent, type ReactNode, useState } from 'react'
+import { Link, useParams } from 'react-router-dom'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { mensajeDeError } from '@/lib/permisos'
+import { usePlanes } from '@/lib/planes'
+import {
+  apiPlataforma,
+  type DetalleEmpresa,
+  type EventoEmpresa,
+  formatearFecha,
+  useEmpresaCliente,
+} from '@/lib/plataforma'
+import { EstadoEmpresa } from '@/pages/plataforma/EmpresasClientesPage'
+
+type Aviso = { tipo: 'ok' | 'error'; texto: string }
+
+const SELECT = 'h-9 rounded-md border border-input bg-background px-2 text-sm'
+
+// Una acción del panel sobre la empresa: al terminar refresca el detalle y el listado.
+function useAccion<T>(
+  id: string,
+  hacer: (datos: T) => Promise<unknown>,
+  textos: { ok: string; error: string },
+  onAviso: (aviso: Aviso) => void,
+) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (datos: T) => (await hacer(datos)) as { data: DetalleEmpresa },
+    onSuccess: ({ data }) => {
+      queryClient.setQueryData(['plataforma', 'empresa', id], data)
+      void queryClient.invalidateQueries({ queryKey: ['plataforma', 'empresas'] })
+      onAviso({ tipo: 'ok', texto: textos.ok })
+    },
+    onError: (error) => onAviso({ tipo: 'error', texto: mensajeDeError(error, textos.error) }),
+  })
+}
+
+function Dato({ titulo, children }: { titulo: string; children: ReactNode }) {
+  return (
+    <div>
+      <dt className="text-muted-foreground">{titulo}</dt>
+      <dd>{children}</dd>
+    </div>
+  )
+}
+
+function textoEvento(evento: EventoEmpresa) {
+  switch (evento.tipo) {
+    case 'SUSPENSION':
+      return `Suspendida: ${evento.motivo}`
+    case 'REACTIVACION':
+      return 'Reactivada'
+    case 'CAMBIO_PLAN':
+      return `Plan: ${evento.planAnterior?.nombre ?? '—'} → ${evento.planNuevo?.nombre ?? '—'}`
+  }
+}
+
+function CambioDePlan({ empresa, onAviso }: { empresa: DetalleEmpresa; onAviso: (a: Aviso) => void }) {
+  const planes = usePlanes()
+  const [elegido, setElegido] = useState(
+    empresa.planSolicitado?.codigo ?? empresa.plan?.codigo ?? '',
+  )
+  const cambiar = useAccion(
+    empresa.id,
+    (plan: string) => apiPlataforma.put(`/empresas/${empresa.id}/plan`, { plan }),
+    {
+      ok: 'Plan actualizado. Los límites nuevos ya rigen para la empresa.',
+      error: 'No pudimos cambiar el plan. Probá de nuevo en unos minutos.',
+    },
+    onAviso,
+  )
+  const solicitado = empresa.planSolicitado
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Plan</CardTitle>
+        <CardDescription>
+          Plan actual: {empresa.plan?.nombre ?? 'sin plan'}.
+          {solicitado &&
+            ` Solicitó ${solicitado.nombre} el ${formatearFecha(empresa.solicitadoEn)}.`}
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="grid gap-3">
+        {solicitado && (
+          <div>
+            <Button disabled={cambiar.isPending} onClick={() => cambiar.mutate(solicitado.codigo)}>
+              Activar {solicitado.nombre}
+            </Button>
+          </div>
+        )}
+        <div className="flex flex-wrap items-end gap-2">
+          <div className="grid gap-2">
+            <Label htmlFor="plan">Cambiar a</Label>
+            <select
+              id="plan"
+              className={SELECT}
+              value={elegido}
+              onChange={(e) => setElegido(e.target.value)}
+            >
+              {planes.data?.map((plan) => (
+                <option key={plan.codigo} value={plan.codigo}>
+                  {plan.nombre}
+                </option>
+              ))}
+            </select>
+          </div>
+          <Button
+            variant="outline"
+            disabled={cambiar.isPending || !elegido || elegido === empresa.plan?.codigo}
+            onClick={() => cambiar.mutate(elegido)}
+          >
+            Cambiar plan
+          </Button>
+        </div>
+        <p className="text-sm text-muted-foreground">
+          Hoy usa {empresa.usuarios} {empresa.usuarios === 1 ? 'usuario' : 'usuarios'} y{' '}
+          {empresa.sucursales} {empresa.sucursales === 1 ? 'sucursal' : 'sucursales'}. Si el plan
+          nuevo permite menos, no se desactiva nada, pero no va a poder sumar más.
+        </p>
+      </CardContent>
+    </Card>
+  )
+}
+
+function Suspension({ empresa, onAviso }: { empresa: DetalleEmpresa; onAviso: (a: Aviso) => void }) {
+  const [motivo, setMotivo] = useState('')
+  const suspender = useAccion(
+    empresa.id,
+    (texto: string) => apiPlataforma.post(`/empresas/${empresa.id}/suspension`, { motivo: texto }),
+    {
+      ok: 'Empresa suspendida. Su personal ya no puede operar.',
+      error: 'No pudimos suspender la empresa. Probá de nuevo en unos minutos.',
+    },
+    onAviso,
+  )
+  const reactivar = useAccion(
+    empresa.id,
+    () => apiPlataforma.delete(`/empresas/${empresa.id}/suspension`),
+    {
+      ok: 'Empresa reactivada. Su personal ya puede volver a usar StockAI.',
+      error: 'No pudimos reactivar la empresa. Probá de nuevo en unos minutos.',
+    },
+    onAviso,
+  )
+
+  if (empresa.estado === 'BAJA') return null
+
+  const enviar = (e: FormEvent) => {
+    e.preventDefault()
+    if (motivo.trim().length < 3) {
+      onAviso({ tipo: 'error', texto: 'Indicá el motivo de la suspensión' })
+      return
+    }
+    suspender.mutate(motivo.trim(), { onSuccess: () => setMotivo('') })
+  }
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>{empresa.estado === 'SUSPENDIDO' ? 'Empresa suspendida' : 'Suspender'}</CardTitle>
+        <CardDescription>
+          {empresa.estado === 'SUSPENDIDO'
+            ? 'Al reactivarla, su personal recupera el acceso con todos sus datos.'
+            : 'Su personal no va a poder operar y va a ver un aviso para contactar a StockAI.'}
+        </CardDescription>
+      </CardHeader>
+      <CardContent>
+        {empresa.estado === 'SUSPENDIDO' ? (
+          <Button disabled={reactivar.isPending} onClick={() => reactivar.mutate(undefined)}>
+            Reactivar empresa
+          </Button>
+        ) : (
+          <form className="grid gap-3" onSubmit={enviar}>
+            <div className="grid gap-2">
+              <Label htmlFor="motivo">Motivo</Label>
+              <Input
+                id="motivo"
+                maxLength={300}
+                placeholder="Por ejemplo: falta de pago"
+                value={motivo}
+                onChange={(e) => setMotivo(e.target.value)}
+              />
+            </div>
+            <div>
+              <Button type="submit" variant="destructive" disabled={suspender.isPending}>
+                Suspender empresa
+              </Button>
+            </div>
+          </form>
+        )}
+      </CardContent>
+    </Card>
+  )
+}
+
+// Detalle de una empresa cliente con las acciones del equipo de StockAI (HU-01-36).
+export function EmpresaClientePage() {
+  const { id = '' } = useParams()
+  const empresa = useEmpresaCliente(id)
+  const [aviso, setAviso] = useState<Aviso | null>(null)
+
+  return (
+    <>
+      <Link
+        to="/plataforma"
+        className="flex w-fit items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
+      >
+        <ArrowLeft className="size-4" aria-hidden /> Empresas
+      </Link>
+      {empresa.isPending && <p>Cargando…</p>}
+      {empresa.isError && (
+        <p role="alert" className="text-destructive">
+          {mensajeDeError(empresa.error, 'No pudimos cargar la empresa. Probá de nuevo en unos minutos.')}
+        </p>
+      )}
+      {empresa.data && (
+        <>
+          <div>
+            <h1 className="text-xl font-medium">{empresa.data.nombre}</h1>
+            <p className="text-sm">
+              <EstadoEmpresa estado={empresa.data.estado} />
+            </p>
+          </div>
+          {aviso && (
+            <p
+              role={aviso.tipo === 'error' ? 'alert' : 'status'}
+              className={aviso.tipo === 'error' ? 'text-destructive' : 'text-primary'}
+            >
+              {aviso.texto}
+            </p>
+          )}
+          <div className="grid gap-6 lg:grid-cols-2">
+            <Card>
+              <CardHeader>
+                <CardTitle>Datos</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <dl className="grid grid-cols-2 gap-3 text-sm">
+                  <Dato titulo="Razón social">{empresa.data.razonSocial ?? '—'}</Dato>
+                  <Dato titulo="CUIT">{empresa.data.cuit ?? '—'}</Dato>
+                  <Dato titulo="Dueño">
+                    {empresa.data.dueno ? (
+                      <>
+                        {empresa.data.dueno.nombre}
+                        <span className="block text-muted-foreground">{empresa.data.dueno.email}</span>
+                      </>
+                    ) : (
+                      '—'
+                    )}
+                  </Dato>
+                  <Dato titulo="Contacto">
+                    {[empresa.data.email, empresa.data.telefono].filter(Boolean).join(' · ') || '—'}
+                  </Dato>
+                  <Dato titulo="Alta">{formatearFecha(empresa.data.creadoEn)}</Dato>
+                  <Dato titulo="Último acceso">
+                    {formatearFecha(empresa.data.ultimoAcceso, true)}
+                  </Dato>
+                  <Dato titulo="Usuarios activos">{empresa.data.usuarios}</Dato>
+                  <Dato titulo="Sucursales activas">{empresa.data.sucursales}</Dato>
+                </dl>
+              </CardContent>
+            </Card>
+            <div className="grid content-start gap-6">
+              <CambioDePlan key={empresa.data.plan?.codigo} empresa={empresa.data} onAviso={setAviso} />
+              <Suspension empresa={empresa.data} onAviso={setAviso} />
+            </div>
+          </div>
+          <Card>
+            <CardHeader>
+              <CardTitle>Historial</CardTitle>
+              <CardDescription>Cambios de plan, suspensiones y reactivaciones.</CardDescription>
+            </CardHeader>
+            <CardContent>
+              {empresa.data.historial.length === 0 ? (
+                <p className="text-muted-foreground">Todavía no hay cambios registrados.</p>
+              ) : (
+                <ul className="grid gap-2 text-sm">
+                  {empresa.data.historial.map((evento) => (
+                    <li key={evento.id} className="flex flex-wrap gap-x-3 border-t pt-2">
+                      <span className="text-muted-foreground">
+                        {formatearFecha(evento.creadoEn, true)}
+                      </span>
+                      <span className="flex-1">{textoEvento(evento)}</span>
+                      <span className="text-muted-foreground">{evento.responsable}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </CardContent>
+          </Card>
+        </>
+      )}
+    </>
+  )
+}

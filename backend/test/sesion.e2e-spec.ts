@@ -79,7 +79,7 @@ describe('Inicio y cierre de sesión (e2e)', () => {
     expect(res.body).toEqual({ token: expect.any(String), usuario });
 
     const me = await yo(res.body.token).expect(200);
-    expect(me.body).toEqual(usuario);
+    expect(me.body).toEqual({ ...usuario, estadoEmpresa: null });
   });
 
   it('no revela si falló el correo o la contraseña', async () => {

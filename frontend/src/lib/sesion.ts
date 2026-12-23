@@ -12,6 +12,8 @@ export type Usuario = {
   esCompartida: boolean
   // Tiene la contraseña que le dio el administrador: debe cambiarla (HU-01-13).
   passwordInicial: boolean
+  // Si StockAI la suspende, el personal no puede operar (HU-01-36).
+  estadoEmpresa: 'ACTIVO' | 'SUSPENDIDO' | 'BAJA' | null
 }
 
 const oyentes = new Set<() => void>()

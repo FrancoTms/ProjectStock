@@ -36,6 +36,7 @@ model Negocio {
   roles        Rol[]
   invitaciones Invitacion[]
   suscripcion  Suscripcion?
+  eventos      EventoEmpresa[]
 
   @@map("negocios")
 }
@@ -259,8 +260,10 @@ model Plan {
   actualizadoEn       DateTime @updatedAt @map("actualizado_en")
 
   usuariosQueLoEligieron Usuario[]
-  suscripciones          Suscripcion[] @relation("PlanVigente")
-  solicitudes            Suscripcion[] @relation("PlanSolicitado")
+  suscripciones          Suscripcion[]   @relation("PlanVigente")
+  solicitudes            Suscripcion[]   @relation("PlanSolicitado")
+  eventosComoAnterior    EventoEmpresa[] @relation("EventoPlanAnterior")
+  eventosComoNuevo       EventoEmpresa[] @relation("EventoPlanNuevo")
 
   @@map("planes")
 }
@@ -312,8 +315,37 @@ model AdminPlataforma {
   actualizadoEn    DateTime  @updatedAt @map("actualizado_en")
 
   sesiones SesionPlataforma[]
+  eventos  EventoEmpresa[]
 
   @@map("admins_plataforma")
+}
+
+enum TipoEventoEmpresa {
+  SUSPENSION
+  REACTIVACION
+  CAMBIO_PLAN
+}
+
+// Lo que hace el equipo de StockAI sobre cada empresa (HU-01-36): queda quién
+// y cuándo. No se edita ni se borra.
+model EventoEmpresa {
+  id             String            @id @default(uuid())
+  negocioId      String            @map("negocio_id")
+  adminId        String            @map("admin_id")
+  tipo           TipoEventoEmpresa
+  motivo         String?           @db.VarChar(300)
+  planAnteriorId String?           @map("plan_anterior_id")
+  planNuevoId    String?           @map("plan_nuevo_id")
+  creadoEn       DateTime          @default(now()) @map("creado_en")
+
+  negocio      Negocio         @relation(fields: [negocioId], references: [id], onDelete: Cascade)
+  admin        AdminPlataforma @relation(fields: [adminId], references: [id])
+  planAnterior Plan?           @relation("EventoPlanAnterior", fields: [planAnteriorId], references: [id])
+  planNuevo    Plan?           @relation("EventoPlanNuevo", fields: [planNuevoId], references: [id])
+
+  @@index([negocioId, creadoEn])
+  @@index([adminId])
+  @@map("eventos_empresa")
 }
 
 model SesionPlataforma {

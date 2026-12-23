@@ -1,6 +1,7 @@
 import { Navigate, Outlet, useLocation } from 'react-router-dom'
 import { useToken } from '@/lib/sesion'
 import { useUsuarioActual } from '@/lib/usuario'
+import { EmpresaSuspendidaPage } from '@/pages/EmpresaSuspendidaPage'
 
 const CAMBIO_PASSWORD = '/cambiar-password'
 
@@ -14,6 +15,10 @@ function ConSesion() {
   const { pathname } = useLocation()
   const usuario = useUsuarioActual()
   if (usuario.isPending) return <p className="p-6">Cargando…</p>
+  const estado = usuario.data?.estadoEmpresa
+  if (estado === 'SUSPENDIDO' || estado === 'BAJA') {
+    return <EmpresaSuspendidaPage baja={estado === 'BAJA'} />
+  }
   if (usuario.data?.passwordInicial && pathname !== CAMBIO_PASSWORD) {
     return <Navigate to={CAMBIO_PASSWORD} replace />
   }

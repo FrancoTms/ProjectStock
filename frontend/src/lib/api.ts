@@ -1,4 +1,5 @@
 import axios, { isAxiosError } from 'axios'
+import { queryClient } from '@/lib/queryClient'
 import { borrarSesion, obtenerToken } from '@/lib/sesion'
 
 export const api = axios.create({
@@ -22,6 +23,14 @@ api.interceptors.response.use(undefined, (error) => {
     error.config?.headers.get('Authorization') === `Bearer ${token}`
   ) {
     borrarSesion({ porVencimiento: true })
+  }
+  // StockAI suspendió la empresa mientras se usaba: se vuelve a pedir el
+  // usuario y la app muestra el aviso (HU-01-36).
+  if (
+    isAxiosError<{ codigo?: string }>(error) &&
+    error.response?.data?.codigo === 'EMPRESA_SUSPENDIDA'
+  ) {
+    void queryClient.invalidateQueries({ queryKey: ['usuario'] })
   }
   return Promise.reject(error)
 })
