@@ -4,6 +4,7 @@ import { Layout } from '@/components/menu/Layout'
 import { RutaConPermiso } from '@/components/RutaConPermiso'
 import { RutaProtegida } from '@/components/RutaProtegida'
 import { ITEMS_MENU } from '@/lib/menu'
+import { AceptarInvitacionPage } from '@/pages/AceptarInvitacionPage'
 import { CambiarPasswordInicialPage } from '@/pages/CambiarPasswordInicialPage'
 import { CrearEmpresaPage } from '@/pages/CrearEmpresaPage'
 import { EmpresaPage } from '@/pages/EmpresaPage'
@@ -38,6 +39,7 @@ export const router = createBrowserRouter([
   { path: '/login', element: <LoginPage /> },
   { path: '/recuperar', element: <RecuperarPage /> },
   { path: '/restablecer', element: <RestablecerPage /> },
+  { path: '/invitacion', element: <AceptarInvitacionPage /> },
   // Panel interno del equipo de StockAI, con su propia sesión (HU-01-35).
   { path: '/plataforma/login', element: <PlataformaLoginPage /> },
   {
