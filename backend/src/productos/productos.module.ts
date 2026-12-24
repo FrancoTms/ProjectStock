@@ -1,12 +1,14 @@
 import { Module } from '@nestjs/common';
 import { PermisosModule } from '../permisos/permisos.module.js';
 import { PlanesModule } from '../planes/planes.module.js';
+import { SucursalesModule } from '../sucursales/sucursales.module.js';
+import { ListadoProductosService } from './listado-productos.service.js';
 import { ProductosController } from './productos.controller.js';
 import { ProductosService } from './productos.service.js';
 
 @Module({
-  imports: [PermisosModule, PlanesModule],
+  imports: [PermisosModule, PlanesModule, SucursalesModule],
   controllers: [ProductosController],
-  providers: [ProductosService],
+  providers: [ProductosService, ListadoProductosService],
 })
 export class ProductosModule {}
