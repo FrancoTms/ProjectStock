@@ -1,4 +1,5 @@
 import { isAxiosError } from 'axios'
+import type { NuevasVariantes } from '@/lib/variantes'
 
 // Las mismas unidades que el backend (HU-02-08). por: "precio por kg".
 export const UNIDADES = {
@@ -45,6 +46,8 @@ export type NuevoProducto = {
   descripcion: string
   precioCosto: number | null
   alicuotaIva: number | null
+  // null = producto simple.
+  variantes: NuevasVariantes | null
 }
 
 export type ProductoCreado = {
@@ -52,6 +55,7 @@ export type ProductoCreado = {
   sku: string
   nombre: string
   unidadMedida: UnidadMedida
+  variantes: { id: string; variante: string; sku: string }[]
 }
 
 const CAMPO_REPETIDO: Record<string, 'sku' | 'codigoBarras'> = {
@@ -59,8 +63,11 @@ const CAMPO_REPETIDO: Record<string, 'sku' | 'codigoBarras'> = {
   CODIGO_BARRAS_REPETIDO: 'codigoBarras',
 }
 
-// El campo que rechazó el backend porque ya lo usa otro producto.
-export const campoRepetido = (error: unknown) =>
-  isAxiosError<{ codigo?: string }>(error)
-    ? CAMPO_REPETIDO[error.response?.data?.codigo ?? '']
-    : undefined
+// El campo que rechazó el backend porque ya lo usa otro producto. combinacion: la
+// posición de la variante en el pedido, si es de una.
+export function campoRepetido(error: unknown) {
+  if (!isAxiosError<{ codigo?: string; combinacion?: number }>(error)) return undefined
+  const { codigo = '', combinacion } = error.response?.data ?? {}
+  const campo = CAMPO_REPETIDO[codigo]
+  return campo && { campo, combinacion }
+}

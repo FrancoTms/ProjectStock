@@ -450,17 +450,63 @@ model Producto {
   // Porcentaje; null = sin indicar.
   alicuotaIva   Decimal?     @map("alicuota_iva") @db.Decimal(5, 2)
   activo        Boolean      @default(true)
+  // true = agrupa variantes (HU-02-17): se venden y se cuentan ellas, así que no
+  // tiene stock ni códigos de barras propios.
+  conVariantes  Boolean      @default(false) @map("con_variantes")
   creadoEn      DateTime     @default(now()) @map("creado_en")
   actualizadoEn DateTime     @updatedAt @map("actualizado_en")
 
-  negocio       Negocio        @relation(fields: [negocioId], references: [id], onDelete: Cascade)
-  codigosBarras CodigoBarras[]
-  stock         Stock[]
+  // Solo en las variantes. Cada una es un producto más, con su SKU, sus códigos de
+  // barras y su stock; repite el nombre, la unidad, el costo y el IVA del que agrupa.
+  productoPadreId String? @map("producto_padre_id")
+  // Sus valores, en el orden de los atributos: "M / Rojo".
+  variante        String? @db.VarChar(160)
+  ordenVariante   Int?    @map("orden_variante")
+  // false = precioVenta es el del producto que la agrupa y cambia con él.
+  precioPropio    Boolean @default(false) @map("precio_propio")
+
+  negocio         Negocio            @relation(fields: [negocioId], references: [id], onDelete: Cascade)
+  // La FK incluye negocioId: el producto que agrupa tiene que ser del mismo negocio.
+  productoPadre   Producto?          @relation("Variantes", fields: [productoPadreId, negocioId], references: [id, negocioId], onDelete: Cascade)
+  variantes       Producto[]         @relation("Variantes")
+  atributos       AtributoProducto[]
+  valoresVariante ValorVariante[]
+  codigosBarras   CodigoBarras[]
+  stock           Stock[]
 
   @@unique([negocioId, sku])
-  @@unique([id, negocioId]) // destino de las FK compuestas de CodigoBarras y Stock
+  @@unique([id, negocioId]) // destino de las FK compuestas
+  @@unique([productoPadreId, variante])
   @@index([negocioId, nombre])
   @@map("productos")
+}
+
+// Qué distingue a las variantes de un producto (HU-02-17): Talle, Color…
+model AtributoProducto {
+  productoId String @map("producto_id")
+  posicion   Int
+  negocioId  String @map("negocio_id")
+  nombre     String @db.VarChar(30)
+
+  producto Producto @relation(fields: [productoId, negocioId], references: [id, negocioId], onDelete: Cascade)
+
+  @@id([productoId, posicion])
+  @@index([negocioId])
+  @@map("atributos_producto")
+}
+
+// El valor de una variante en cada atributo, con la misma posicion: M, Rojo…
+model ValorVariante {
+  varianteId String @map("variante_id")
+  posicion   Int
+  negocioId  String @map("negocio_id")
+  valor      String @db.VarChar(50)
+
+  variante Producto @relation(fields: [varianteId, negocioId], references: [id, negocioId], onDelete: Cascade)
+
+  @@id([varianteId, posicion])
+  @@index([negocioId])
+  @@map("valores_variante")
 }
 
 // Un producto puede tener varios (HU-02-19). Que un código no esté en dos productos
@@ -480,6 +526,7 @@ model CodigoBarras {
 
 // Cuánto hay de cada producto en cada sucursal. Siempre existe la fila, aunque sea
 // en 0: se crean con el producto y con la sucursal (src/productos/stock-inicial.ts).
+// Un producto con variantes no tiene: su total es la suma de las de sus variantes.
 model Stock {
   productoId String  @map("producto_id")
   sucursalId String  @map("sucursal_id")

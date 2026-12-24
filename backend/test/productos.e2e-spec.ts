@@ -336,6 +336,275 @@ describe('Alta de productos (e2e)', () => {
     ]);
   });
 
+  describe('variantes (HU-02-17)', () => {
+    const REMERA = {
+      nombre: 'Remera',
+      unidadMedida: 'UNIDAD',
+      precioVenta: 1000,
+    };
+    const conVariantes = (combinaciones: object[], datos: object = {}) => ({
+      ...REMERA,
+      ...datos,
+      variantes: { atributos: ['Talle', 'Color'], combinaciones },
+    });
+    const M_ROJO = { valores: ['M', 'Rojo'] };
+    const L_AZUL = { valores: ['L', 'Azul'] };
+
+    it('crea solo las elegidas, cada una con su SKU, código, precio y stock', async () => {
+      await crearSucursal('Norte');
+      const { body } = await crear(
+        conVariantes([
+          M_ROJO,
+          {
+            valores: [' L ', 'Azul  marino'],
+            sku: 'REM-L',
+            codigoBarras: '7790002',
+            precioVenta: 1200.5,
+          },
+        ]),
+      ).expect(201);
+      expect(body).toMatchObject({ sku: 'P-00001', codigosBarras: [] });
+      expect(body.variantes).toMatchObject([
+        {
+          variante: 'M / Rojo',
+          sku: 'P-00001-M-ROJO',
+          precioVenta: '1000',
+          codigosBarras: [],
+        },
+        {
+          variante: 'L / Azul marino',
+          sku: 'REM-L',
+          precioVenta: '1200.5',
+          codigosBarras: ['7790002'],
+        },
+      ]);
+
+      await crearSucursal('Sur');
+      const guardado = await prisma.producto.findUniqueOrThrow({
+        where: { id: body.id },
+        include: {
+          stock: true,
+          atributos: { orderBy: { posicion: 'asc' } },
+          variantes: {
+            orderBy: { ordenVariante: 'asc' },
+            include: {
+              stock: true,
+              codigosBarras: true,
+              valoresVariante: { orderBy: { posicion: 'asc' } },
+            },
+          },
+        },
+      });
+      expect(guardado.conVariantes).toBe(true);
+      expect(guardado.stock).toEqual([]);
+      expect(guardado.atributos.map((a) => a.nombre)).toEqual([
+        'Talle',
+        'Color',
+      ]);
+      expect(
+        guardado.variantes.map((v) => [
+          v.nombre,
+          v.valoresVariante.map((x) => x.valor),
+          v.precioPropio,
+          v.stock.map((s) => Number(s.cantidad)),
+        ]),
+      ).toEqual([
+        ['Remera', ['M', 'Rojo'], false, [0, 0, 0]],
+        ['Remera', ['L', 'Azul marino'], true, [0, 0, 0]],
+      ]);
+    });
+
+    it('un producto sin variantes sigue igual', async () => {
+      const { body } = await crear({ ...YERBA, variantes: null }).expect(201);
+      expect(body.variantes).toEqual([]);
+      const guardado = await prisma.producto.findUniqueOrThrow({
+        where: { id: body.id },
+        include: { stock: true },
+      });
+      expect(guardado).toMatchObject({
+        conVariantes: false,
+        productoPadreId: null,
+        variante: null,
+      });
+      expect(guardado.stock).toHaveLength(1);
+    });
+
+    it('copia el costo y el IVA, y no muestra el costo', async () => {
+      const { body } = await crear(
+        conVariantes([M_ROJO], { precioCosto: 400, alicuotaIva: 21 }),
+      ).expect(201);
+      expect(JSON.stringify(body)).not.toContain('recioCosto');
+      const [variante] = await prisma.producto.findMany({
+        where: { productoPadreId: body.id },
+      });
+      expect(Number(variante.precioCosto)).toBe(400);
+      expect(Number(variante.alicuotaIva)).toBe(21);
+    });
+
+    it('los SKU generados no se repiten entre sí ni con los que ya hay', async () => {
+      await crear({ ...YERBA, sku: 'REM-SM-ROJO' }).expect(201);
+      const { body } = await crear(
+        conVariantes(
+          [
+            { valores: ['S/M', 'Rojo'] },
+            { valores: ['SM', 'Rojo'] },
+            { valores: ['L', 'Marrón oscuro'] },
+            { valores: ['L', 'Marrón oscuro mate'] },
+          ],
+          { sku: 'REM' },
+        ),
+      ).expect(201);
+      expect(body.variantes.map((v: { sku: string }) => v.sku)).toEqual([
+        'REM-SM-ROJO-2',
+        'REM-SM-ROJO-3',
+        'REM-L-MARRONOS',
+        'REM-L-MARRONOS-2',
+      ]);
+    });
+
+    it('un SKU largo se recorta para que entren los valores', async () => {
+      const sku = 'X'.repeat(50);
+      const { body } = await crear(conVariantes([M_ROJO], { sku })).expect(201);
+      expect(body.variantes[0].sku).toBe(`${'X'.repeat(43)}-M-ROJO`);
+    });
+
+    it('acepta 200 variantes', async () => {
+      const combinaciones = Array.from({ length: 200 }, (_, i) => ({
+        valores: [String(i), 'Rojo'],
+      }));
+      const { body } = await crear(conVariantes(combinaciones)).expect(201);
+      expect(body.variantes).toHaveLength(200);
+      expect(await prisma.stock.count({ where: { negocioId } })).toBe(200);
+      await crear(
+        conVariantes([...combinaciones, { valores: ['200', 'Rojo'] }]),
+      ).expect(400);
+    });
+
+    it.each([
+      [[], 'Elegí entre 1 y 200 variantes'],
+      [[{ valores: ['M'] }], 'un valor en cada atributo'],
+      [[{ valores: ['M', ' '] }], 'un valor en cada atributo'],
+      [[{ valores: 'M' }], 'un valor en cada atributo'],
+      [[M_ROJO, { valores: ['m', 'ROJO'] }], 'Hay dos variantes iguales'],
+      [
+        [{ valores: ['36 / 37', 'A'] }, { valores: ['36/37', 'a'] }],
+        'Hay dos variantes iguales',
+      ],
+      [[{ ...M_ROJO, precioVenta: -1 }], 'El precio de venta'],
+      [[{ ...M_ROJO, codigoBarras: '7 7' }], 'no puede tener espacios'],
+      [[{ ...M_ROJO, precioCosto: 5 }], 'should not exist'],
+    ])('no crea nada con %j', async (combinaciones, mensaje) => {
+      const res = await crear(conVariantes(combinaciones as object[])).expect(
+        400,
+      );
+      expect([res.body.message].flat().join()).toContain(mensaje);
+      expect(await cuantos()).toBe(0);
+    });
+
+    it.each([
+      [[], 'Definí entre 1 y 3 atributos'],
+      [['A', 'B', 'C', 'D'], 'Definí entre 1 y 3 atributos'],
+      [['Talle', 'talle'], 'Hay dos atributos con el mismo nombre'],
+      [['Talle', ''], 'Ingresá el nombre de cada atributo'],
+    ])('no acepta los atributos %j', async (atributos, mensaje) => {
+      const res = await crear({
+        ...REMERA,
+        variantes: { atributos, combinaciones: [M_ROJO] },
+      }).expect(400);
+      expect([res.body.message].flat().join()).toContain(mensaje);
+    });
+
+    it('el código de barras va en cada variante, no en el producto', async () => {
+      const res = await crear(
+        conVariantes([M_ROJO], { codigoBarras: '7790001' }),
+      ).expect(400);
+      expect(res.body.message).toContain('va en cada una');
+    });
+
+    it('dice en qué variante se repite el SKU o el código, y no crea nada', async () => {
+      await crear(
+        conVariantes([{ ...M_ROJO, sku: 'ROJA', codigoBarras: '7790001' }]),
+      ).expect(201);
+      const antes = await cuantos();
+      const rechazo = async (combinaciones: object[]) =>
+        (await crear(conVariantes(combinaciones)).expect(409)).body;
+
+      expect(await rechazo([M_ROJO, { ...L_AZUL, sku: 'roja' }])).toMatchObject(
+        {
+          codigo: 'SKU_REPETIDO',
+          combinacion: 1,
+          message: 'Ese SKU ya lo usa "Remera (M / Rojo)"',
+        },
+      );
+      expect(
+        await rechazo([M_ROJO, { ...L_AZUL, codigoBarras: '7790001' }]),
+      ).toMatchObject({ codigo: 'CODIGO_BARRAS_REPETIDO', combinacion: 1 });
+      expect(
+        await rechazo([
+          { ...M_ROJO, codigoBarras: '5' },
+          { ...L_AZUL, codigoBarras: '5' },
+        ]),
+      ).toMatchObject({
+        codigo: 'CODIGO_BARRAS_REPETIDO',
+        combinacion: 1,
+        message: 'El código de barras 5 está repetido',
+      });
+      expect(
+        await rechazo([
+          { ...M_ROJO, sku: 'A' },
+          { ...L_AZUL, sku: 'a' },
+        ]),
+      ).toMatchObject({ codigo: 'SKU_REPETIDO', combinacion: 1 });
+      // La base no distingue los emojis: se rechaza igual, sin error interno.
+      await rechazo([{ valores: ['M', '🔴'] }, { valores: ['M', '🔵'] }]);
+      expect(await cuantos()).toBe(antes);
+    });
+
+    it('hace falta un plan que las incluya; el producto simple, no', async () => {
+      await prisma.suscripcion.update({
+        where: { negocioId },
+        data: { plan: { connect: { codigo: 'BASICO' } } },
+      });
+      const res = await crear(conVariantes([M_ROJO])).expect(403);
+      expect(res.body).toMatchObject({
+        codigo: 'FUNCION_NO_INCLUIDA',
+        funcion: 'PRODUCTOS_AVANZADOS',
+      });
+      await crear(YERBA).expect(201);
+      expect(await cuantos()).toBe(1);
+    });
+
+    it('queda un solo registro de actividad, con las variantes', async () => {
+      const { body } = await crear(conVariantes([M_ROJO, L_AZUL])).expect(201);
+      const registros = await prisma.auditoria.findMany({
+        where: { negocioId, accion: 'producto.crear' },
+      });
+      expect(registros).toHaveLength(1);
+      expect(registros[0].entidadId).toBe(body.id);
+      expect(registros[0].cambios).toContainEqual({
+        campo: 'variantes',
+        antes: null,
+        despues: ['L / Azul', 'M / Rojo'],
+      });
+    });
+
+    it('la base no deja agrupar con un producto de otra empresa', async () => {
+      const { body } = await crear(YERBA).expect(201);
+      const otraEmpresa = await crearEmpresa(await registrar('otro'), 'Kiosco');
+      await expect(
+        prisma.producto.create({
+          data: {
+            ...REMERA,
+            unidadMedida: 'UNIDAD',
+            negocioId: otraEmpresa,
+            sku: 'X',
+            productoPadreId: body.id,
+          },
+        }),
+      ).rejects.toMatchObject({ code: 'P2003' });
+    });
+  });
+
   it('las cantidades por unidad son enteras; las demás, con hasta 3 decimales', () => {
     expect(errorDeCantidad('UNIDAD', 3)).toBeNull();
     expect(errorDeCantidad('UNIDAD', 1.5)).toContain('entera');
