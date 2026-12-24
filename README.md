@@ -110,6 +110,12 @@ Se cambian desde el panel de StockAI (`/plataforma/planes`), sin tocar el códig
 - Los límites y las funciones se leen del plan en cada pedido: un cambio rige en el momento para todas las empresas que lo tienen
 - Una función nueva que dependa del plan se agrega en `backend/src/planes/funciones.ts` y aparece sola en el panel, sin marcar en ningún plan que ya exista
 
+## Alta asistida de empresas
+StockAI crea una empresa ya configurada desde su panel (`/plataforma/empresas/nueva`) e invita a su Dueño por correo:
+- La empresa queda en estado `PENDIENTE` hasta que el Dueño acepta la invitación; ahí pasa a `ACTIVO`. Vale en los tres planes
+- Si el correo no salió, venció o estaba mal, la invitación se reenvía desde el detalle de la empresa
+- Sin `SMTP_URL`, el enlace de la invitación aparece en la consola del backend
+
 ## Problemas comunes
 - **No aparecen planes para elegir**: las migraciones crean las tablas vacías. Corré `npx prisma db seed` desde `backend/`.
 - **`npm --version` da 12.x**: bajá a 11 con `npm install -g npm@11`. npm 12 puede reescribir el `package-lock.json` con otro formato.

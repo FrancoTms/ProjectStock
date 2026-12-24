@@ -32,6 +32,9 @@ Enum tipo_evento_empresa {
   REACTIVACION
   CAMBIO_PLAN
   PAGO
+  ALTA
+  INVITACION
+  ACTIVACION
 }
 
 Table eventos_empresa {
@@ -44,7 +47,7 @@ Table eventos_empresa {
   plan_nuevo_id varchar [ref: > planes.id]
   vence_en datetime [note: 'hasta cuándo quedó pago el plan, en un PAGO (HU-01-43)']
   creado_en datetime
-  Note: 'Suspensiones, reactivaciones, cambios de plan y pagos registrados desde el panel de StockAI (HU-01-36)'
+  Note: 'Altas asistidas (HU-01-37), suspensiones, reactivaciones, cambios de plan y pagos registrados desde el panel de StockAI (HU-01-36)'
 }
 
 Enum tipo_evento_plan {
@@ -71,6 +74,7 @@ Enum estado_negocio {
   ACTIVO
   SUSPENDIDO
   BAJA
+  PENDIENTE [note: 'alta asistida: el Dueño todavía no aceptó la invitación (HU-01-37)']
 }
 
 Enum regla_stock_negativo {
@@ -204,7 +208,7 @@ Table suscripciones {
   aviso_vencimiento varchar(20) [note: 'último aviso del período: SEMANA, DIA, GRACIA o CONSULTA']
   creado_en datetime
   actualizado_en datetime
-  Note: 'HU-01-09: la empresa arranca en Básico'
+  Note: 'HU-01-09: la empresa arranca en Básico. En el alta asistida, con el plan elegido (HU-01-37)'
 }
 
 Table sesiones {

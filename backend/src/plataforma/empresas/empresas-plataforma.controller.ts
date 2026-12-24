@@ -11,7 +11,10 @@ import {
 } from '@nestjs/common';
 import { Plataforma, SesionPlataformaActual } from '../plataforma.decorator.js';
 import type { SesionPlataformaActiva } from '../sesiones-plataforma.service.js';
+import { AltaEmpresasService } from './alta-empresas.service.js';
+import { AltaEmpresaDto } from './dto/alta-empresa.dto.js';
 import { CambiarPlanDto } from './dto/cambiar-plan.dto.js';
+import { InvitarDuenoDto } from './dto/invitar-dueno.dto.js';
 import { ListarEmpresasDto } from './dto/listar-empresas.dto.js';
 import { RegistrarPagoDto } from './dto/registrar-pago.dto.js';
 import { SuspenderEmpresaDto } from './dto/suspender-empresa.dto.js';
@@ -21,7 +24,28 @@ import { EmpresasPlataformaService } from './empresas-plataforma.service.js';
 @Plataforma()
 @Controller('plataforma/empresas')
 export class EmpresasPlataformaController {
-  constructor(private readonly empresas: EmpresasPlataformaService) {}
+  constructor(
+    private readonly empresas: EmpresasPlataformaService,
+    private readonly altas: AltaEmpresasService,
+  ) {}
+
+  // Alta asistida (HU-01-37).
+  @Post()
+  crear(
+    @SesionPlataformaActual() sesion: SesionPlataformaActiva,
+    @Body() dto: AltaEmpresaDto,
+  ) {
+    return this.altas.crear(sesion.admin.id, dto);
+  }
+
+  @Post(':id/invitacion-dueno')
+  invitarDueno(
+    @Param('id', ParseUUIDPipe) id: string,
+    @SesionPlataformaActual() sesion: SesionPlataformaActiva,
+    @Body() { email }: InvitarDuenoDto,
+  ) {
+    return this.altas.invitarDueno(id, sesion.admin.id, email);
+  }
 
   @Get()
   listar(@Query() filtros: ListarEmpresasDto) {

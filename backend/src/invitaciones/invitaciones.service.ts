@@ -16,14 +16,7 @@ import { ControlPlanService } from '../planes/control-plan.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { cupos, UsuariosService } from '../usuarios/usuarios.service.js';
 import { CrearInvitacionDto } from './dto/crear-invitacion.dto.js';
-
-const HORAS_VALIDEZ = 72;
-
-const envio = () => {
-  const enviadaEn = new Date();
-  const expiraEn = new Date(enviadaEn.getTime() + HORAS_VALIDEZ * 3_600_000);
-  return { enviadaEn, expiraEn };
-};
+import { enlaceInvitacion, envio, TEXTO_VALIDEZ } from './envio.js';
 
 // Lo que ve el administrador. Nunca el token ni su hash.
 const DATOS_INVITACION = {
@@ -370,9 +363,7 @@ export class InvitacionesService {
     const donde = rol.esAdministrador
       ? 'todas'
       : sucursales.map((s) => s.nombre).join(', ');
-    const web = this.config.get<string>('WEB_URL') ?? 'http://localhost:5173';
-    // El token va después del # para que no quede en los logs de los servidores.
-    const enlace = `${web}/invitacion#${token}`;
+    const enlace = enlaceInvitacion(this.config, token);
     await this.correo.enviar({
       para: email,
       asunto: `Te invitaron a ${empresa.nombre} en StockAI`,
@@ -380,7 +371,7 @@ export class InvitacionesService {
         `${quien} te invitó a sumarte a ${empresa.nombre} en StockAI.`,
         `Rol: ${rol.nombre}\nSucursales: ${donde}`,
         `Para aceptar la invitación, entrá a este enlace:\n${enlace}`,
-        `El enlace vence en ${HORAS_VALIDEZ} horas y se puede usar una sola vez.`,
+        TEXTO_VALIDEZ,
         'Si no esperabas esta invitación, ignorá este correo.',
       ].join('\n\n'),
     });

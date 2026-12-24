@@ -102,6 +102,13 @@ export class EmpresasPlataformaService {
           select: { nombre: true, email: true },
           take: 1,
         },
+        // Alta asistida: a quién se invitó como Dueño (HU-01-37).
+        invitaciones: {
+          where: { rol: { clave: 'DUENO' }, estado: 'PENDIENTE' },
+          select: { email: true, enviadaEn: true, expiraEn: true },
+          orderBy: { enviadaEn: 'desc' },
+          take: 1,
+        },
         eventos: {
           orderBy: { creadoEn: 'desc' },
           select: {
@@ -119,8 +126,9 @@ export class EmpresasPlataformaService {
     });
     if (!empresa) throw noEncontrada();
     const accesos = await this.ultimosAccesos([id]);
-    const { usuarios, eventos, email, telefono, _count } = empresa;
-    const fila = this.aFila(empresa, accesos.get(id) ?? null);
+    const { usuarios, invitaciones, eventos, email, telefono, ...datos } =
+      empresa;
+    const fila = this.aFila(datos, accesos.get(id) ?? null);
     return {
       ...fila,
       proximoVencimiento: this.proximoVencimiento(
@@ -130,7 +138,8 @@ export class EmpresasPlataformaService {
       email,
       telefono,
       dueno: usuarios[0] ?? null,
-      sucursales: _count.sucursales,
+      invitacionDueno: invitaciones[0] ?? null,
+      sucursales: datos._count.sucursales,
       historial: eventos.map(({ admin, ...evento }) => ({
         ...evento,
         // Sin administrador: lo aplicó el sistema a pedido de la empresa.
@@ -350,6 +359,7 @@ export class EmpresasPlataformaService {
       ACTIVO: 'La empresa ya está activa',
       SUSPENDIDO: 'La empresa ya está suspendida',
       BAJA: `La empresa está dada de baja: no se puede ${accion}`,
+      PENDIENTE: `La empresa está pendiente de activación: no se puede ${accion}`,
     };
     return new ConflictException(mensajes[empresa.estado]);
   }

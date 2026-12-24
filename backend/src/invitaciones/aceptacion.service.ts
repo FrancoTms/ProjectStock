@@ -194,6 +194,7 @@ export class AceptacionService {
           );
         }
         const usuarioId = await asociar(tx);
+        if (rol.clave === 'DUENO') await this.activarEmpresa(tx, negocioId);
         await tx.usuarioSucursal.createMany({
           data: sucursales.map(({ sucursal }) => ({
             usuarioId,
@@ -240,6 +241,21 @@ export class AceptacionService {
     }
   }
 
+  // Fin del alta asistida (HU-01-37): ya tiene Dueño, así que empieza a operar.
+  private async activarEmpresa(
+    tx: Prisma.TransactionClient,
+    negocioId: string,
+  ) {
+    const { count } = await tx.negocio.updateMany({
+      where: { estado: 'PENDIENTE' },
+      data: { estado: 'ACTIVO' },
+    });
+    if (!count) return;
+    await tx.eventoEmpresa.create({
+      data: { negocioId, tipo: 'ACTIVACION' },
+    });
+  }
+
   // La empresa sale de la invitación y no de una sesión: por eso se busca sin
   // deEmpresa(). El token es único en todo el sistema.
   private async vigente(token: string): Promise<Invitacion> {
@@ -268,7 +284,10 @@ export class AceptacionService {
     if (estado === 'EXPIRADA' || expiraEn <= new Date() || !rol) {
       throw enlaceInservible('INVITACION_VENCIDA', 'Esta invitación venció.');
     }
-    if (negocio.estado !== 'ACTIVO') {
+    // En un alta asistida, la empresa espera justamente a que el Dueño acepte.
+    const esperaAlDueno =
+      negocio.estado === 'PENDIENTE' && rol.clave === 'DUENO';
+    if (negocio.estado !== 'ACTIVO' && !esperaAlDueno) {
       throw accesoRechazado(
         'EMPRESA_NO_DISPONIBLE',
         `${negocio.nombre} no está activa en StockAI. Contactá al administrador.`,

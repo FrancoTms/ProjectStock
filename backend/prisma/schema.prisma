@@ -14,6 +14,8 @@ enum EstadoNegocio {
   ACTIVO
   SUSPENDIDO
   BAJA
+  // Alta asistida (HU-01-37): la creó StockAI y el Dueño todavía no aceptó.
+  PENDIENTE
 }
 
 // Qué pasa con una salida mayor al stock disponible (HU-02-28).
@@ -532,6 +534,10 @@ enum TipoEventoEmpresa {
   REACTIVACION
   CAMBIO_PLAN
   PAGO
+  // Alta asistida (HU-01-37). En una INVITACION, motivo es el correo del Dueño.
+  ALTA
+  INVITACION
+  ACTIVACION
 }
 
 // Lo que hace el equipo de StockAI sobre cada empresa (HU-01-36): queda quién
