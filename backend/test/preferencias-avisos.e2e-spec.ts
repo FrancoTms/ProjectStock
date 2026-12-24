@@ -148,7 +148,7 @@ describe('Preferencias de notificaciones (e2e)', () => {
     await app.close();
   });
 
-  it('empieza con todo dentro del sistema y nada por correo, salvo seguridad', async () => {
+  it('empieza con todo dentro del sistema y nada por correo, salvo vencimiento y seguridad', async () => {
     const canales = (await preferencias(dueno.token)).map(
       ({ tipo, obligatorio, sistema, correo }) => ({
         tipo,
@@ -161,6 +161,7 @@ describe('Preferencias de notificaciones (e2e)', () => {
     expect(canales).toEqual([
       { tipo: 'INVITACION_ACEPTADA', ...inicial },
       { tipo: 'PLAN_CAMBIADO', ...inicial },
+      { tipo: 'PLAN_VENCIMIENTO', ...inicial, correo: true },
       {
         tipo: 'SEGURIDAD_CUENTA',
         obligatorio: true,

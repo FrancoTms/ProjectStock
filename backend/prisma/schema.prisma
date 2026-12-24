@@ -369,7 +369,7 @@ model AvisoUsuario {
 }
 
 // Por qué canales quiere recibir cada usuario un tipo de aviso (HU-01-30). Sin
-// fila rige lo inicial: dentro del sistema sí, por correo no.
+// fila rige lo inicial de cada tipo (src/avisos/tipos.ts).
 model PreferenciaAviso {
   usuarioId String  @map("usuario_id")
   negocioId String  @map("negocio_id")
@@ -443,8 +443,13 @@ model Suscripcion {
   bajaConservaSucursales Json?             @map("baja_conserva_sucursales")
   estado                 EstadoSuscripcion @default(ACTIVA)
   iniciaEn               DateTime          @default(now()) @map("inicia_en")
-  // null = sin vencimiento (lo define HU-01-43).
+  // Último instante pago (HU-01-43); null = sin vencimiento, todavía no se registró
+  // ningún pago. VENCIDA no se guarda en estado: sale de esta fecha más los días
+  // de gracia (src/planes/vencimiento.ts).
   venceEn                DateTime?         @map("vence_en")
+  // Último aviso de vencimiento de este período: SEMANA, DIA, GRACIA o CONSULTA.
+  // Vuelve a null con cada pago.
+  avisoVencimiento       String?           @map("aviso_vencimiento") @db.VarChar(20)
   creadoEn               DateTime          @default(now()) @map("creado_en")
   actualizadoEn          DateTime          @updatedAt @map("actualizado_en")
 
@@ -454,6 +459,7 @@ model Suscripcion {
   planBaja       Plan?   @relation("PlanBaja", fields: [planBajaId], references: [id], onDelete: SetNull)
 
   @@index([planId])
+  @@index([venceEn])
   @@map("suscripciones")
 }
 
@@ -484,6 +490,7 @@ enum TipoEventoEmpresa {
   SUSPENSION
   REACTIVACION
   CAMBIO_PLAN
+  PAGO
 }
 
 // Lo que hace el equipo de StockAI sobre cada empresa (HU-01-36): queda quién
@@ -496,6 +503,8 @@ model EventoEmpresa {
   motivo         String?           @db.VarChar(300)
   planAnteriorId String?           @map("plan_anterior_id")
   planNuevoId    String?           @map("plan_nuevo_id")
+  // Hasta cuándo quedó pago el plan, en un PAGO (HU-01-43).
+  venceEn        DateTime?         @map("vence_en")
   creadoEn       DateTime          @default(now()) @map("creado_en")
 
   negocio      Negocio          @relation(fields: [negocioId], references: [id], onDelete: Cascade)

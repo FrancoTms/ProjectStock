@@ -9,6 +9,7 @@ import { CorreoService } from '../correo/correo.service.js';
 import { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { ControlPlanService } from './control-plan.service.js';
+import { vencimientoDe } from './vencimiento.js';
 
 const PLAN = {
   codigo: true,
@@ -44,6 +45,7 @@ export class MiPlanService {
           planBaja: { select: PLAN },
           bajaAplicaEn: true,
           bajaConservaUsuarios: true,
+          negocio: { select: { zonaHoraria: true } },
         },
       }),
       this.control.uso(negocioId),
@@ -54,10 +56,14 @@ export class MiPlanService {
       planBaja,
       bajaAplicaEn,
       bajaConservaUsuarios,
+      negocio,
       ...datos
     } = suscripcion;
+    const vencimiento = vencimientoDe(datos.venceEn, negocio.zonaHoraria);
     return {
       ...datos,
+      estado: vencimiento.situacion === 'VENCIDO' ? 'VENCIDA' : datos.estado,
+      vencimiento,
       solicitud: planSolicitado ? { plan: planSolicitado, solicitadoEn } : null,
       // Baja a un plan inferior pendiente de aplicarse (HU-01-42).
       baja: planBaja

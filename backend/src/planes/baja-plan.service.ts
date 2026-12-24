@@ -179,7 +179,7 @@ export class BajaPlanService implements OnModuleInit, OnModuleDestroy {
       where: { negocioId },
       data: {
         planBajaId: destino.id,
-        bajaAplicaEn: aplicaEn,
+        bajaAplicaEn: aplicaEn ?? new Date(),
         bajaConservaUsuarios: usuarios,
         bajaConservaSucursales: sucursales,
         // Pedir bajar deja sin efecto un pedido de subir.
@@ -187,6 +187,7 @@ export class BajaPlanService implements OnModuleInit, OnModuleDestroy {
         solicitadoEn: null,
       },
     });
+    if (!aplicaEn) await this.aplicar(negocioId);
   }
 
   async cancelar(negocioId: string) {
@@ -428,11 +429,12 @@ export class BajaPlanService implements OnModuleInit, OnModuleDestroy {
         `El plan ${destino.nombre} no es inferior a tu plan ${suscripcion.plan.nombre}`,
       );
     }
-    // Al terminar el período pagado. Sin vencimiento cargado, a fin de mes.
-    const aplicaEn =
-      suscripcion.venceEn && suscripcion.venceEn > new Date()
-        ? suscripcion.venceEn
-        : inicioDelMesSiguiente(negocio.zonaHoraria);
+    // Al terminar el período pagado; null = ya terminó (HU-01-43) y se aplica en
+    // el momento. Sin vencimiento cargado, a fin de mes.
+    const { venceEn } = suscripcion;
+    let aplicaEn: Date | null = venceEn;
+    if (!venceEn) aplicaEn = inicioDelMesSiguiente(negocio.zonaHoraria);
+    else if (venceEn <= new Date()) aplicaEn = null;
     return { actual: suscripcion.plan, destino, aplicaEn };
   }
 }

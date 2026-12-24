@@ -8,6 +8,7 @@ import {
 } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client.js';
 import { prepararRolesDeSistema } from '../permisos/roles-de-sistema.js';
+import { vencimientoDe } from '../planes/vencimiento.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { formatearCuit } from './cuit.js';
 import { CrearEmpresaDto } from './dto/crear-empresa.dto.js';
@@ -35,12 +36,27 @@ const DATOS_EMPRESA = {
   ...PREFERENCIAS,
   suscripcion: {
     select: {
-      estado: true,
+      venceEn: true,
       plan: { select: RESUMEN_PLAN },
       planSolicitado: { select: RESUMEN_PLAN },
     },
   },
 } satisfies Prisma.NegocioSelect;
+
+// Con el estado del vencimiento, para el aviso de las pantallas (HU-01-43).
+const aEmpresa = (
+  empresa: Prisma.NegocioGetPayload<{ select: typeof DATOS_EMPRESA }>,
+) => {
+  if (!empresa.suscripcion) return { ...empresa, suscripcion: null };
+  const { venceEn, ...suscripcion } = empresa.suscripcion;
+  return {
+    ...empresa,
+    suscripcion: {
+      ...suscripcion,
+      vencimiento: vencimientoDe(venceEn, empresa.zonaHoraria),
+    },
+  };
+};
 
 // Lo que se ve y edita en Ajustes (HU-01-18).
 const DATOS_AJUSTES = {
@@ -128,10 +144,12 @@ export class EmpresasService {
         },
       });
 
-      return tx.negocio.findUniqueOrThrow({
-        where: { id: negocio.id },
-        select: DATOS_EMPRESA,
-      });
+      return aEmpresa(
+        await tx.negocio.findUniqueOrThrow({
+          where: { id: negocio.id },
+          select: DATOS_EMPRESA,
+        }),
+      );
     });
   }
 
@@ -142,7 +160,7 @@ export class EmpresasService {
       where: { id: negocioId },
       select: DATOS_EMPRESA,
     });
-    return { empresa };
+    return { empresa: empresa && aEmpresa(empresa) };
   }
 
   async datos(negocioId: string) {

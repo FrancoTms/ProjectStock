@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   Injectable,
   NotFoundException,
@@ -6,10 +7,21 @@ import {
 import { publicarAviso } from '../../avisos/publicar-aviso.js';
 import { Prisma } from '../../generated/prisma/client.js';
 import { BajaPlanService } from '../../planes/baja-plan.service.js';
+import {
+  fechaLocal,
+  finDelDia,
+  sumarDias,
+  sumarUnMes,
+  vencimientoDe,
+} from '../../planes/vencimiento.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import type { ListarEmpresasDto } from './dto/listar-empresas.dto.js';
+import type { RegistrarPagoDto } from './dto/registrar-pago.dto.js';
 
 const PLAN = { select: { codigo: true, nombre: true } } as const;
+
+// Un pago más largo que esto es casi seguro un error al escribir la fecha.
+const DIAS_MAXIMOS = 2 * 366;
 
 const DATOS_LISTADO = {
   id: true,
@@ -18,8 +30,15 @@ const DATOS_LISTADO = {
   cuit: true,
   estado: true,
   creadoEn: true,
+  // El panel muestra los vencimientos con la fecha de la empresa.
+  zonaHoraria: true,
   suscripcion: {
-    select: { plan: PLAN, planSolicitado: PLAN, solicitadoEn: true },
+    select: {
+      plan: PLAN,
+      planSolicitado: PLAN,
+      solicitadoEn: true,
+      venceEn: true,
+    },
   },
   _count: { select: { usuarios: { where: { activo: true } } } },
 } satisfies Prisma.NegocioSelect;
@@ -89,6 +108,7 @@ export class EmpresasPlataformaService {
             admin: { select: { nombre: true } },
             planAnterior: PLAN,
             planNuevo: PLAN,
+            venceEn: true,
           },
         },
       },
@@ -96,8 +116,13 @@ export class EmpresasPlataformaService {
     if (!empresa) throw noEncontrada();
     const accesos = await this.ultimosAccesos([id]);
     const { usuarios, eventos, email, telefono, _count } = empresa;
+    const fila = this.aFila(empresa, accesos.get(id) ?? null);
     return {
-      ...this.aFila(empresa, accesos.get(id) ?? null),
+      ...fila,
+      proximoVencimiento: this.proximoVencimiento(
+        fila.vencimiento,
+        empresa.zonaHoraria,
+      ),
       email,
       telefono,
       dueno: usuarios[0] ?? null,
@@ -195,6 +220,93 @@ export class EmpresasPlataformaService {
     return this.detalle(id);
   }
 
+  // El cobro es por fuera del sistema (HU-01-44 lo suma): StockAI registra hasta
+  // cuándo quedó pago el plan y el servicio vuelve en el siguiente pedido de la
+  // empresa. Registrarlo de nuevo con otra fecha corrige un error.
+  async registrarPago(
+    id: string,
+    adminId: string,
+    { hasta, detalle }: RegistrarPagoDto,
+  ) {
+    await this.prisma.$transaction(async (tx) => {
+      const suscripcion = await tx.suscripcion.findUnique({
+        where: { negocioId: id },
+        select: {
+          venceEn: true,
+          bajaAplicaEn: true,
+          plan: { select: { nombre: true } },
+          negocio: { select: { estado: true, zonaHoraria: true } },
+        },
+      });
+      if (!suscripcion) throw noEncontrada();
+      const { bajaAplicaEn, plan, negocio } = suscripcion;
+      if (negocio.estado === 'BAJA') {
+        throw new ConflictException(
+          'La empresa está dada de baja: no se puede registrar un pago',
+        );
+      }
+      const hoy = fechaLocal(new Date(), negocio.zonaHoraria);
+      if (hasta < hoy) {
+        throw new BadRequestException('La fecha no puede ser anterior a hoy');
+      }
+      if (hasta > sumarDias(hoy, DIAS_MAXIMOS)) {
+        throw new BadRequestException(
+          'La fecha no puede superar los dos años desde hoy',
+        );
+      }
+      const venceEn = finDelDia(hasta, negocio.zonaHoraria);
+      if (suscripcion.venceEn?.getTime() === venceEn.getTime()) {
+        throw new ConflictException('El plan ya está pago hasta esa fecha');
+      }
+      // La condición evita que dos pagos a la vez se pisen sin que se note.
+      const { count } = await tx.suscripcion.updateMany({
+        where: { negocioId: id, venceEn: suscripcion.venceEn },
+        data: {
+          venceEn,
+          avisoVencimiento: null,
+          // Una baja programada sigue siendo para el fin del período anterior;
+          // solo se adelanta si la fecha se corrigió para antes.
+          ...(bajaAplicaEn &&
+            bajaAplicaEn > venceEn && { bajaAplicaEn: venceEn }),
+        },
+      });
+      if (!count) {
+        throw new ConflictException(
+          'Se registró otro pago recién. Revisá el vencimiento y probá de nuevo.',
+        );
+      }
+      await tx.eventoEmpresa.create({
+        data: {
+          negocioId: id,
+          adminId,
+          tipo: 'PAGO',
+          motivo: detalle ?? null,
+          venceEn,
+        },
+      });
+      const fecha = new Intl.DateTimeFormat('es-AR', {
+        dateStyle: 'short',
+        timeZone: negocio.zonaHoraria,
+      }).format(venceEn);
+      await publicarAviso(tx, id, {
+        tipo: 'PLAN_VENCIMIENTO',
+        titulo: 'Registramos tu pago',
+        mensaje: `Tu plan ${plan.nombre} está pago hasta el ${fecha}.`,
+      });
+    });
+    return this.detalle(id);
+  }
+
+  // Fecha sugerida para el próximo pago: un mes más. Si ya no tenía servicio, se
+  // cuenta desde hoy.
+  private proximoVencimiento(
+    { situacion, venceEn }: ReturnType<typeof vencimientoDe>,
+    zonaHoraria: string,
+  ) {
+    const desde = venceEn && situacion !== 'VENCIDO' ? venceEn : new Date();
+    return sumarUnMes(fechaLocal(desde, zonaHoraria));
+  }
+
   private async conflicto(
     tx: Prisma.TransactionClient,
     id: string,
@@ -235,6 +347,10 @@ export class EmpresasPlataformaService {
       plan: suscripcion?.plan ?? null,
       planSolicitado: suscripcion?.planSolicitado ?? null,
       solicitadoEn: suscripcion?.solicitadoEn ?? null,
+      vencimiento: vencimientoDe(
+        suscripcion?.venceEn ?? null,
+        empresa.zonaHoraria,
+      ),
       usuarios: _count.usuarios,
       ultimoAcceso,
     };
