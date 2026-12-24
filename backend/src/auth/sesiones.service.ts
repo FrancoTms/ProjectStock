@@ -52,7 +52,8 @@ export class SesionesService {
     return this.jwt.signAsync({ sid: sesion.id });
   }
 
-  async validar(token: string) {
+  // renovar false: el pedido lo hizo la pantalla sola y no cuenta como actividad.
+  async validar(token: string, { renovar = true } = {}) {
     let sid: string;
     try {
       ({ sid } = await this.jwt.verifyAsync<{ sid: string }>(token));
@@ -86,7 +87,10 @@ export class SesionesService {
     }
 
     const nuevoVencimiento = ahora + this.duracion;
-    if (nuevoVencimiento - sesion.expiraEn.getTime() >= INTERVALO_RENOVACION) {
+    if (
+      renovar &&
+      nuevoVencimiento - sesion.expiraEn.getTime() >= INTERVALO_RENOVACION
+    ) {
       // updateMany no falla si la sesión se cerró en el medio.
       await this.prisma.sesion.updateMany({
         where: { id: sesion.id },

@@ -47,6 +47,7 @@ model Negocio {
   invitaciones Invitacion[]
   suscripcion  Suscripcion?
   eventos      EventoEmpresa[]
+  avisos       Aviso[]
 
   @@map("negocios")
 }
@@ -68,9 +69,10 @@ model Sucursal {
   usuarios     UsuarioSucursal[]
   invitaciones InvitacionSucursal[]
   activaDe     Usuario[]            @relation("SucursalActiva")
+  avisos       Aviso[]
 
   @@unique([negocioId, nombre])
-  @@unique([id, negocioId]) // destino de las FK compuestas de UsuarioSucursal e InvitacionSucursal
+  @@unique([id, negocioId]) // destino de las FK compuestas de UsuarioSucursal, InvitacionSucursal y Aviso
   @@index([negocioId])
   @@map("sucursales")
 }
@@ -129,8 +131,9 @@ model Usuario {
   planElegido          Plan?                  @relation(fields: [planElegidoId], references: [id], onDelete: SetNull)
   invitacionesEnviadas Invitacion[]           @relation("InvitadoPor")
   sucursalActiva       Sucursal?              @relation("SucursalActiva", fields: [sucursalActivaId], references: [id], onDelete: SetNull)
+  avisos               AvisoUsuario[]
 
-  @@unique([id, negocioId]) // destino de la FK compuesta de UsuarioSucursal
+  @@unique([id, negocioId]) // destino de las FK compuestas de UsuarioSucursal y AvisoUsuario
   @@index([negocioId])
   @@map("usuarios")
 }
@@ -313,6 +316,50 @@ model InvitacionSucursal {
   @@id([invitacionId, sucursalId])
   @@index([negocioId])
   @@map("invitaciones_sucursales")
+}
+
+// ─── Avisos ────────
+
+// Aviso del sistema (HU-01-29). Se crea con publicarAviso(), que decide quiénes lo
+// reciben; la lectura es de cada uno (AvisoUsuario).
+model Aviso {
+  id         String   @id @default(uuid())
+  negocioId  String   @map("negocio_id")
+  // null = no es de una sucursal en particular.
+  sucursalId String?  @map("sucursal_id")
+  // Código de src/avisos/tipos.ts: define el permiso que hace falta y la pantalla.
+  tipo       String   @db.VarChar(40)
+  titulo     String   @db.VarChar(150)
+  mensaje    String   @db.VarChar(500)
+  creadoEn   DateTime @default(now()) @map("creado_en")
+
+  negocio       Negocio        @relation(fields: [negocioId], references: [id], onDelete: Cascade)
+  // La FK compuesta impide avisar sobre una sucursal de otro negocio.
+  sucursal      Sucursal?      @relation(fields: [sucursalId, negocioId], references: [id, negocioId], onDelete: Cascade)
+  destinatarios AvisoUsuario[]
+
+  @@unique([id, negocioId]) // destino de la FK compuesta de AvisoUsuario
+  @@index([negocioId])
+  @@map("avisos")
+}
+
+// Quién recibió cada aviso y cuándo lo leyó.
+model AvisoUsuario {
+  avisoId    String    @map("aviso_id")
+  usuarioId  String    @map("usuario_id")
+  negocioId  String    @map("negocio_id")
+  recibidoEn DateTime  @default(now()) @map("recibido_en")
+  // null = sin leer.
+  leidoEn    DateTime? @map("leido_en")
+
+  // Ambas FK incluyen negocioId: el aviso y el usuario tienen que ser del mismo negocio.
+  aviso   Aviso   @relation(fields: [avisoId, negocioId], references: [id, negocioId], onDelete: Cascade)
+  usuario Usuario @relation(fields: [usuarioId, negocioId], references: [id, negocioId], onDelete: Cascade)
+
+  @@id([avisoId, usuarioId])
+  @@index([usuarioId, recibidoEn])
+  @@index([negocioId])
+  @@map("avisos_usuarios")
 }
 
 // ─── Planes ────────

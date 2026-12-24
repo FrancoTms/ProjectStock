@@ -175,6 +175,13 @@ describe('Aceptación de invitación (e2e)', () => {
     });
     expect(invitacion.estado).toBe('ACEPTADA');
     expect(invitacion.aceptadaEn).not.toBeNull();
+    const { body: avisos } = await get('avisos', dueno).expect(200);
+    expect(avisos.avisos).toMatchObject([
+      {
+        mensaje: 'Eva se sumó a la empresa con el rol Empleado.',
+        ruta: '/usuarios',
+      },
+    ]);
     await post('auth/login', { email: invitado, password }).expect(200);
   });
 

@@ -8,6 +8,7 @@ import { hash } from 'bcrypt';
 import { BCRYPT_ROUNDS } from '../auth/auth.service.js';
 import { SesionesService } from '../auth/sesiones.service.js';
 import { hashToken } from '../auth/token-enlace.js';
+import { publicarAviso } from '../avisos/publicar-aviso.js';
 import { Prisma } from '../generated/prisma/client.js';
 import { ControlPlanService } from '../planes/control-plan.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -190,6 +191,16 @@ export class AceptacionService {
             sucursalId: sucursal.id,
             negocioId,
           })),
+        });
+        const { nombre } = await tx.usuario.findUniqueOrThrow({
+          where: { id: usuarioId },
+          select: { nombre: true },
+        });
+        await publicarAviso(tx, negocioId, {
+          tipo: 'INVITACION_ACEPTADA',
+          titulo: 'Aceptaron una invitación',
+          mensaje: `${nombre} se sumó a la empresa con el rol ${rol.nombre}.`,
+          excepto: usuarioId,
         });
         return usuarioId;
       });

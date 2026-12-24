@@ -80,6 +80,12 @@ Cada empresa elige su moneda y su zona horaria (Empresa → Preferencias):
 - Para operar y consultar por sucursal, el acceso sale de `AccesoSucursalesService`, que deja afuera las desactivadas. Su historial no se borra
 - Una sucursal con stock o transferencias pendientes no se puede desactivar. Al crear esas tablas, sumalas a `SucursalesService.pendientes()`
 
+## Avisos
+La campana de la barra superior muestra los avisos del sistema. Para avisar algo desde un módulo:
+- Agregá el tipo en `backend/src/avisos/tipos.ts`, con el permiso que hace falta para recibirlo y la pantalla que abre. No lleva migración
+- Emitilo con `publicarAviso(tx, negocioId, { ... })`, con el mismo `tx` de la operación. Si es de una sucursal, pasá `sucursalId` y solo lo recibe quien trabaja en ella
+- Una consulta que el frontend repite sola lleva `@NoRenuevaSesion()`: si no, la sesión nunca vence por inactividad
+
 ## Problemas comunes
 - **No aparecen planes para elegir**: las migraciones crean las tablas vacías. Corré `npx prisma db seed` desde `backend/`.
 - **`npm --version` da 12.x**: bajá a 11 con `npm install -g npm@11`. npm 12 puede reescribir el `package-lock.json` con otro formato.

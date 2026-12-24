@@ -219,6 +219,14 @@ describe('Gestión de empresas desde el panel (e2e)', () => {
       planAnterior: { codigo: 'BASICO' },
       planNuevo: { codigo: 'COMPLETO' },
     });
+    const { body } = await como(dueno).get('/api/avisos').expect(200);
+    expect(body.avisos).toMatchObject([
+      {
+        titulo: 'Tu empresa ya tiene el plan Completo',
+        ruta: '/plan',
+        leido: false,
+      },
+    ]);
     await como(dueno)
       .post('/api/sucursales')
       .send({ nombre: 'Norte' })

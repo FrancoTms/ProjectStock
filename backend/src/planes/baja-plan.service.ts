@@ -7,6 +7,7 @@ import {
   OnModuleInit,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { publicarAviso } from '../avisos/publicar-aviso.js';
 import { Prisma } from '../generated/prisma/client.js';
 import { ROLES_DE_SISTEMA } from '../permisos/catalogo.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -334,6 +335,12 @@ export class BajaPlanService implements OnModuleInit, OnModuleDestroy {
           planAnteriorId: suscripcion.planId,
           planNuevoId: destino.id,
         },
+      });
+      await publicarAviso(tx, negocioId, {
+        tipo: 'PLAN_CAMBIADO',
+        titulo: `Tu empresa ya tiene el plan ${destino.nombre}`,
+        mensaje:
+          'Se aplicó la baja de plan que pediste. Las cuentas y sucursales que no conservaste no se borraron.',
       });
     });
     this.logger.log(`Baja de plan aplicada a la empresa ${negocioId}`);
