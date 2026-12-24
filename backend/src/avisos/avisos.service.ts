@@ -91,6 +91,7 @@ export class AvisosService {
     ]);
     return {
       usuarioId,
+      enSistema: true,
       aviso: {
         tipo: { in: tiposPara(permisos) },
         OR: [

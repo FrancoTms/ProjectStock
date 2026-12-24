@@ -7,6 +7,7 @@ import {
 import { compare, hash } from 'bcrypt';
 import { BCRYPT_ROUNDS } from '../auth/auth.service.js';
 import { VerificacionService } from '../auth/verificacion.service.js';
+import { avisarSeguridad } from '../avisos/publicar-aviso.js';
 import { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { ActualizarPerfilDto } from './dto/actualizar-perfil.dto.js';
@@ -75,10 +76,14 @@ export class PerfilService {
     sesionId: string,
     { passwordActual, passwordNueva }: CambiarPasswordDto,
   ) {
-    const { passwordHash, esCompartida } =
+    const { passwordHash, esCompartida, passwordInicial } =
       await this.prisma.usuario.findUniqueOrThrow({
         where: { id: usuarioId },
-        select: { passwordHash: true, esCompartida: true },
+        select: {
+          passwordHash: true,
+          esCompartida: true,
+          passwordInicial: true,
+        },
       });
     if (esCompartida) throw soloElAdministrador();
     // 400 y no 401: un 401 hace que el front cierre la sesión.
@@ -92,19 +97,28 @@ export class PerfilService {
     }
 
     const nuevoHash = await hash(passwordNueva, BCRYPT_ROUNDS);
-    await this.prisma.$transaction([
-      this.prisma.usuario.update({
+    await this.prisma.$transaction(async (tx) => {
+      await tx.usuario.update({
         where: { id: usuarioId },
         // Si era la contraseña inicial, ya definió la suya (HU-01-13).
         data: { passwordHash: nuevoHash, passwordInicial: false },
-      }),
+      });
       // Se cierran las demás sesiones; la de este navegador sigue abierta.
-      this.prisma.sesion.deleteMany({
+      await tx.sesion.deleteMany({
         where: { usuarioId, id: { not: sesionId } },
-      }),
+      });
       // Un enlace de recuperación pedido antes ya no tiene sentido.
-      this.prisma.recuperacionPassword.deleteMany({ where: { usuarioId } }),
-    ]);
+      await tx.recuperacionPassword.deleteMany({ where: { usuarioId } });
+      // Definir la propia en el primer ingreso es un paso obligatorio, no un
+      // cambio que haya que vigilar.
+      if (!passwordInicial) {
+        await avisarSeguridad(tx, usuarioId, {
+          titulo: 'Cambió la contraseña de tu cuenta',
+          mensaje:
+            'Se cambió desde tu perfil. Si no fuiste vos, recuperá tu contraseña desde el inicio de sesión.',
+        });
+      }
+    });
   }
 
   // La cuenta que comparte todo el personal no puede cambiarlo (HU-01-08).

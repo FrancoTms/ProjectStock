@@ -132,8 +132,9 @@ model Usuario {
   invitacionesEnviadas Invitacion[]           @relation("InvitadoPor")
   sucursalActiva       Sucursal?              @relation("SucursalActiva", fields: [sucursalActivaId], references: [id], onDelete: SetNull)
   avisos               AvisoUsuario[]
+  preferenciasAvisos   PreferenciaAviso[]
 
-  @@unique([id, negocioId]) // destino de las FK compuestas de UsuarioSucursal y AvisoUsuario
+  @@unique([id, negocioId]) // destino de las FK compuestas de UsuarioSucursal, AvisoUsuario y PreferenciaAviso
   @@index([negocioId])
   @@map("usuarios")
 }
@@ -343,14 +344,18 @@ model Aviso {
   @@map("avisos")
 }
 
-// Quién recibió cada aviso y cuándo lo leyó.
+// Quién recibió cada aviso, por qué canal y cuándo lo leyó.
 model AvisoUsuario {
-  avisoId    String    @map("aviso_id")
-  usuarioId  String    @map("usuario_id")
-  negocioId  String    @map("negocio_id")
-  recibidoEn DateTime  @default(now()) @map("recibido_en")
+  avisoId        String    @map("aviso_id")
+  usuarioId      String    @map("usuario_id")
+  negocioId      String    @map("negocio_id")
+  recibidoEn     DateTime  @default(now()) @map("recibido_en")
   // null = sin leer.
-  leidoEn    DateTime? @map("leido_en")
+  leidoEn        DateTime? @map("leido_en")
+  // false = lo pidió solo por correo: no aparece en la campana (HU-01-30).
+  enSistema      Boolean   @default(true) @map("en_sistema")
+  // Cuándo hay que mandarlo por correo; null = no va o ya se mandó.
+  enviarCorreoEn DateTime? @map("enviar_correo_en")
 
   // Ambas FK incluyen negocioId: el aviso y el usuario tienen que ser del mismo negocio.
   aviso   Aviso   @relation(fields: [avisoId, negocioId], references: [id, negocioId], onDelete: Cascade)
@@ -359,7 +364,25 @@ model AvisoUsuario {
   @@id([avisoId, usuarioId])
   @@index([usuarioId, recibidoEn])
   @@index([negocioId])
+  @@index([enviarCorreoEn])
   @@map("avisos_usuarios")
+}
+
+// Por qué canales quiere recibir cada usuario un tipo de aviso (HU-01-30). Sin
+// fila rige lo inicial: dentro del sistema sí, por correo no.
+model PreferenciaAviso {
+  usuarioId String  @map("usuario_id")
+  negocioId String  @map("negocio_id")
+  // Código de src/avisos/tipos.ts.
+  tipo      String  @db.VarChar(40)
+  sistema   Boolean
+  correo    Boolean
+
+  usuario Usuario @relation(fields: [usuarioId, negocioId], references: [id, negocioId], onDelete: Cascade)
+
+  @@id([usuarioId, tipo])
+  @@index([negocioId])
+  @@map("preferencias_avisos")
 }
 
 // ─── Planes ────────
