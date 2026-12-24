@@ -5,6 +5,7 @@ import { useRef, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { z } from 'zod'
 import { PreferenciasEmpresa } from '@/components/PreferenciasEmpresa'
+import { TransferirTitularidad } from '@/components/TransferirTitularidad'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Label } from '@/components/ui/label'
@@ -281,6 +282,7 @@ export function EmpresaPage() {
           <Datos datos={datos.data} />
           <PreferenciasEmpresa />
           <Logo />
+          <TransferirTitularidad />
         </>
       )}
     </div>
