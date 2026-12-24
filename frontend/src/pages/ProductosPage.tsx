@@ -65,6 +65,8 @@ function Filtros({
             <option value="">Todos</option>
             <option value="con">Con stock</option>
             <option value="sin">Sin stock</option>
+            <option value="bajo">Bajo</option>
+            <option value="critico">Crítico</option>
           </select>
         </div>
       )}
@@ -120,7 +122,7 @@ const Estado = ({ activo }: { activo: boolean }) =>
 function Fila({ producto, verStock }: { producto: ProductoListado; verStock: boolean }) {
   const formato = useFormato()
   const { precio, variantes, unidadMedida } = producto
-  // null = no la tocó: se abre sola si la búsqueda encontró una variante.
+  // null = no la tocó: se abre sola si los filtros encontraron una variante.
   const [elegida, setElegida] = useState<boolean | null>(null)
   const abierta = elegida ?? variantes.some((v) => v.encontrada)
   const Flecha = abierta ? ChevronDown : ChevronRight
@@ -219,8 +221,7 @@ function BotonNuevo() {
   )
 }
 
-// Listado y búsqueda de productos (HU-02-02). Faltan la marca (HU-02-07) y los
-// niveles de stock bajo y crítico (HU-02-35).
+// Listado y búsqueda de productos (HU-02-02). Falta la marca (HU-02-07).
 export function ProductosPage() {
   const permisos = usePermisos()
   const verStock = permisos.puede('stock.ver')
@@ -326,9 +327,9 @@ export function ProductosPage() {
                   </thead>
                   <tbody>
                     {lista.productos.map((producto) => (
-                      // Con otra búsqueda, las variantes vuelven a abrirse o cerrarse solas.
+                      // Con otros filtros, las variantes vuelven a abrirse o cerrarse solas.
                       <Fila
-                        key={`${producto.id} ${filtros.buscar}`}
+                        key={`${producto.id} ${filtros.stock} ${filtros.buscar}`}
                         producto={producto}
                         verStock={verStock}
                       />

@@ -1,14 +1,15 @@
-import { ChevronDown, ChevronRight, Plus } from 'lucide-react'
-import { useState } from 'react'
+import { ChevronDown, ChevronRight, Pencil, Plus } from 'lucide-react'
+import { Fragment, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { ConPermiso } from '@/components/ConPermiso'
+import { LimitesStock, type ProductoElegido } from '@/components/LimitesStock'
 import { Buscador, FiltroCategoria, Paginas } from '@/components/Listado'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Label } from '@/components/ui/label'
 import { nombreCompleto } from '@/lib/categorias'
 import { ESTILO_SELECT } from '@/lib/estilos'
-import { mensajeDeError } from '@/lib/permisos'
+import { mensajeDeError, usePermisos } from '@/lib/permisos'
 import { formatearCantidad, type UnidadMedida } from '@/lib/productos'
 import {
   aDireccionStock,
@@ -18,11 +19,18 @@ import {
   type Nivel,
   NIVELES,
   type ProductoEnStock,
+  type StockDeSucursal,
   useStock,
 } from '@/lib/stock'
 import { useSucursalActiva } from '@/lib/sucursales'
 
 const SIN_FILTROS: FiltrosStock = { buscar: '', categoria: '', estado: '', pagina: 1 }
+
+// Las de la tabla cuando se ven todas: el formulario ocupa el ancho completo.
+const COLUMNAS = 9
+
+type Sucursal = { id: string; nombre: string }
+type Limites = Pick<ProductoEnStock, 'minimo' | 'maximo'>
 
 const EstadoStock = ({ nivel }: { nivel: Nivel }) => (
   <span
@@ -32,38 +40,84 @@ const EstadoStock = ({ nivel }: { nivel: Nivel }) => (
   </span>
 )
 
-// Cantidad, mínimo y estado. En pantallas chicas el mínimo va debajo de la cantidad.
+// "Remera (M / Rojo)"; un producto simple, solo con su nombre.
+const conVariante = ({ nombre, variante }: ProductoElegido) =>
+  variante ? `${nombre} (${variante})` : nombre
+
+// Cantidad, mínimo, máximo y estado. En pantallas chicas los límites van debajo de la
+// cantidad.
 function CeldasStock({
-  stock: { cantidad, minimo, nivel },
+  stock: { cantidad, minimo, maximo, reponer, nivel },
   unidad,
   alto,
+  conReponer = true,
 }: {
-  stock: { cantidad: string; minimo: string | null; nivel: Nivel }
+  stock: Omit<StockDeSucursal, 'id' | 'nombre'>
   unidad: UnidadMedida
   alto: string
+  // En un total de varias no va: cada una repone lo suyo.
+  conReponer?: boolean
 }) {
-  const textoMinimo = minimo === null ? null : formatearCantidad(minimo, unidad)
+  const limites = [
+    { nombre: 'mínimo', valor: minimo },
+    { nombre: 'máximo', valor: maximo },
+  ].map(({ nombre, valor }) => ({
+    nombre,
+    texto: valor === null ? null : formatearCantidad(valor, unidad),
+  }))
   return (
     <>
       <td className={`${alto} pr-4 text-right tabular-nums`}>
         {formatearCantidad(cantidad, unidad)}
-        {textoMinimo && (
-          <span className="block text-xs text-muted-foreground sm:hidden">
-            mínimo {textoMinimo}
-          </span>
+        {limites.map(
+          ({ nombre, texto }) =>
+            texto && (
+              <span key={nombre} className="block text-xs text-muted-foreground sm:hidden">
+                {nombre} {texto}
+              </span>
+            ),
         )}
       </td>
-      <td className={`hidden ${alto} pr-4 text-right tabular-nums sm:table-cell`}>
-        {textoMinimo ?? <span className="text-muted-foreground">—</span>}
-      </td>
+      {limites.map(({ nombre, texto }) => (
+        <td
+          key={nombre}
+          className={`hidden ${alto} pr-4 text-right tabular-nums sm:table-cell`}
+        >
+          {texto ?? <span className="text-muted-foreground">—</span>}
+        </td>
+      ))}
       <td className={alto}>
         <EstadoStock nivel={nivel} />
+        {conReponer && reponer !== null && (
+          <span className="mt-0.5 block text-xs text-muted-foreground">
+            Reponer {formatearCantidad(reponer, unidad)}
+          </span>
+        )}
       </td>
     </>
   )
 }
 
-function Fila({ producto, estado }: { producto: ProductoEnStock; estado: FiltrosStock['estado'] }) {
+// Para cambiar el mínimo y el máximo de un producto en una sucursal.
+type Edicion = {
+  // La que se ve, si es una sola. null = se ven varias: cada una va en su fila.
+  sucursalActiva: Sucursal | null
+  // En las que puede operar. Vacío = no puede cambiar nada.
+  operables: Sucursal[]
+  elegido: boolean
+  onElegir: () => void
+  onGuardado: (texto: string) => void
+}
+
+function Fila({
+  producto,
+  estado,
+  edicion: { sucursalActiva, operables, elegido, onElegir, onGuardado },
+}: {
+  producto: ProductoEnStock
+  estado: FiltrosStock['estado']
+  edicion: Edicion
+}) {
   const { sucursales, unidadMedida } = producto
   // null = no la tocó: se abre sola si lo que se filtró está en una sucursal y no
   // en el total.
@@ -71,10 +125,62 @@ function Fila({ producto, estado }: { producto: ProductoEnStock; estado: Filtros
   const abierta = elegida ?? (estado !== '' && producto.nivel !== estado)
   const paraReponer = sucursales.filter((s) => s.nivel !== 'normal').length
   const Flecha = abierta ? ChevronDown : ChevronRight
+  // El id de la sucursal con el formulario abierto.
+  const [editando, setEditando] = useState<string | null>(null)
+  const puedeEditar = operables.length > 0
+
+  const celdaEditar = (sucursal: Sucursal | null, alto: string) =>
+    puedeEditar && (
+      <td className={`${alto} text-right`}>
+        {sucursal && operables.some((s) => s.id === sucursal.id) && (
+          <Button
+            size="icon-xs"
+            variant="ghost"
+            title="Definir mínimo y máximo"
+            aria-label={`Definir mínimo y máximo de ${conVariante(producto)} en ${sucursal.nombre}`}
+            aria-expanded={editando === sucursal.id}
+            onClick={() => setEditando(editando === sucursal.id ? null : sucursal.id)}
+          >
+            <Pencil aria-hidden />
+          </Button>
+        )}
+      </td>
+    )
+  const filaFormulario = (sucursal: Sucursal | null, actuales: Limites) =>
+    sucursal &&
+    editando === sucursal.id && (
+      <tr className="bg-muted/40">
+        <td colSpan={COLUMNAS} className="p-3">
+          <LimitesStock
+            productos={[producto]}
+            sucursales={[sucursal]}
+            actuales={actuales}
+            onGuardado={() => {
+              setEditando(null)
+              onGuardado(
+                `Guardamos el mínimo y el máximo de ${conVariante(producto)}${sucursalActiva ? '' : ` en ${sucursal.nombre}`}.`,
+              )
+            }}
+            onCancelar={() => setEditando(null)}
+          />
+        </td>
+      </tr>
+    )
 
   return (
     <>
       <tr className="border-t align-top">
+        {puedeEditar && (
+          <td className="py-3 pr-3">
+            <input
+              type="checkbox"
+              className="mt-0.5 block"
+              aria-label={`Elegir ${conVariante(producto)}`}
+              checked={elegido}
+              onChange={onElegir}
+            />
+          </td>
+        )}
         <td className="py-3 pr-4">
           <span className="font-medium wrap-anywhere">{producto.nombre}</span>
           {producto.variante && (
@@ -110,16 +216,28 @@ function Fila({ producto, estado }: { producto: ProductoEnStock; estado: Filtros
         <td className="hidden py-3 pr-4 wrap-anywhere lg:table-cell">
           {producto.categoria ? nombreCompleto(producto.categoria) : '—'}
         </td>
-        <CeldasStock stock={producto} unidad={unidadMedida} alto="py-3" />
+        <CeldasStock
+          stock={producto}
+          unidad={unidadMedida}
+          alto="py-3"
+          conReponer={!sucursales.length}
+        />
+        {celdaEditar(sucursalActiva, 'py-3')}
       </tr>
+      {filaFormulario(sucursalActiva, producto)}
       {abierta &&
         sucursales.map((sucursal) => (
-          <tr key={sucursal.id} className="bg-muted/40 align-top">
-            <td className="py-2 pr-4 pl-5 wrap-anywhere">{sucursal.nombre}</td>
-            <td className="hidden md:table-cell" />
-            <td className="hidden lg:table-cell" />
-            <CeldasStock stock={sucursal} unidad={unidadMedida} alto="py-2" />
-          </tr>
+          <Fragment key={sucursal.id}>
+            <tr className="bg-muted/40 align-top">
+              {puedeEditar && <td />}
+              <td className="py-2 pr-4 pl-5 wrap-anywhere">{sucursal.nombre}</td>
+              <td className="hidden md:table-cell" />
+              <td className="hidden lg:table-cell" />
+              <CeldasStock stock={sucursal} unidad={unidadMedida} alto="py-2" />
+              {celdaEditar(sucursal, 'py-2')}
+            </tr>
+            {filaFormulario(sucursal, sucursal)}
+          </Fragment>
         ))}
     </>
   )
@@ -136,18 +254,35 @@ function Vacio({ titulo, detalle }: { titulo: string; detalle: string }) {
   )
 }
 
-// Consulta de stock por sucursal (HU-02-23). El mínimo se define con HU-02-35.
+// Consulta de stock por sucursal (HU-02-23), con su mínimo y su máximo (HU-02-35).
 export function InventarioPage() {
   const [params, setParams] = useSearchParams()
   const filtros = leerFiltrosStock(params)
   const stock = useStock(filtros)
   const { data: activa } = useSucursalActiva()
+  const { puede } = usePermisos()
+  const operables = puede('stock.ajustar')
+    ? (activa?.disponibles.filter((s) => !s.soloConsulta) ?? [])
+    : []
+  // Se mantienen al cambiar de página o de filtro, para juntar de varias búsquedas.
+  const [elegidos, setElegidos] = useState<ProductoElegido[]>([])
+  const [aplicando, setAplicando] = useState(false)
+  const [aviso, setAviso] = useState('')
+  const elegir = (productos: ProductoElegido[], si: boolean) => {
+    setAviso('')
+    const ids = new Set(productos.map((p) => p.id))
+    const demas = elegidos.filter((p) => !ids.has(p.id))
+    setElegidos(si ? [...demas, ...productos] : demas)
+    if (!si && !demas.length) setAplicando(false)
+  }
+  const estaElegido = ({ id }: ProductoElegido) => elegidos.some((p) => p.id === id)
   const cambiar = (cambio: Partial<FiltrosStock>) =>
     // Con otro filtro se empieza de nuevo por la primera página.
     setParams(aDireccionStock({ ...filtros, pagina: 1, ...cambio }), { replace: true })
   const inventario = stock.data
   const sinSucursal = activa?.disponibles.length === 0
   const variasSucursales = (activa?.disponibles.length ?? 0) > 1
+  const todosElegidos = !!inventario?.productos.length && inventario.productos.every(estaElegido)
   const verTodas = variasSucursales && !activa?.sucursal
 
   return (
@@ -220,6 +355,50 @@ export function InventarioPage() {
                 </select>
               </div>
             </div>
+            {aviso && (
+              <p role="status" className="text-sm text-muted-foreground">
+                {aviso}
+              </p>
+            )}
+            {elegidos.length > 0 && operables.length > 0 && (
+              <div className="grid gap-3 rounded-lg bg-muted p-3">
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm">
+                  <p className="font-medium">
+                    {elegidos.length === 1
+                      ? '1 producto elegido'
+                      : `${elegidos.length} productos elegidos`}
+                  </p>
+                  {!aplicando && (
+                    <Button size="sm" onClick={() => setAplicando(true)}>
+                      Definir mínimo y máximo
+                    </Button>
+                  )}
+                  <Button size="sm" variant="ghost" onClick={() => elegir(elegidos, false)}>
+                    Quitar selección
+                  </Button>
+                </div>
+                {aplicando && (
+                  <LimitesStock
+                    // Con otra sucursal elegida arriba, empieza de nuevo por esa.
+                    key={activa?.sucursal?.id ?? 'todas'}
+                    productos={elegidos}
+                    sucursales={operables}
+                    elegidasAlAbrir={operables
+                      .filter((s) => !activa?.sucursal || s.id === activa.sucursal.id)
+                      .map((s) => s.id)}
+                    onGuardado={() => {
+                      elegir(elegidos, false)
+                      setAviso(
+                        elegidos.length === 1
+                          ? `Guardamos los cambios de ${conVariante(elegidos[0])}.`
+                          : `Guardamos los cambios de ${elegidos.length} productos.`,
+                      )
+                    }}
+                    onCancelar={() => setAplicando(false)}
+                  />
+                )}
+              </div>
+            )}
             {inventario.total === 0 ? (
               <div role="status" className="grid justify-items-center gap-3 py-8 text-center">
                 <p className="text-muted-foreground">
@@ -239,6 +418,17 @@ export function InventarioPage() {
                 >
                   <thead className="text-left align-bottom text-muted-foreground">
                     <tr>
+                      {operables.length > 0 && (
+                        <th className="w-7 py-2 pr-3">
+                          <input
+                            type="checkbox"
+                            className="mb-0.5 block"
+                            aria-label="Elegir todos los de esta página"
+                            checked={todosElegidos}
+                            onChange={() => elegir(inventario.productos, !todosElegidos)}
+                          />
+                        </th>
+                      )}
                       <th className="py-2 font-normal">Producto</th>
                       <th className="hidden py-2 font-normal md:table-cell">SKU</th>
                       <th className="hidden py-2 font-normal lg:table-cell">Categoría</th>
@@ -248,7 +438,15 @@ export function InventarioPage() {
                       <th className="hidden py-2 pr-4 text-right font-normal sm:table-cell">
                         Mínimo
                       </th>
+                      <th className="hidden py-2 pr-4 text-right font-normal sm:table-cell">
+                        Máximo
+                      </th>
                       <th className="py-2 font-normal">Estado</th>
+                      {operables.length > 0 && (
+                        <th>
+                          <span className="sr-only">Acciones</span>
+                        </th>
+                      )}
                     </tr>
                   </thead>
                   <tbody>
@@ -258,6 +456,13 @@ export function InventarioPage() {
                         key={`${producto.id} ${filtros.estado}`}
                         producto={producto}
                         estado={filtros.estado}
+                        edicion={{
+                          sucursalActiva: activa?.sucursal ?? null,
+                          operables,
+                          elegido: estaElegido(producto),
+                          onElegir: () => elegir([producto], !estaElegido(producto)),
+                          onGuardado: setAviso,
+                        }}
                       />
                     ))}
                   </tbody>

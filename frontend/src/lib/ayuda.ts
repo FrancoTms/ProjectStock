@@ -70,6 +70,13 @@ export const PREGUNTAS: Pregunta[] = [
     permisos: ['stock.ver'],
   },
   {
+    pregunta: '¿Cómo defino el stock mínimo y máximo?',
+    respuesta:
+      'Desde Inventario, con el lápiz de cada producto. Para usar los mismos valores en varios, marcalos y tocá "Definir mínimo y máximo". El mínimo marca cuándo reponer y el máximo, hasta cuánto. Son propios de cada sucursal y de cada talle o color.',
+    enlace: { texto: 'Ir a Inventario', ruta: '/stock' },
+    permisos: ['stock.ver', 'stock.ajustar'],
+  },
+  {
     pregunta: '¿Cómo agrupo los productos por categoría?',
     respuesta:
       'Creá las categorías desde Categorías; cada una puede tener subcategorías, como Remeras dentro de Ropa. Después elegí la de cada producto al cargarlo. Para eliminar una que tiene productos, primero elegís a cuál pasan.',

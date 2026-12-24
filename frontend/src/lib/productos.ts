@@ -38,6 +38,20 @@ export function formatearCantidad(cantidad: string | number, unidad: UnidadMedid
   return `${texto} ${ABREVIATURAS[unidad]}`
 }
 
+// Lee una cantidad escrita a mano: "1,5", "1.500" o "0.5". Como en los importes, un
+// punto seguido de tres cifras separa miles, salvo después de un 0. null = no es válida.
+export function leerCantidad(texto: string): number | null {
+  const limpio = texto.trim()
+  if (/^(\d+|[1-9]\d{0,2}(\.\d{3})+)(,\d{1,3})?$/.test(limpio)) {
+    return Number(limpio.replaceAll('.', '').replace(',', '.'))
+  }
+  return /^(\d+\.\d{1,2}|0\.\d{3})$/.test(limpio) ? Number(limpio) : null
+}
+
+// Para editar una que ya está guardada: "1,5". Sin definir, vacío.
+export const aTextoCantidad = (cantidad: string | null | undefined) =>
+  cantidad ? String(Number(cantidad)).replace('.', ',') : ''
+
 export const ALICUOTAS_IVA = ['0', '2.5', '5', '10.5', '21', '27'] as const
 
 export type NuevoProducto = {
@@ -85,7 +99,7 @@ export type VarianteListada = {
   precioVenta: string
   activo: boolean
   stock: string | null
-  // La encontró la búsqueda a ella, no al producto entero.
+  // La encontraron los filtros a ella, no al producto entero.
   encontrada: boolean
 }
 
@@ -116,7 +130,7 @@ export type ListaProductos = {
 // rige si no se elige otro.
 const OPCIONES = {
   estado: ['activos', 'inactivos', 'todos'],
-  stock: ['', 'con', 'sin'],
+  stock: ['', 'con', 'sin', 'bajo', 'critico'],
   orden: ['nombre', 'precio', 'stock'],
   direccion: ['asc', 'desc'],
 } as const
