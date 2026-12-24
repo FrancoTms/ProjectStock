@@ -82,10 +82,17 @@ Cada empresa elige su moneda y su zona horaria (Empresa → Preferencias):
 
 ## Productos y stock
 El catálogo y los precios son de la empresa; las cantidades, de cada sucursal (tabla `stock`):
-- Cada producto tiene su fila de `stock` en todas las sucursales, aunque esté en 0. Las crean el alta de productos y la de sucursales. Todo lo que cree productos o sucursales en una empresa que ya opera tiene que hacerlo dentro de `conCupo()` y llamar a `abrirStockDeProducto()` o `abrirStockDeSucursal()` (`backend/src/productos/stock-inicial.ts`)
+- Cada producto que se vende tiene su fila de `stock` en todas las sucursales, aunque esté en 0. Las crean el alta de productos y la de sucursales. Todo lo que cree productos o sucursales en una empresa que ya opera tiene que hacerlo dentro de `conCupo()` y llamar a `abrirStockDeProducto()` o `abrirStockDeSucursal()` (`backend/src/productos/stock-inicial.ts`)
 - La unidad de medida define qué cantidades se aceptan: por unidad, enteras; las demás, hasta 3 decimales. En el backend controlalas con `errorDeCantidad()` (`backend/src/productos/unidades.ts`), y en el frontend mostralas con `formatearCantidad()` (`lib/productos.ts`)
 - El costo se ve y se carga solo con el permiso `costos.ver`. No lo incluyas en una respuesta ni en el registro de actividad sin controlarlo
 - Los importes que se escriben a mano se leen con `leerImporte()` (`frontend/src/lib/importes.ts`), que acepta la coma decimal
+
+## Variantes de producto
+Talles, colores u otras (HU-02-17). Son opcionales y dependen de la función `PRODUCTOS_AVANZADOS` del plan:
+- Cada variante es una fila más de `productos`, con su SKU, sus códigos de barras, su precio y su stock. Los movimientos, las ventas y las compras apuntan a la variante igual que a un producto simple
+- El producto que las agrupa (`conVariantes`) no se vende ni tiene stock. Donde se elija qué vender, ajustar o contar, filtrá `conVariantes: false`; en un listado agrupado, filtrá `productoPadreId: null` y sumá el stock de sus `variantes`
+- Mostrala con su nombre y sus valores: `nombre` + `variante` ("Remera (M / Rojo)")
+- La variante repite el nombre, la unidad, el costo y el IVA del producto que la agrupa: si se editan ahí, hay que actualizarlas en la misma transacción. El precio, solo en las que tienen `precioPropio` en `false`. Desactivar el producto desactiva también sus variantes
 
 ## Avisos
 La campana de la barra superior muestra los avisos del sistema. Para avisar algo desde un módulo:

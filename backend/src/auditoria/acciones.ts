@@ -110,6 +110,7 @@ export const CAMPOS = {
   // El costo no va: el registro lo puede leer quien no tiene permiso para verlo.
   precioVenta: 'Precio de venta',
   alicuotaIva: 'Alícuota de IVA',
+  variantes: 'Variantes',
   titular: 'Dueño',
   plan: 'Plan',
   cuentasDesactivadas: 'Cuentas desactivadas',
