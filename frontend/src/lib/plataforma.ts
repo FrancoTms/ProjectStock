@@ -74,7 +74,10 @@ export type EmpresaCliente = {
   cuit: string | null
   estado: EstadoEmpresa
   creadoEn: string
-  plan: ResumenPlan | null
+  // El precio del plan es el que se ofrece hoy: rige al renovar (HU-01-45).
+  plan: (ResumenPlan & { precioMensual: string | null }) | null
+  // Lo que paga la empresa hasta entonces. null = a definir.
+  precioMensual: string | null
   planSolicitado: ResumenPlan | null
   solicitadoEn: string | null
   // Los vencimientos se muestran con la fecha de la empresa.

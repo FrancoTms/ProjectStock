@@ -9,6 +9,7 @@ export type Plan = {
   precioMensual: string | null
   usuariosDescripcion: string
   caracteristicas: { titulo: string; valor: string }[]
+  orden: number
 }
 
 export type PlanElegido = { plan: { codigo: string; nombre: string } | null }
@@ -16,7 +17,8 @@ export type PlanElegido = { plan: { codigo: string; nombre: string } | null }
 const pesos = new Intl.NumberFormat('es-AR', {
   style: 'currency',
   currency: 'ARS',
-  maximumFractionDigits: 0,
+  // Los centavos se muestran solo si tiene.
+  trailingZeroDisplay: 'stripIfInteger',
 })
 
 export const formatearPrecio = (precio: string | null) =>

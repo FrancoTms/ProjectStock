@@ -6,7 +6,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { formatearFecha } from '@/lib/fechas'
 import { crearFormato } from '@/lib/formato'
-import { usePlanes } from '@/lib/planes'
+import { usePlanesPlataforma } from '@/lib/planes-plataforma'
 import {
   type EmpresaCliente,
   ESTADOS,
@@ -50,7 +50,7 @@ export function EmpresasClientesPage() {
   const [plan, setPlan] = useState('')
   const filtros = { buscar: useDeferredValue(buscar.trim()), estado, plan }
   const empresas = useEmpresasClientes(filtros)
-  const planes = usePlanes()
+  const planes = usePlanesPlataforma()
 
   return (
     <Card>
@@ -98,7 +98,7 @@ export function EmpresasClientesPage() {
               onChange={(e) => setPlan(e.target.value)}
             >
               <option value="">Todos</option>
-              {planes.data?.map((p) => (
+              {planes.data?.planes.map((p) => (
                 <option key={p.codigo} value={p.codigo}>
                   {p.nombre}
                 </option>
