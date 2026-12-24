@@ -1,5 +1,5 @@
 import type { Prisma } from '../generated/prisma/client.js';
-import { CANALES_INICIALES, TIPOS_DE_AVISO, type TipoAviso } from './tipos.js';
+import { TIPOS_DE_AVISO, type TipoAviso } from './tipos.js';
 
 type Textos = { titulo: string; mensaje: string };
 
@@ -23,7 +23,7 @@ export async function publicarAviso(
   negocioId: string,
   { tipo, titulo, mensaje, sucursalId, excepto }: NuevoAviso,
 ) {
-  const { permiso } = TIPOS_DE_AVISO[tipo];
+  const { permiso, canales } = TIPOS_DE_AVISO[tipo];
   const usuarios = await tx.usuario.findMany({
     where: {
       negocioId,
@@ -56,7 +56,7 @@ export async function publicarAviso(
     { negocioId, sucursalId, tipo, titulo, mensaje },
     usuarios.map(({ id, preferenciasAvisos: [elegidos] }) => ({
       usuarioId: id,
-      ...(elegidos ?? CANALES_INICIALES),
+      ...(elegidos ?? canales),
     })),
   );
 }

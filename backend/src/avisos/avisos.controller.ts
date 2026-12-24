@@ -9,6 +9,7 @@ import {
   Query,
 } from '@nestjs/common';
 import { EmpresaActual } from '../auth/empresa-actual.decorator.js';
+import { EnModoConsulta } from '../auth/en-modo-consulta.decorator.js';
 import { NoRenuevaSesion } from '../auth/no-renueva-sesion.decorator.js';
 import { SesionActual } from '../auth/sesion-actual.decorator.js';
 import type { SesionActiva } from '../auth/sesiones.service.js';
@@ -21,6 +22,7 @@ import { PreferenciasAvisosService } from './preferencias-avisos.service.js';
 const idAviso = new ParseUUIDPipe({ errorHttpStatusCode: 404 });
 
 // Centro de notificaciones (HU-01-29). Cada uno ve y marca solo los suyos.
+@EnModoConsulta()
 @Controller('avisos')
 export class AvisosController {
   constructor(

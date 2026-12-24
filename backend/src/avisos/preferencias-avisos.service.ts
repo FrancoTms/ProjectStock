@@ -6,7 +6,7 @@ import {
 import { PermisosService } from '../permisos/permisos.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type { GuardarPreferenciaDto } from './dto/guardar-preferencia.dto.js';
-import { CANALES_INICIALES, TIPOS_DE_AVISO, tiposPara } from './tipos.js';
+import { TIPOS_DE_AVISO, tiposPara } from './tipos.js';
 
 // Qué avisos recibe cada usuario y por qué canal (HU-01-30). Se miran al publicar
 // cada aviso: un cambio vale para los siguientes y no toca los que ya llegaron.
@@ -27,10 +27,11 @@ export class PreferenciasAvisosService {
       }),
     ]);
     return tipos.map((tipo) => {
-      const { nombre, descripcion, obligatorio } = TIPOS_DE_AVISO[tipo];
+      const { nombre, descripcion, obligatorio, canales } =
+        TIPOS_DE_AVISO[tipo];
       const { sistema, correo } = obligatorio
-        ? { sistema: true, correo: true }
-        : (guardadas.find((p) => p.tipo === tipo) ?? CANALES_INICIALES);
+        ? canales
+        : (guardadas.find((p) => p.tipo === tipo) ?? canales);
       return { tipo, nombre, descripcion, obligatorio, sistema, correo };
     });
   }

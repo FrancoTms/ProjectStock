@@ -4,6 +4,17 @@ import { api } from '@/lib/api'
 
 type ResumenPlan = { codigo: string; nombre: string }
 
+// Vencimiento de la suscripción (HU-01-43). EN_GRACIA: venció, pero sigue con el
+// servicio completo. VENCIDO: modo consulta, no se registran operaciones.
+export type Vencimiento = {
+  situacion: 'AL_DIA' | 'POR_VENCER' | 'EN_GRACIA' | 'VENCIDO'
+  // null = sin vencimiento.
+  venceEn: string | null
+  graciaHasta: string | null
+  // Días que faltan; negativo = ya venció.
+  dias: number | null
+}
+
 export type Empresa = {
   id: string
   nombre: string
@@ -12,9 +23,9 @@ export type Empresa = {
   zonaHoraria: string
   stockNegativo: 'NO_PERMITIR' | 'PERMITIR_CON_AVISO'
   suscripcion: {
-    estado: 'ACTIVA' | 'SUSPENDIDA' | 'VENCIDA'
     plan: ResumenPlan
     planSolicitado: ResumenPlan | null
+    vencimiento: Vencimiento
   } | null
 }
 

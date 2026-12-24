@@ -11,6 +11,7 @@ import { hashToken } from '../auth/token-enlace.js';
 import { publicarAviso } from '../avisos/publicar-aviso.js';
 import { Prisma } from '../generated/prisma/client.js';
 import { ControlPlanService } from '../planes/control-plan.service.js';
+import { enModoConsulta } from '../planes/vencimiento.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { cupos } from '../usuarios/usuarios.service.js';
 import { AceptarConCuentaNuevaDto } from './dto/aceptar-invitacion.dto.js';
@@ -22,7 +23,14 @@ const DATOS_INVITACION = {
   tokenHash: true,
   estado: true,
   expiraEn: true,
-  negocio: { select: { nombre: true, estado: true } },
+  negocio: {
+    select: {
+      nombre: true,
+      estado: true,
+      zonaHoraria: true,
+      suscripcion: { select: { venceEn: true } },
+    },
+  },
   rol: {
     select: { id: true, nombre: true, clave: true, esAdministrador: true },
   },
@@ -252,6 +260,13 @@ export class AceptacionService {
       throw accesoRechazado(
         'EMPRESA_NO_DISPONIBLE',
         `${negocio.nombre} no está activa en StockAI. Contactá al administrador.`,
+      );
+    }
+    // Con el plan vencido la empresa no puede sumar usuarios (HU-01-43).
+    if (enModoConsulta(negocio.suscripcion?.venceEn, negocio.zonaHoraria)) {
+      throw accesoRechazado(
+        'EMPRESA_NO_DISPONIBLE',
+        `Por ahora ${negocio.nombre} no puede sumar usuarios. Contactá al administrador.`,
       );
     }
     const vigente = { ...invitacion, rol };

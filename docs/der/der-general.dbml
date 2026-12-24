@@ -31,6 +31,7 @@ Enum tipo_evento_empresa {
   SUSPENSION
   REACTIVACION
   CAMBIO_PLAN
+  PAGO
 }
 
 Table eventos_empresa {
@@ -41,8 +42,9 @@ Table eventos_empresa {
   motivo varchar(300)
   plan_anterior_id varchar [ref: > planes.id]
   plan_nuevo_id varchar [ref: > planes.id]
+  vence_en datetime [note: 'hasta cuándo quedó pago el plan, en un PAGO (HU-01-43)']
   creado_en datetime
-  Note: 'Suspensiones, reactivaciones y cambios de plan hechos desde el panel de StockAI (HU-01-36)'
+  Note: 'Suspensiones, reactivaciones, cambios de plan y pagos registrados desde el panel de StockAI (HU-01-36)'
 }
 
 // ═══════════════ 1. ADMINISTRACIÓN ═══════════════
@@ -176,9 +178,10 @@ Table suscripciones {
   baja_aplica_en datetime [note: 'fin del período: ahí se aplica la baja']
   baja_conserva_usuarios json [note: 'cuentas que siguen además del Dueño']
   baja_conserva_sucursales json [note: 'sucursales que se siguen operando además de la principal']
-  estado varchar [not null, default: 'ACTIVA', note: 'ACTIVA, SUSPENDIDA o VENCIDA']
+  estado varchar [not null, default: 'ACTIVA', note: 'VENCIDA no se guarda: sale de vence_en más 5 días de gracia']
   inicia_en datetime [not null]
-  vence_en datetime [note: 'null = sin vencimiento (HU-01-43)']
+  vence_en datetime [note: 'último instante pago; null = sin vencimiento (HU-01-43)']
+  aviso_vencimiento varchar(20) [note: 'último aviso del período: SEMANA, DIA, GRACIA o CONSULTA']
   creado_en datetime
   actualizado_en datetime
   Note: 'HU-01-09: la empresa arranca en Básico'

@@ -1,6 +1,6 @@
 // Primer día del mes siguiente a las 00:00 en la zona horaria de la empresa.
-// Es cuando se aplica una baja de plan mientras la suscripción no tenga
-// vencimiento (hoy el cobro es manual: HU-01-43 y HU-01-44 lo cambian).
+// Es cuando se aplica una baja de plan si la suscripción no tiene vencimiento:
+// todavía no se registró ningún pago (HU-01-43).
 export function inicioDelMesSiguiente(zonaHoraria: string, ahora = new Date()) {
   const partes = new Intl.DateTimeFormat('en-US', {
     timeZone: zonaHoraria,
@@ -16,7 +16,7 @@ export function inicioDelMesSiguiente(zonaHoraria: string, ahora = new Date()) {
 }
 
 // Cuántos milisegundos está la zona adelantada respecto de UTC en ese momento.
-function desfase(zonaHoraria: string, momento: Date) {
+export function desfase(zonaHoraria: string, momento: Date) {
   const nombre = new Intl.DateTimeFormat('en-US', {
     timeZone: zonaHoraria,
     timeZoneName: 'longOffset',

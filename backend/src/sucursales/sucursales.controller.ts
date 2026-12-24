@@ -9,6 +9,7 @@ import {
   Put,
 } from '@nestjs/common';
 import { EmpresaActual } from '../auth/empresa-actual.decorator.js';
+import { EnModoConsulta } from '../auth/en-modo-consulta.decorator.js';
 import { SesionActual } from '../auth/sesion-actual.decorator.js';
 import type { SesionActiva } from '../auth/sesiones.service.js';
 import { RequierePermiso } from '../permisos/requiere-permiso.decorator.js';
@@ -44,6 +45,8 @@ export class SucursalesController {
     return this.acceso.activa(sesion.usuario.id);
   }
 
+  // Con el plan vencido también: solo cambia qué se consulta.
+  @EnModoConsulta()
   @Put('activa')
   elegir(
     @SesionActual() sesion: SesionActiva,

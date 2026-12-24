@@ -1,6 +1,7 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
+import { enModoConsulta } from '../planes/vencimiento.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { describirDispositivo } from './dispositivo.js';
 
@@ -76,7 +77,13 @@ export class SesionesService {
             esCompartida: true,
             passwordInicial: true,
             emailVerificado: true,
-            negocio: { select: { estado: true } },
+            negocio: {
+              select: {
+                estado: true,
+                zonaHoraria: true,
+                suscripcion: { select: { venceEn: true } },
+              },
+            },
           },
         },
       },
@@ -123,6 +130,11 @@ export class SesionesService {
         emailVerificado,
         // Se lee en cada pedido: una suspensión rige de inmediato (HU-01-36).
         estadoEmpresa: negocio?.estado ?? null,
+        // Igual con el plan vencido: al registrar el pago vuelve a operar en el
+        // siguiente pedido (HU-01-43).
+        soloConsulta:
+          !!negocio &&
+          enModoConsulta(negocio.suscripcion?.venceEn, negocio.zonaHoraria),
       },
     };
   }

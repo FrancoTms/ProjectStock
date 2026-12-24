@@ -5,6 +5,7 @@ import {
   Injectable,
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
+import { PERMITE_EN_CONSULTA } from './en-modo-consulta.decorator.js';
 import { ES_PUBLICA } from './publica.decorator.js';
 import type { RequestConSesion } from './sesion-actual.decorator.js';
 import { PERMITE_SIN_EMPRESA } from './sin-empresa.decorator.js';
@@ -30,6 +31,18 @@ export const empresaSuspendida = (estado: string) =>
         : 'Tu empresa está suspendida. Comunicate con StockAI para reactivarla.',
   });
 
+// Terminó la gracia y no se renovó: se consulta, pero no se opera (HU-01-43).
+export const planVencido = () =>
+  new ForbiddenException({
+    statusCode: 403,
+    error: 'Forbidden',
+    codigo: 'PLAN_VENCIDO',
+    message:
+      'El plan de tu empresa está vencido: podés consultar la información, pero no hacer cambios. Para renovarlo, comunicate con StockAI.',
+  });
+
+const LECTURAS = ['GET', 'HEAD', 'OPTIONS'];
+
 @Injectable()
 export class EmpresaGuard implements CanActivate {
   constructor(private readonly reflector: Reflector) {}
@@ -42,11 +55,20 @@ export class EmpresaGuard implements CanActivate {
     ) {
       return true;
     }
-    const { sesion } = context.switchToHttp().getRequest<RequestConSesion>();
+    const { sesion, method } = context
+      .switchToHttp()
+      .getRequest<RequestConSesion>();
     if (!sesion.usuario.negocioId) throw sinEmpresa();
-    const { estadoEmpresa } = sesion.usuario;
+    const { estadoEmpresa, soloConsulta } = sesion.usuario;
     if (estadoEmpresa && estadoEmpresa !== 'ACTIVO') {
       throw empresaSuspendida(estadoEmpresa);
+    }
+    if (
+      soloConsulta &&
+      !LECTURAS.includes(method) &&
+      !this.reflector.getAllAndOverride<boolean>(PERMITE_EN_CONSULTA, destino)
+    ) {
+      throw planVencido();
     }
     return true;
   }

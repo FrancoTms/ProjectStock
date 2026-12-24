@@ -84,10 +84,16 @@ Cada empresa elige su moneda y su zona horaria (Empresa → Preferencias):
 La campana de la barra superior muestra los avisos del sistema. Para avisar algo desde un módulo:
 - Agregá el tipo en `backend/src/avisos/tipos.ts`, con el nombre y la descripción que se ven en las preferencias, el permiso que hace falta para recibirlo y la pantalla que abre. No lleva migración
 - Emitilo con `publicarAviso(tx, negocioId, { ... })`, con el mismo `tx` de la operación. Si es de una sucursal, pasá `sucursalId` y solo lo recibe quien trabaja en ella
-- Cada usuario elige qué tipos recibe y por qué canal (Mi perfil → Avisos). `publicarAviso()` ya lo respeta. Si no eligió nada, le llega dentro del sistema y no por correo
+- Cada usuario elige qué tipos recibe y por qué canal (Mi perfil → Avisos). `publicarAviso()` ya lo respeta. Si no eligió nada, rigen los `canales` del tipo: casi todos llegan solo dentro del sistema
 - El correo sale solo, hasta 30 segundos después de guardada la operación. No lo mandes aparte
 - Lo que afecta la seguridad de una cuenta va con `avisarSeguridad(tx, usuarioId, { ... })`: llega siempre, por los dos canales
 - Una consulta que el frontend repite sola lleva `@NoRenuevaSesion()`: si no, la sesión nunca vence por inactividad
+
+## Vencimiento del plan
+StockAI registra cada pago desde su panel, con la fecha hasta la que cubre. Hasta el primer pago, la empresa no tiene vencimiento:
+- El backend avisa al Dueño 7 días y 1 día antes, y le da 5 días de gracia (`backend/src/planes/vencimiento.ts`). No hace falta configurar ninguna tarea: corre sola con el backend
+- Después de la gracia, la empresa queda en modo consulta: se rechaza todo pedido que no sea `GET`. En un módulo nuevo no hay que hacer nada
+- Si una ruta que solo consulta o exporta va por `POST`, marcala con `@EnModoConsulta()`
 
 ## Problemas comunes
 - **No aparecen planes para elegir**: las migraciones crean las tablas vacías. Corré `npx prisma db seed` desde `backend/`.

@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { api } from '@/lib/api'
+import type { Vencimiento } from '@/lib/empresa'
 
 type PlanResumen = {
   codigo: string
@@ -16,6 +17,7 @@ export type MiPlan = {
   estado: 'ACTIVA' | 'SUSPENDIDA' | 'VENCIDA'
   iniciaEn: string
   venceEn: string | null
+  vencimiento: Vencimiento
   plan: PlanResumen
   solicitud: { plan: PlanResumen; solicitadoEn: string } | null
   // Baja a un plan inferior pendiente (HU-01-42).
@@ -34,7 +36,8 @@ export const useMiPlan = () =>
 // null = sin límite.
 export type VistaPreviaBaja = {
   plan: { codigo: string; nombre: string; precioMensual: string | null }
-  aplicaEn: string
+  // null = el período pagado ya terminó: se aplica al confirmar.
+  aplicaEn: string | null
   funcionesQuePierde: string[]
   cuentaCompartida: boolean
   usuarios: {

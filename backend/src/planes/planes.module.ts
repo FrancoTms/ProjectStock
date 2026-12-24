@@ -6,6 +6,7 @@ import { MiPlanController } from './mi-plan.controller.js';
 import { MiPlanService } from './mi-plan.service.js';
 import { PlanesController } from './planes.controller.js';
 import { PlanesService } from './planes.service.js';
+import { VencimientoPlanService } from './vencimiento-plan.service.js';
 
 @Module({
   imports: [CorreoModule],
@@ -15,6 +16,7 @@ import { PlanesService } from './planes.service.js';
     ControlPlanService,
     MiPlanService,
     BajaPlanService,
+    VencimientoPlanService,
   ],
   exports: [PlanesService, ControlPlanService, BajaPlanService],
 })

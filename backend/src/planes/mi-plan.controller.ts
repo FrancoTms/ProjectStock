@@ -1,5 +1,6 @@
 import { Body, Controller, Delete, Get, Put, Query } from '@nestjs/common';
 import { EmpresaActual } from '../auth/empresa-actual.decorator.js';
+import { EnModoConsulta } from '../auth/en-modo-consulta.decorator.js';
 import { RequierePermiso } from '../permisos/requiere-permiso.decorator.js';
 import { BajaPlanService } from './baja-plan.service.js';
 import { BajarPlanDto } from './dto/bajar-plan.dto.js';
@@ -7,7 +8,9 @@ import { SolicitarPlanDto } from './dto/solicitar-plan.dto.js';
 import { MiPlanService } from './mi-plan.service.js';
 
 // Plan de la empresa: solo quien puede gestionarlo (el Dueño) ve precios y
-// pide cambios (HU-01-40, HU-01-41 y HU-01-42).
+// pide cambios (HU-01-40, HU-01-41 y HU-01-42). También con el plan vencido: es
+// lo que hace falta para renovarlo.
+@EnModoConsulta()
 @RequierePermiso('plan.gestionar')
 @Controller('plan')
 export class MiPlanController {

@@ -158,6 +158,24 @@ describe('Cambio a un plan inferior (e2e)', () => {
     await como(dueno).get('/plan/baja?plan=COMPLETO').expect(400);
   });
 
+  it('con el período pagado ya terminado, la baja se aplica al confirmar', async () => {
+    await prisma.suscripcion.update({
+      where: { negocioId },
+      data: { venceEn: new Date(Date.now() - 1000) },
+    });
+    let res = await como(dueno).get('/plan/baja?plan=INTERMEDIO').expect(200);
+    expect(res.body.aplicaEn).toBeNull();
+    res = await como(dueno)
+      .put('/plan/baja')
+      .send({ plan: 'INTERMEDIO', usuarios: [ids.empleado] })
+      .expect(200);
+    expect(res.body).toMatchObject({
+      plan: { codigo: 'INTERMEDIO' },
+      baja: null,
+    });
+    expect((await usuario(ids.admin)).activo).toBe(false);
+  });
+
   it('valida lo que se conserva según el plan nuevo', async () => {
     const baja = (datos: object) =>
       como(dueno)

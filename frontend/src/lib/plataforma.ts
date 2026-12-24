@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import axios, { isAxiosError } from 'axios'
 import { useSyncExternalStore } from 'react'
+import type { Vencimiento } from '@/lib/empresa'
 
 // Sesión del panel interno de StockAI (HU-01-35). Va aparte de la sesión de
 // las empresas: se puede tener abierta una de cada una.
@@ -76,18 +77,23 @@ export type EmpresaCliente = {
   plan: ResumenPlan | null
   planSolicitado: ResumenPlan | null
   solicitadoEn: string | null
+  // Los vencimientos se muestran con la fecha de la empresa.
+  zonaHoraria: string
+  vencimiento: Vencimiento
   usuarios: number
   ultimoAcceso: string | null
 }
 
 export type EventoEmpresa = {
   id: string
-  tipo: 'SUSPENSION' | 'REACTIVACION' | 'CAMBIO_PLAN'
+  tipo: 'SUSPENSION' | 'REACTIVACION' | 'CAMBIO_PLAN' | 'PAGO'
   motivo: string | null
   creadoEn: string
   responsable: string
   planAnterior: ResumenPlan | null
   planNuevo: ResumenPlan | null
+  // Hasta cuándo quedó pago el plan, en un PAGO.
+  venceEn: string | null
 }
 
 export type DetalleEmpresa = EmpresaCliente & {
@@ -95,6 +101,8 @@ export type DetalleEmpresa = EmpresaCliente & {
   telefono: string | null
   dueno: { nombre: string; email: string } | null
   sucursales: number
+  // Sugerencia para el próximo pago, sin hora: "2027-01-31".
+  proximoVencimiento: string
   historial: EventoEmpresa[]
 }
 
@@ -104,6 +112,13 @@ export const ESTADOS: Record<EstadoEmpresa, string> = {
   ACTIVO: 'Activa',
   SUSPENDIDO: 'Suspendida',
   BAJA: 'De baja',
+}
+
+export const SITUACIONES: Record<Vencimiento['situacion'], string> = {
+  AL_DIA: 'Al día',
+  POR_VENCER: 'Por vencer',
+  EN_GRACIA: 'En gracia',
+  VENCIDO: 'Modo consulta',
 }
 
 export const useEmpresasClientes = (filtros: FiltrosEmpresas) =>

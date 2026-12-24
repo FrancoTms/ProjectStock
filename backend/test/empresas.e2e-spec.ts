@@ -100,9 +100,14 @@ describe('Creación de empresa (e2e)', () => {
       zonaHoraria: 'America/Argentina/Buenos_Aires',
       stockNegativo: 'NO_PERMITIR',
       suscripcion: {
-        estado: 'ACTIVA',
         plan: { codigo: 'BASICO', nombre: 'Básico' },
         planSolicitado: null,
+        vencimiento: {
+          situacion: 'AL_DIA',
+          venceEn: null,
+          graciaHasta: null,
+          dias: null,
+        },
       },
     });
 
@@ -134,9 +139,9 @@ describe('Creación de empresa (e2e)', () => {
     }).expect(201);
 
     expect(res.body.suscripcion).toEqual({
-      estado: 'ACTIVA',
       plan: { codigo: 'BASICO', nombre: 'Básico' },
       planSolicitado: { codigo: 'COMPLETO', nombre: 'Completo' },
+      vencimiento: expect.objectContaining({ situacion: 'AL_DIA' }),
     });
   });
 

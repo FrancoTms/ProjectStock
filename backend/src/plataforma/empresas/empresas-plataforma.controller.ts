@@ -13,6 +13,7 @@ import { Plataforma, SesionPlataformaActual } from '../plataforma.decorator.js';
 import type { SesionPlataformaActiva } from '../sesiones-plataforma.service.js';
 import { CambiarPlanDto } from './dto/cambiar-plan.dto.js';
 import { ListarEmpresasDto } from './dto/listar-empresas.dto.js';
+import { RegistrarPagoDto } from './dto/registrar-pago.dto.js';
 import { SuspenderEmpresaDto } from './dto/suspender-empresa.dto.js';
 import { EmpresasPlataformaService } from './empresas-plataforma.service.js';
 
@@ -56,5 +57,14 @@ export class EmpresasPlataformaController {
     @Body() { plan }: CambiarPlanDto,
   ) {
     return this.empresas.cambiarPlan(id, sesion.admin.id, plan);
+  }
+
+  @Post(':id/pagos')
+  registrarPago(
+    @Param('id', ParseUUIDPipe) id: string,
+    @SesionPlataformaActual() sesion: SesionPlataformaActiva,
+    @Body() dto: RegistrarPagoDto,
+  ) {
+    return this.empresas.registrarPago(id, sesion.admin.id, dto);
   }
 }
