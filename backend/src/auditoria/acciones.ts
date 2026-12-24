@@ -74,6 +74,16 @@ export const ACCIONES = {
     nombre: 'Cambió la sucursal principal',
   },
   'producto.crear': { modulo: 'PRODUCTOS', nombre: 'Creó un producto' },
+  'categoria.crear': { modulo: 'PRODUCTOS', nombre: 'Creó una categoría' },
+  'categoria.editar': { modulo: 'PRODUCTOS', nombre: 'Editó una categoría' },
+  'categoria.eliminar': {
+    modulo: 'PRODUCTOS',
+    nombre: 'Eliminó una categoría',
+  },
+  'categoria.mover_productos': {
+    modulo: 'PRODUCTOS',
+    nombre: 'Pasó los productos de una categoría a otra',
+  },
 } as const satisfies Record<string, DatosAccion>;
 
 export type Accion = keyof typeof ACCIONES;
@@ -107,6 +117,9 @@ export const CAMPOS = {
   sku: 'SKU',
   codigoBarras: 'Código de barras',
   unidadMedida: 'Unidad de medida',
+  categoria: 'Categoría',
+  categoriaPadre: 'Categoría principal',
+  productosMovidos: 'Productos que cambiaron de categoría',
   // El costo no va: el registro lo puede leer quien no tiene permiso para verlo.
   precioVenta: 'Precio de venta',
   alicuotaIva: 'Alícuota de IVA',

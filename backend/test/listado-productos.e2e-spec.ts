@@ -186,6 +186,7 @@ describe('Listado de productos (e2e)', () => {
         sku: 'P-00001',
         unidadMedida: 'UNIDAD',
         activo: true,
+        categoria: null,
         precio: { desde: '2500.5', hasta: '2500.5' },
         stock: '12',
         variantes: [],

@@ -5,6 +5,10 @@ import {
   Injectable,
 } from '@nestjs/common';
 import { registrarActividad } from '../auditoria/registrar-actividad.js';
+import {
+  buscarCategoria,
+  nombreCompletoCategoria,
+} from '../categorias/categorias.js';
 import { Prisma } from '../generated/prisma/client.js';
 import { PermisosService } from '../permisos/permisos.service.js';
 import { ControlPlanService } from '../planes/control-plan.service.js';
@@ -28,6 +32,7 @@ const DATOS_PRODUCTO = {
   precioVenta: true,
   alicuotaIva: true,
   activo: true,
+  categoriaId: true,
   creadoEn: true,
 } satisfies Prisma.ProductoSelect;
 
@@ -115,6 +120,9 @@ export class ProductosService {
     return this.control.conCupo(negocioId, [], async (tx) => {
       await this.exigirSkusLibres(tx, skus);
       await this.exigirCodigosLibres(tx, codigos);
+      const categoria = datos.categoriaId
+        ? await buscarCategoria(tx, datos.categoriaId)
+        : null;
       const sku = skuElegido ?? (await this.siguienteSku(tx, negocioId));
 
       const producto = await tx.producto.create({
@@ -147,6 +155,7 @@ export class ProductosService {
           sku,
           codigoBarras,
           unidadMedida: producto.unidadMedida,
+          categoria: categoria && nombreCompletoCategoria(categoria),
           precioVenta: Number(producto.precioVenta),
           alicuotaIva: producto.alicuotaIva && Number(producto.alicuotaIva),
           variantes: creadas.map((v) => v.variante),

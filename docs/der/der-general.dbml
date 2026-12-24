@@ -341,8 +341,13 @@ Table auditoria {
 Table categorias {
   id varchar [pk]
   negocio_id varchar [not null, ref: > negocios.id]
-  nombre varchar [not null]
-  categoria_padre_id varchar [ref: > categorias.id, note: 'subcategorías']
+  nombre varchar(60) [not null, note: 'no se repite en el mismo nivel: se controla al guardar']
+  categoria_padre_id varchar [ref: > categorias.id, note: 'null = principal. 2 niveles como máximo. FK compuesta con negocio_id']
+  creado_en datetime
+  actualizado_en datetime
+  indexes {
+    (negocio_id, nombre)
+  }
 }
 
 Enum unidad_medida {
@@ -357,7 +362,7 @@ Enum unidad_medida {
 Table productos {
   id varchar [pk]
   negocio_id varchar [not null, ref: > negocios.id]
-  categoria_id varchar [ref: > categorias.id, note: 'se agrega con HU-02-06']
+  categoria_id varchar [ref: > categorias.id, note: 'null = sin categoría. En las variantes va siempre null. FK compuesta con negocio_id']
   proveedor_principal_id varchar [ref: > proveedores.id, note: 'se agrega con MOD-03']
   sku varchar(50) [not null, note: 'si queda vacío en el alta se genera: P-00001']
   nombre varchar(150) [not null]

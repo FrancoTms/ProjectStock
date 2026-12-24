@@ -52,6 +52,7 @@ model Negocio {
   avisos       Aviso[]
   actividad    Auditoria[]
   productos    Producto[]
+  categorias   Categoria[]
 
   @@map("negocios")
 }
@@ -434,6 +435,29 @@ enum UnidadMedida {
   METRO
 }
 
+// Dos niveles como máximo: categoría y subcategoría (HU-02-06). Que no se repita el
+// nombre en un mismo nivel se controla al guardar: un índice único no alcanza,
+// porque en las principales categoriaPadreId es null.
+model Categoria {
+  id               String   @id @default(uuid())
+  negocioId        String   @map("negocio_id")
+  nombre           String   @db.VarChar(60)
+  // null = es una categoría principal.
+  categoriaPadreId String?  @map("categoria_padre_id")
+  creadoEn         DateTime @default(now()) @map("creado_en")
+  actualizadoEn    DateTime @updatedAt @map("actualizado_en")
+
+  negocio        Negocio     @relation(fields: [negocioId], references: [id], onDelete: Cascade)
+  // Con subcategorías o productos no se puede borrar. Las FK incluyen negocioId.
+  categoriaPadre Categoria?  @relation("Subcategorias", fields: [categoriaPadreId, negocioId], references: [id, negocioId], onDelete: Restrict)
+  subcategorias  Categoria[] @relation("Subcategorias")
+  productos      Producto[]
+
+  @@unique([id, negocioId]) // destino de las FK compuestas
+  @@index([negocioId, nombre])
+  @@map("categorias")
+}
+
 // El catálogo es de la empresa; las cantidades son de cada sucursal (Stock).
 model Producto {
   id            String       @id @default(uuid())
@@ -449,6 +473,8 @@ model Producto {
   precioVenta   Decimal      @map("precio_venta") @db.Decimal(12, 2)
   // Porcentaje; null = sin indicar.
   alicuotaIva   Decimal?     @map("alicuota_iva") @db.Decimal(5, 2)
+  // null = sin categoría. En las variantes va siempre null: vale la del que las agrupa.
+  categoriaId   String?      @map("categoria_id")
   activo        Boolean      @default(true)
   // true = agrupa variantes (HU-02-17): se venden y se cuentan ellas, así que no
   // tiene stock ni códigos de barras propios.
@@ -469,6 +495,7 @@ model Producto {
   // La FK incluye negocioId: el producto que agrupa tiene que ser del mismo negocio.
   productoPadre   Producto?          @relation("Variantes", fields: [productoPadreId, negocioId], references: [id, negocioId], onDelete: Cascade)
   variantes       Producto[]         @relation("Variantes")
+  categoria       Categoria?         @relation(fields: [categoriaId, negocioId], references: [id, negocioId], onDelete: Restrict)
   atributos       AtributoProducto[]
   valoresVariante ValorVariante[]
   codigosBarras   CodigoBarras[]

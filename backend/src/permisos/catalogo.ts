@@ -50,6 +50,11 @@ export const PERMISOS = [
     modulo: 'Stock',
     descripcion: 'Crear y editar productos',
   },
+  {
+    codigo: 'categorias.gestionar',
+    modulo: 'Stock',
+    descripcion: 'Crear, editar y eliminar categorías',
+  },
   { codigo: 'costos.ver', modulo: 'Stock', descripcion: 'Ver los costos' },
   { codigo: 'precios.editar', modulo: 'Stock', descripcion: 'Cambiar precios' },
   { codigo: 'stock.ver', modulo: 'Stock', descripcion: 'Consultar el stock' },

@@ -4,6 +4,7 @@ import {
   IsNotEmpty,
   IsObject,
   IsString,
+  IsUUID,
   MaxLength,
   ValidateNested,
 } from 'class-validator';
@@ -46,6 +47,11 @@ export class CrearProductoDto {
     message: 'La descripción no puede superar los 1000 caracteres',
   })
   descripcion?: string | null;
+
+  @Transform(vacioANull)
+  @SiTieneValor()
+  @IsUUID(undefined, { message: 'Elegí una categoría de la lista' })
+  categoriaId?: string | null;
 
   // Solo con el permiso costos.ver.
   @SiTieneValor()
