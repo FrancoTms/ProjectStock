@@ -221,7 +221,7 @@ describe('Sucursales (e2e)', () => {
       .send({ nombre: 'Norte', telefono: 'llamame' })
       .expect(400);
     expect(res.body.message[0]).toMatch(/^El teléfono/);
-    // La principal y el estado tienen su propia historia (HU-01-21).
+    // La principal y el estado se cambian en sus propias rutas (HU-01-21).
     await como(dueno)
       .patch(`/api/sucursales/${principal.id}`)
       .send({ esPrincipal: false })

@@ -10,7 +10,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { api } from '@/lib/api'
 import { esRechazoDelPlan, mensajeDeError } from '@/lib/permisos'
-import { type Sucursal, useSucursales } from '@/lib/sucursales'
+import { type Sucursal, type SucursalConEstado, useSucursales } from '@/lib/sucursales'
 
 const sucursalSchema = z.object({
   nombre: z
@@ -30,7 +30,7 @@ const sucursalSchema = z.object({
 
 type SucursalForm = z.infer<typeof sucursalSchema>
 
-type Aviso = { tipo: 'ok' | 'error'; texto: string; plan?: boolean }
+type Aviso = { tipo: 'ok' | 'error'; texto: string; plan?: boolean; usuarios?: boolean }
 
 const VACIO: SucursalForm = { nombre: '', direccion: '', telefono: '' }
 
@@ -104,6 +104,10 @@ export function SucursalesPage() {
   const lista = useSucursales()
   const [aviso, setAviso] = useState<Aviso | null>(null)
   const [editando, setEditando] = useState<string | null>(null)
+  const [porDesactivar, setPorDesactivar] = useState<string | null>(null)
+
+  // También refresca el selector de la barra superior.
+  const refrescar = () => queryClient.invalidateQueries({ queryKey: ['sucursales'] })
 
   const error = (e: unknown, generico: string) =>
     setAviso({ tipo: 'error', texto: mensajeDeError(e, generico), plan: esRechazoDelPlan(e) })
@@ -125,6 +129,48 @@ export function SucursalesPage() {
     onError: (e) => error(e, 'No pudimos guardar los cambios. Probá de nuevo en unos minutos.'),
   })
 
+  const cambiarEstado = useMutation({
+    mutationFn: async ({ id, activa }: Sucursal) =>
+      (await api.patch<SucursalConEstado>(`/sucursales/${id}/estado`, { activa: !activa })).data,
+    onMutate: () => setAviso(null),
+    onSuccess: ({ nombre, activa, soloConsulta, usuariosSinSucursal: sin }) => {
+      if (activa) {
+        setAviso({
+          tipo: 'ok',
+          texto: soloConsulta
+            ? `Reactivamos ${nombre}, solo para consulta: tu plan no la incluye.`
+            : `Reactivamos ${nombre}.`,
+        })
+      } else {
+        const quedan =
+          sin === 1
+            ? ' 1 usuario trabajaba solo ahí y quedó sin sucursal: asignale otra.'
+            : ` ${sin} usuarios trabajaban solo ahí y quedaron sin sucursal: asignales otra.`
+        setAviso({
+          tipo: 'ok',
+          texto: `Desactivamos ${nombre}. Su historial sigue disponible.${sin ? quedan : ''}`,
+          usuarios: sin > 0,
+        })
+      }
+      void queryClient.invalidateQueries({ queryKey: ['usuarios'] })
+    },
+    onError: (e) => error(e, 'No pudimos cambiar el estado. Probá de nuevo en unos minutos.'),
+    onSettled: () => {
+      setPorDesactivar(null)
+      return refrescar()
+    },
+  })
+  const hacerPrincipal = useMutation({
+    mutationFn: async ({ id }: Sucursal) =>
+      (await api.put<Sucursal>(`/sucursales/${id}/principal`)).data,
+    onMutate: () => setAviso(null),
+    onSuccess: ({ nombre }) =>
+      setAviso({ tipo: 'ok', texto: `${nombre} es ahora la sucursal principal.` }),
+    onError: (e) => error(e, 'No pudimos cambiar la principal. Probá de nuevo en unos minutos.'),
+    onSettled: refrescar,
+  })
+  const ocupado = cambiarEstado.isPending || hacerPrincipal.isPending
+
   const datos = lista.data
   const activas = datos?.sucursales.filter((s) => s.activa).length ?? 0
   const llegoAlMaximo = datos?.maximo != null && activas >= datos.maximo
@@ -142,7 +188,7 @@ export function SucursalesPage() {
             <CardTitle>Locales de tu empresa</CardTitle>
             <CardDescription>
               Cada sucursal tiene su propio stock y sus operaciones. Cambiar sus datos no afecta el
-              historial.
+              historial. Para desactivar la principal, primero elegí otra como principal.
             </CardDescription>
           </CardHeader>
           <CardContent className="grid gap-4">
@@ -157,6 +203,14 @@ export function SucursalesPage() {
                     {' '}
                     <Link to="/planes" className="underline">
                       Ver planes
+                    </Link>
+                  </>
+                )}
+                {aviso.usuarios && (
+                  <>
+                    {' '}
+                    <Link to="/usuarios" className="underline">
+                      Ir a Usuarios
                     </Link>
                   </>
                 )}
@@ -224,15 +278,75 @@ export function SucursalesPage() {
                       </td>
                       <td className="py-2">{sucursal.usuarios}</td>
                       <td className="py-2 text-right">
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          onClick={() => setEditando(editando === sucursal.id ? null : sucursal.id)}
-                        >
-                          Editar
-                        </Button>
+                        <div className="flex flex-wrap justify-end gap-1">
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            aria-label={`Editar ${sucursal.nombre}`}
+                            onClick={() =>
+                              setEditando(editando === sucursal.id ? null : sucursal.id)
+                            }
+                          >
+                            Editar
+                          </Button>
+                          {sucursal.activa && !sucursal.soloConsulta && !sucursal.esPrincipal && (
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              aria-label={`Hacer principal ${sucursal.nombre}`}
+                              disabled={ocupado}
+                              onClick={() => hacerPrincipal.mutate(sucursal)}
+                            >
+                              Hacer principal
+                            </Button>
+                          )}
+                          {!sucursal.esPrincipal && (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              aria-label={`${sucursal.activa ? 'Desactivar' : 'Reactivar'} ${sucursal.nombre}`}
+                              disabled={ocupado}
+                              onClick={() =>
+                                sucursal.activa
+                                  ? setPorDesactivar(sucursal.id)
+                                  : cambiarEstado.mutate(sucursal)
+                              }
+                            >
+                              {sucursal.activa ? 'Desactivar' : 'Reactivar'}
+                            </Button>
+                          )}
+                        </div>
                       </td>
                     </tr>
+                    {porDesactivar === sucursal.id && (
+                      <tr>
+                        <td colSpan={6} className="pb-4">
+                          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-muted p-3">
+                            <p>
+                              ¿Desactivar {sucursal.nombre}? Nadie va a poder operar ahí, pero se
+                              conserva el historial y la podés reactivar.
+                            </p>
+                            <div className="flex gap-1">
+                              <Button
+                                size="sm"
+                                variant="destructive"
+                                disabled={ocupado}
+                                onClick={() => cambiarEstado.mutate(sucursal)}
+                              >
+                                Sí, desactivar
+                              </Button>
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                onClick={() => setPorDesactivar(null)}
+                              >
+                                Cancelar
+                              </Button>
+                            </div>
+                          </div>
+                        </td>
+                      </tr>
+                    )}
                     {editando === sucursal.id && (
                       <tr>
                         <td colSpan={6} className="pb-4">

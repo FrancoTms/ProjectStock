@@ -24,6 +24,9 @@ export const useSucursales = () =>
     queryFn: async () => (await api.get<ListaSucursales>('/sucursales')).data,
   })
 
+// Al desactivarla: cuántos trabajaban solo ahí y quedan sin ninguna (HU-01-21).
+export type SucursalConEstado = Sucursal & { usuariosSinSucursal: number }
+
 export type SucursalPropia = {
   id: string
   nombre: string
