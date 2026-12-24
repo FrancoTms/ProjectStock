@@ -5,6 +5,7 @@ import { RutaConPermiso } from '@/components/RutaConPermiso'
 import { RutaProtegida } from '@/components/RutaProtegida'
 import { ITEMS_MENU } from '@/lib/menu'
 import { AceptarInvitacionPage } from '@/pages/AceptarInvitacionPage'
+import { ActividadPage } from '@/pages/ActividadPage'
 import { CambiarPasswordInicialPage } from '@/pages/CambiarPasswordInicialPage'
 import { CrearEmpresaPage } from '@/pages/CrearEmpresaPage'
 import { EmpresaPage } from '@/pages/EmpresaPage'
@@ -34,6 +35,7 @@ const PANTALLAS: Record<string, ReactNode> = {
   '/usuarios': <UsuariosPage />,
   '/empresa': <EmpresaPage />,
   '/sucursales': <SucursalesPage />,
+  '/actividad': <ActividadPage />,
   '/plan': <MiPlanPage />,
 }
 
