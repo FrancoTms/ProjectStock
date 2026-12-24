@@ -1,0 +1,163 @@
+import { Injectable } from '@nestjs/common';
+import { DATOS_CATEGORIA } from '../categorias/categorias.js';
+import { Prisma } from '../generated/prisma/client.js';
+import { PrismaService } from '../prisma/prisma.service.js';
+import { coincide, enCategoria, POR_PAGINA } from '../productos/busqueda.js';
+import { AccesoSucursalesService } from '../sucursales/acceso-sucursales.service.js';
+import type { ConsultarStockDto } from './dto/consultar-stock.dto.js';
+import { type Nivel, nivelDe } from './niveles.js';
+
+type Cantidades = {
+  cantidad: Prisma.Decimal;
+  // null = sin definir.
+  minimo: Prisma.Decimal | null;
+  nivel: Nivel;
+};
+type FilaDeStock = Cantidades & { id: string };
+type FilaDeSucursal = Cantidades & { productoId: string; sucursalId: string };
+
+const NIVEL_TOTAL = nivelDe(Prisma.sql`t.cantidad`, Prisma.sql`t.minimo`);
+const NIVEL_SUCURSAL = nivelDe(
+  Prisma.sql`s.cantidad`,
+  Prisma.sql`s.stock_minimo`,
+);
+
+// Inventario (HU-02-23). Una fila por cada producto activo que se vende: cada
+// variante va por separado, porque tiene su stock y su mínimo.
+@Injectable()
+export class ConsultaStockService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly acceso: AccesoSucursalesService,
+  ) {}
+
+  async consultar(
+    negocioId: string,
+    usuarioId: string,
+    { buscar, categoria, estado, pagina: pedida }: ConsultarStockDto,
+  ) {
+    const db = this.prisma.deEmpresa(negocioId);
+    const { sucursal, disponibles } = await this.acceso.activa(usuarioId);
+    const sucursales = sucursal ? [sucursal] : disponibles;
+    // '' = en ninguna: todavía no le asignaron sucursales.
+    const ids = Prisma.join(
+      sucursales.length ? sucursales.map((s) => s.id) : [''],
+    );
+
+    const filtros = [
+      Prisma.sql`v.negocio_id = ${negocioId}`,
+      Prisma.sql`v.activo = true`,
+    ];
+    if (categoria) filtros.push(enCategoria(negocioId, categoria));
+    if (buscar) {
+      // Por el SKU del producto que las agrupa aparecen todas sus variantes.
+      filtros.push(
+        Prisma.sql`((${coincide(buscar, 'v')}) OR (${coincide(buscar, 'p')}))`,
+      );
+    }
+    if (estado) {
+      // Con todas las sucursales, también si está así en una sola de ellas: el total
+      // puede estar bien y faltar en un local.
+      filtros.push(Prisma.sql`(${NIVEL_TOTAL} = ${estado} OR EXISTS (
+        SELECT 1 FROM stock s
+        WHERE s.producto_id = v.id AND s.sucursal_id IN (${ids})
+          AND ${NIVEL_SUCURSAL} = ${estado}))`);
+    }
+    const desdeStock = Prisma.sql`
+      FROM productos v
+      JOIN productos p ON p.id = COALESCE(v.producto_padre_id, v.id)
+      JOIN (
+        SELECT s.producto_id,
+          SUM(s.cantidad) AS cantidad,
+          SUM(s.stock_minimo) AS minimo
+        FROM stock s
+        WHERE s.negocio_id = ${negocioId} AND s.sucursal_id IN (${ids})
+        GROUP BY s.producto_id
+      ) t ON t.producto_id = v.id
+      WHERE ${Prisma.join(filtros, ' AND ')}`;
+
+    const [{ cuantos }] = await db.$queryRaw<{ cuantos: bigint }[]>(
+      Prisma.sql`SELECT COUNT(*) AS cuantos ${desdeStock}`,
+    );
+    const total = Number(cuantos);
+    const paginas = Math.max(1, Math.ceil(total / POR_PAGINA));
+    // Si quedaron menos páginas que la pedida, se muestra la última.
+    const pagina = Math.min(pedida ?? 1, paginas);
+    const filas = total
+      ? await db.$queryRaw<FilaDeStock[]>(Prisma.sql`
+          SELECT v.id, t.cantidad, t.minimo, ${NIVEL_TOTAL} AS nivel ${desdeStock}
+          ORDER BY p.nombre, p.id, v.orden_variante, v.id
+          LIMIT ${POR_PAGINA} OFFSET ${(pagina - 1) * POR_PAGINA}`)
+      : [];
+
+    return {
+      productos: await this.conDatos(negocioId, filas, sucursales),
+      total,
+      pagina,
+      paginas,
+      // Para distinguir "no hay resultados" de "todavía no cargaste ninguno".
+      hayProductos:
+        total > 0 || (await db.producto.count({ where: { activo: true } })) > 0,
+    };
+  }
+
+  private async conDatos(
+    negocioId: string,
+    filas: FilaDeStock[],
+    sucursales: { id: string; nombre: string }[],
+  ) {
+    if (!filas.length) return [];
+    const db = this.prisma.deEmpresa(negocioId);
+    const ids = filas.map((fila) => fila.id);
+    const [productos, porSucursal] = await Promise.all([
+      db.producto.findMany({
+        where: { id: { in: ids } },
+        select: {
+          id: true,
+          sku: true,
+          nombre: true,
+          variante: true,
+          unidadMedida: true,
+          categoria: { select: DATOS_CATEGORIA },
+          productoPadre: { select: { categoria: { select: DATOS_CATEGORIA } } },
+        },
+      }),
+      // Con una sola, el detalle repetiría el total.
+      sucursales.length > 1
+        ? db.$queryRaw<FilaDeSucursal[]>(Prisma.sql`
+            SELECT s.producto_id AS productoId, s.sucursal_id AS sucursalId,
+              s.cantidad, s.stock_minimo AS minimo, ${NIVEL_SUCURSAL} AS nivel
+            FROM stock s
+            WHERE s.negocio_id = ${negocioId}
+              AND s.producto_id IN (${Prisma.join(ids)})
+              AND s.sucursal_id IN (${Prisma.join(sucursales.map((s) => s.id))})`)
+        : [],
+    ]);
+    const porId = new Map(productos.map((p) => [p.id, p]));
+
+    return filas.flatMap(({ id, cantidad, minimo, nivel }) => {
+      const producto = porId.get(id);
+      if (!producto) return [];
+      const { productoPadre, categoria, ...datos } = producto;
+      return {
+        ...datos,
+        categoria: productoPadre ? productoPadre.categoria : categoria,
+        cantidad,
+        minimo,
+        nivel,
+        // En el orden del selector: la principal primero.
+        sucursales: sucursales.flatMap((sucursal) =>
+          porSucursal
+            .filter((s) => s.productoId === id && s.sucursalId === sucursal.id)
+            .map((s) => ({
+              id: sucursal.id,
+              nombre: sucursal.nombre,
+              cantidad: s.cantidad,
+              minimo: s.minimo,
+              nivel: s.nivel,
+            })),
+        ),
+      };
+    });
+  }
+}

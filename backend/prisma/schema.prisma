@@ -555,10 +555,12 @@ model CodigoBarras {
 // en 0: se crean con el producto y con la sucursal (src/productos/stock-inicial.ts).
 // Un producto con variantes no tiene: su total es la suma de las de sus variantes.
 model Stock {
-  productoId String  @map("producto_id")
-  sucursalId String  @map("sucursal_id")
-  negocioId  String  @map("negocio_id")
-  cantidad   Decimal @default(0) @db.Decimal(12, 3)
+  productoId String   @map("producto_id")
+  sucursalId String   @map("sucursal_id")
+  negocioId  String   @map("negocio_id")
+  cantidad   Decimal  @default(0) @db.Decimal(12, 3)
+  // De acá sale el estado: bajo, crítico… (src/stock/niveles.ts). null = sin definir.
+  minimo     Decimal? @map("stock_minimo") @db.Decimal(12, 3)
 
   // Ambas FK incluyen negocioId: producto y sucursal tienen que ser del mismo negocio.
   producto Producto @relation(fields: [productoId, negocioId], references: [id, negocioId], onDelete: Cascade)

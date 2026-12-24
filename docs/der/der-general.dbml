@@ -424,7 +424,7 @@ Table stock {
   sucursal_id varchar [ref: > sucursales.id, note: 'FK compuesta con negocio_id']
   negocio_id varchar [not null]
   cantidad decimal(12,3) [not null, default: 0]
-  stock_minimo decimal(12,3) [note: 'se agrega con HU-02-35']
+  stock_minimo decimal(12,3) [note: 'null = sin definir; se carga con HU-02-35']
   stock_maximo decimal(12,3) [note: 'se agrega con HU-02-35']
   indexes {
     (producto_id, sucursal_id) [pk]

@@ -4,9 +4,8 @@ import { Prisma } from '../generated/prisma/client.js';
 import { PermisosService } from '../permisos/permisos.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { AccesoSucursalesService } from '../sucursales/acceso-sucursales.service.js';
+import { coincide, enCategoria, POR_PAGINA } from './busqueda.js';
 import type { ListarProductosDto, Orden } from './dto/listar-productos.dto.js';
-
-const POR_PAGINA = 20;
 
 const COLUMNAS: Record<Orden, Prisma.Sql> = {
   nombre: Prisma.sql`p.nombre`,
@@ -21,24 +20,6 @@ type FilaDeLista = {
   // null = no puede ver el stock o no tiene ninguna sucursal.
   cantidad: Prisma.Decimal | null;
 };
-
-// Cada palabra tiene que estar en el nombre, la variante, el SKU o un código de
-// barras del mismo producto o variante: "remera rojo" encuentra la remera roja.
-const coincide = (buscar: string) =>
-  Prisma.join(
-    buscar.split(/\s+/).map((palabra) => {
-      const patron = `%${palabra.replace(/[!%_]/g, '!$&')}%`;
-      return Prisma.sql`(
-        b.nombre LIKE ${patron} ESCAPE '!'
-        OR b.variante LIKE ${patron} ESCAPE '!'
-        OR b.sku LIKE ${patron} ESCAPE '!'
-        OR EXISTS (
-          SELECT 1 FROM codigos_barras c
-          WHERE c.producto_id = b.id AND c.codigo LIKE ${patron} ESCAPE '!'
-        ))`;
-    }),
-    ' AND ',
-  );
 
 // Listado y búsqueda (HU-02-02). Un producto con variantes ocupa un solo lugar, con
 // el stock sumado de todas (HU-02-17).
@@ -74,12 +55,7 @@ export class ListadoProductosService {
       Prisma.sql`p.negocio_id = ${negocioId}`,
       Prisma.sql`p.producto_padre_id IS NULL`,
     ];
-    if (categoria) {
-      filtros.push(Prisma.sql`p.categoria_id IN (
-        SELECT c.id FROM categorias c
-        WHERE c.negocio_id = ${negocioId}
-          AND (c.id = ${categoria} OR c.categoria_padre_id = ${categoria}))`);
-    }
+    if (categoria) filtros.push(enCategoria(negocioId, categoria));
     if (estado !== 'todos') {
       filtros.push(Prisma.sql`p.activo = ${estado !== 'inactivos'}`);
     }
@@ -88,7 +64,7 @@ export class ListadoProductosService {
     if (buscar) {
       filtros.push(Prisma.sql`p.id IN (
         SELECT COALESCE(b.producto_padre_id, b.id) FROM productos b
-        WHERE b.negocio_id = ${negocioId} AND ${coincide(buscar)})`);
+        WHERE b.negocio_id = ${negocioId} AND ${coincide(buscar, 'b')})`);
     }
     // Lo que se vende: cada producto simple o las variantes del que las agrupa.
     const desdeProductos = Prisma.sql`
@@ -180,7 +156,7 @@ export class ListadoProductosService {
             WHERE b.negocio_id = ${negocioId}
               AND (b.id IN (${Prisma.join(ids)})
                 OR b.producto_padre_id IN (${Prisma.join(ids)}))
-              AND ${coincide(buscar)}`)
+              AND ${coincide(buscar, 'b')}`)
         : [],
     ]);
     const porId = new Map(productos.map((p) => [p.id, p]));
