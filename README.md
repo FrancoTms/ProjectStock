@@ -85,6 +85,9 @@ El catálogo y los precios son de la empresa; las cantidades, de cada sucursal (
 - Cada producto que se vende tiene su fila de `stock` en todas las sucursales, aunque esté en 0. Las crean el alta de productos y la de sucursales. Todo lo que cree productos o sucursales en una empresa que ya opera tiene que hacerlo dentro de `conCupo()` y llamar a `abrirStockDeProducto()` o `abrirStockDeSucursal()` (`backend/src/productos/stock-inicial.ts`)
 - La unidad de medida define qué cantidades se aceptan: por unidad, enteras; las demás, hasta 3 decimales. En el backend controlalas con `errorDeCantidad()` (`backend/src/productos/unidades.ts`), y en el frontend mostralas con `formatearCantidad()` (`lib/productos.ts`)
 - El estado (sin stock, crítico, bajo o normal) sale de la cantidad y del mínimo de esa sucursal. No se guarda ni se vuelve a calcular en otro lado: usá `nivelDe()` (`backend/src/stock/niveles.ts`) en la consulta, y `NIVELES` (`frontend/src/lib/stock.ts`) para mostrarlo
+- El mínimo y el máximo son de cada sucursal y se cambian solo desde Inventario (`LimitesStockService`), con el permiso `stock.ajustar`. `null` es sin definir, y el máximo nunca es menor que el mínimo
+- Cuánto falta reponer sale de `A_REPONER` (`backend/src/stock/niveles.ts`): lo que lleva al máximo lo que no está en nivel normal
+- Las cantidades que se escriben a mano se leen con `leerCantidad()` (`frontend/src/lib/productos.ts`), que acepta la coma decimal
 - El costo se ve y se carga solo con el permiso `costos.ver`. No lo incluyas en una respuesta ni en el registro de actividad sin controlarlo
 - Los importes que se escriben a mano se leen con `leerImporte()` (`frontend/src/lib/importes.ts`), que acepta la coma decimal
 

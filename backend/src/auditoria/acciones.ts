@@ -4,6 +4,7 @@ export const MODULOS = {
   EMPRESA: 'Empresa',
   SUCURSALES: 'Sucursales',
   PRODUCTOS: 'Productos',
+  STOCK: 'Stock',
 } as const;
 
 export type Modulo = keyof typeof MODULOS;
@@ -84,6 +85,10 @@ export const ACCIONES = {
     modulo: 'PRODUCTOS',
     nombre: 'Pasó los productos de una categoría a otra',
   },
+  'stock.definir_limites': {
+    modulo: 'STOCK',
+    nombre: 'Definió el stock mínimo y máximo',
+  },
 } as const satisfies Record<string, DatosAccion>;
 
 export type Accion = keyof typeof ACCIONES;
@@ -124,6 +129,9 @@ export const CAMPOS = {
   precioVenta: 'Precio de venta',
   alicuotaIva: 'Alícuota de IVA',
   variantes: 'Variantes',
+  stockMinimo: 'Stock mínimo',
+  stockMaximo: 'Stock máximo',
+  productos: 'Productos',
   titular: 'Dueño',
   plan: 'Plan',
   cuentasDesactivadas: 'Cuentas desactivadas',

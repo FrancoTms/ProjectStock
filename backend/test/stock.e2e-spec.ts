@@ -10,7 +10,13 @@ import { borrarEmpresas } from './borrar-empresas.js';
 import { borrarUsuarios } from './borrar-usuarios.js';
 import { verificarCorreo } from './verificar-correo.js';
 
-type Cantidades = { cantidad: string; minimo: string | null; nivel: string };
+type Cantidades = {
+  cantidad: string;
+  minimo: string | null;
+  maximo: string | null;
+  reponer: string | null;
+  nivel: string;
+};
 type Inventario = {
   productos: (Cantidades & {
     id: string;
@@ -57,7 +63,7 @@ describe('Consulta de stock (e2e)', () => {
     (await consultar(filtros, token)).productos.map((p) =>
       p.variante ? `${p.nombre} (${p.variante})` : p.nombre,
     );
-  // Todavía no se cargan desde el sistema (HU-02-24 y HU-02-35): se escribe directo.
+  // Las cantidades todavía no se cargan desde el sistema (HU-02-24): se escribe directo.
   const poner = (
     productoId: string,
     cantidad: number,
@@ -196,6 +202,8 @@ describe('Consulta de stock (e2e)', () => {
         categoria: null,
         cantidad: '12',
         minimo: '20',
+        maximo: null,
+        reponer: null,
         nivel: 'bajo',
         sucursales: [],
       },
@@ -395,6 +403,214 @@ describe('Consulta de stock (e2e)', () => {
       expect((await consultar()).productos).toMatchObject([
         { cantidad: '30', sucursales: [] },
       ]);
+    });
+  });
+
+  describe('stock mínimo y máximo', () => {
+    let yerba: string;
+
+    beforeEach(async () => {
+      ({ id: yerba } = await crear('Yerba'));
+    });
+
+    const definir = (datos: object, token = dueno) =>
+      servidor()
+        .put('/api/stock/limites')
+        .set('Authorization', `Bearer ${token}`)
+        .send({ productoIds: [yerba], sucursalIds: [central], ...datos });
+    const limites = async (productoId = yerba, sucursalId = central) => {
+      const fila = await prisma.stock.findUniqueOrThrow({
+        where: { productoId_sucursalId: { productoId, sucursalId } },
+      });
+      return [fila.minimo, fila.maximo].map((v) => v && Number(v));
+    };
+    const registros = () =>
+      prisma.auditoria.findMany({
+        where: { negocioId, accion: 'stock.definir_limites' },
+        orderBy: { creadoEn: 'asc' },
+      });
+
+    it('definen el estado y cuánto reponer', async () => {
+      await poner(yerba, 4);
+      await definir({ minimo: 10, maximo: 25 }).expect(204);
+      const ver = async () => (await consultar()).productos[0];
+      expect(await ver()).toMatchObject({
+        cantidad: '4',
+        minimo: '10',
+        maximo: '25',
+        reponer: '21',
+        nivel: 'critico',
+      });
+      // Por encima del mínimo todavía no hace falta reponer.
+      await definir({ minimo: 3 }).expect(204);
+      expect(await ver()).toMatchObject({ nivel: 'normal', reponer: null });
+      // Sin mínimo no hay bajo ni crítico.
+      await definir({ minimo: null }).expect(204);
+      expect(await ver()).toMatchObject({
+        minimo: null,
+        maximo: '25',
+        nivel: 'normal',
+      });
+    });
+
+    it('lo que no viene queda como está; null lo quita', async () => {
+      await definir({ minimo: 10, maximo: 25 }).expect(204);
+      await definir({ maximo: 30 }).expect(204);
+      expect(await limites()).toEqual([10, 30]);
+      await definir({ minimo: null, maximo: null }).expect(204);
+      expect(await limites()).toEqual([null, null]);
+      await definir({ minimo: 0, maximo: 0 }).expect(204);
+      expect(await limites()).toEqual([0, 0]);
+    });
+
+    it('el máximo no puede ser menor que el mínimo, tampoco contra el guardado', async () => {
+      const juntos = await definir({ minimo: 10, maximo: 9 }).expect(400);
+      expect(juntos.body.message).toBe(
+        'El máximo no puede ser menor que el mínimo',
+      );
+      await definir({ minimo: 10, maximo: 20 }).expect(204);
+      const solo = await definir({ maximo: 5 }).expect(400);
+      expect(solo.body.message).toContain('Yerba');
+      await definir({ minimo: 21 }).expect(400);
+      expect(await limites()).toEqual([10, 20]);
+    });
+
+    it('se aplican a varios productos y sucursales: todos o ninguno', async () => {
+      const norte = await crearSucursal('Norte');
+      const remera = await crear('Remera', {
+        variantes: {
+          atributos: ['Talle'],
+          combinaciones: [{ valores: ['M'] }, { valores: ['L'] }],
+        },
+      });
+      const [m, l] = remera.variantes.map((v) => v.id);
+      const varios = {
+        productoIds: [yerba, m],
+        sucursalIds: [central, norte],
+      };
+      await definir({ ...varios, minimo: 2, maximo: 8 }).expect(204);
+      for (const producto of varios.productoIds) {
+        for (const sucursal of varios.sucursalIds) {
+          expect(await limites(producto, sucursal)).toEqual([2, 8]);
+        }
+      }
+      expect(await limites(l)).toEqual([null, null]);
+
+      // En una sola el mínimo queda por encima: no cambia ninguna.
+      await definir({ minimo: 6, sucursalIds: [norte] }).expect(204);
+      await definir({ ...varios, maximo: 5 }).expect(400);
+      expect(await limites(m)).toEqual([2, 8]);
+
+      // El que agrupa las variantes no tiene stock.
+      await definir({ productoIds: [yerba, remera.id], minimo: 1 }).expect(404);
+      expect(await limites()).toEqual([2, 8]);
+    });
+
+    it('con "todas", suma lo que falta y el máximo solo si lo tienen todas', async () => {
+      const norte = await crearSucursal('Norte');
+      await elegirSucursal(null).expect(200);
+      await definir({ minimo: 5, maximo: 10 }).expect(204);
+      const ver = async () => (await consultar()).productos[0];
+      expect(await ver()).toMatchObject({
+        maximo: null,
+        reponer: '10',
+        sucursales: [
+          { maximo: '10', reponer: '10' },
+          { maximo: null, reponer: null },
+        ],
+      });
+      await definir({ sucursalIds: [norte], maximo: 7 }).expect(204);
+      expect(await ver()).toMatchObject({ maximo: '17', reponer: '17' });
+    });
+
+    it('respeta la unidad de medida de cada producto', async () => {
+      const { id: queso } = await crear('Queso', { unidadMedida: 'KG' });
+      await definir({ productoIds: [queso], minimo: 1.255 }).expect(204);
+      expect(await limites(queso)).toEqual([1.255, null]);
+      const res = await definir({
+        productoIds: [queso, yerba],
+        minimo: 1.5,
+      }).expect(400);
+      expect(res.body.message).toContain('Yerba: Este producto se maneja por');
+      expect(await limites(queso)).toEqual([1.255, null]);
+    });
+
+    it('solo en las sucursales donde trabaja y con permiso', async () => {
+      const norte = await crearSucursal('Norte');
+      const encargado = await conRol('ENCARGADO', [norte]);
+      await definir({ minimo: 1, sucursalIds: [norte] }, encargado).expect(204);
+      const res = await definir(
+        { minimo: 1, sucursalIds: [norte, central] },
+        encargado,
+      ).expect(403);
+      expect(res.body.codigo).toBe('SIN_ACCESO_SUCURSAL');
+      const empleado = await conRol('EMPLEADO', [central]);
+      const sinPermiso = await definir({ minimo: 1 }, empleado).expect(403);
+      expect(sinPermiso.body.permiso).toBe('stock.ajustar');
+      expect(await limites()).toEqual([null, null]);
+    });
+
+    it('no en una sucursal que quedó fuera del plan', async () => {
+      const norte = await crearSucursal('Norte');
+      await prisma.sucursal.update({
+        where: { id: norte },
+        data: { soloConsulta: true },
+      });
+      const res = await definir({
+        minimo: 1,
+        sucursalIds: [central, norte],
+      }).expect(403);
+      expect(res.body.codigo).toBe('SUCURSAL_SOLO_CONSULTA');
+      expect(await limites()).toEqual([null, null]);
+    });
+
+    it('no toca los productos de otra empresa', async () => {
+      const otro = await registrar('otro');
+      const ajeno = await crearEmpresa(otro, 'Kiosco');
+      const { id: suya } = await prisma.sucursal.findFirstOrThrow({
+        where: { negocioId: ajeno },
+      });
+      await definir({ minimo: 1, sucursalIds: [suya] }, otro).expect(404);
+      await definir({ minimo: 1 }, otro).expect(403);
+      expect(await limites()).toEqual([null, null]);
+    });
+
+    it('queda en el registro de actividad, solo si cambió algo', async () => {
+      const { id: te } = await crear('Té');
+      await definir({ minimo: 10 }).expect(204);
+      await definir({ minimo: 10 }).expect(204);
+      await definir({ productoIds: [yerba, te], minimo: 4 }).expect(204);
+      const [uno, varios, ...resto] = await registros();
+      expect(resto).toEqual([]);
+      expect(uno).toMatchObject({
+        entidad: 'Yerba',
+        entidadId: yerba,
+        cambios: [
+          { campo: 'sucursales', antes: null },
+          { campo: 'stockMinimo', antes: null, despues: 10 },
+        ],
+      });
+      expect(varios).toMatchObject({
+        entidad: '2 productos',
+        cambios: [
+          { campo: 'sucursales' },
+          { campo: 'stockMinimo', antes: 'Distintos valores', despues: 4 },
+          { campo: 'productos', despues: ['Té', 'Yerba'] },
+        ],
+      });
+    });
+
+    it.each([
+      [{}, 'Ingresá el mínimo, el máximo o los dos'],
+      [{ minimo: -1 }, 'El mínimo tiene que ser un número desde 0'],
+      [{ maximo: 1.2345 }, 'El máximo tiene que ser un número desde 0'],
+      [{ maximo: 1e9 }, 'El máximo es demasiado alto'],
+      [{ minimo: 1, productoIds: [] }, 'Elegí al menos un producto'],
+      [{ minimo: 1, sucursalIds: [] }, 'Elegí al menos una sucursal'],
+      [{ minimo: 1, productoIds: ['x'] }, 'no son válidos'],
+    ])('rechaza %j', async (datos, mensaje) => {
+      const res = await definir(datos).expect(400);
+      expect([res.body.message].flat().join()).toContain(mensaje);
     });
   });
 

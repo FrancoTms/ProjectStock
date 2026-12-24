@@ -17,6 +17,7 @@ import type { CombinacionDto, VariantesDto } from './dto/variantes.dto.js';
 import { abrirStockDeProducto } from './stock-inicial.js';
 import {
   clave,
+  conVariante,
   exigirVariantesValidas,
   generarSkuVariante,
   nombreVariante,
@@ -54,10 +55,6 @@ const repetido = (
     message,
     combinacion,
   });
-
-// "Remera (M / Rojo)"; un producto simple, solo con su nombre.
-const conVariante = (p: { nombre: string; variante: string | null }) =>
-  p.variante ? `${p.nombre} (${p.variante})` : p.nombre;
 
 const identificadores = (
   propio: string | null | undefined,

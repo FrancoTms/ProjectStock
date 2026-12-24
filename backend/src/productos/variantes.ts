@@ -17,6 +17,10 @@ const hayRepetidos = (textos: string[]) =>
 // El texto que la identifica: "M / Rojo".
 export const nombreVariante = (valores: string[]) => valores.join(' / ');
 
+// "Remera (M / Rojo)"; un producto simple, solo con su nombre.
+export const conVariante = (p: { nombre: string; variante: string | null }) =>
+  p.variante ? `${p.nombre} (${p.variante})` : p.nombre;
+
 // Lo que no se puede controlar campo por campo.
 export function exigirVariantesValidas({
   atributos,

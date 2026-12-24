@@ -323,6 +323,37 @@ describe('Listado de productos (e2e)', () => {
     });
   });
 
+  it('filtra por nivel de stock y señala la variante que lo cumple', async () => {
+    const yerba = await crear('Yerba');
+    await crear('Fideos');
+    const remera = await crear('Remera', {
+      variantes: {
+        atributos: ['Talle'],
+        combinaciones: [{ valores: ['M'] }, { valores: ['L'] }],
+      },
+    });
+    const poner = (productoId: string, cantidad: number, minimo: number) =>
+      prisma.stock.updateMany({
+        where: { productoId },
+        data: { cantidad, minimo },
+      });
+    await poner(yerba.id, 8, 10);
+    await poner(remera.variantes[0].id, 2, 10);
+    await poner(remera.variantes[1].id, 50, 10);
+    expect(await nombres({ stock: 'bajo' })).toEqual(['Yerba']);
+    const { productos } = await listar({ stock: 'critico' });
+    expect(productos).toMatchObject([
+      {
+        nombre: 'Remera',
+        variantes: [
+          { variante: 'M', encontrada: true },
+          { variante: 'L', encontrada: false },
+        ],
+      },
+    ]);
+    expect(await nombres({ stock: 'critico', buscar: 'yerba' })).toEqual([]);
+  });
+
   it('el stock es el de la sucursal elegida; con todas, la suma', async () => {
     const { id } = await crear('Yerba');
     const norte = await crearSucursal('Norte');
@@ -383,7 +414,7 @@ describe('Listado de productos (e2e)', () => {
     [{ orden: 'costo' }, 'El orden no es válido'],
     [{ direccion: 'arriba' }, 'La dirección del orden no es válida'],
     [{ estado: 'x' }, 'El estado no es válido'],
-    [{ stock: 'bajo' }, 'El nivel de stock no es válido'],
+    [{ stock: 'normal' }, 'El nivel de stock no es válido'],
     [{ pagina: 0 }, 'La página no es válida'],
     [{ pagina: 'dos' }, 'La página no es válida'],
     [{ buscar: 'x'.repeat(101) }, 'no puede superar los 100 caracteres'],
