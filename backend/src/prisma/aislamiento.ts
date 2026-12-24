@@ -20,6 +20,9 @@ const ALTAS = ['create', 'createMany'];
 // Iguales para todas las empresas: se consultan, pero no se modifican.
 const CATALOGOS = ['Plan', 'Permiso'];
 
+// Se agregan y se consultan, pero nunca se modifican ni se borran (HU-01-31).
+const SOLO_ALTAS = ['Auditoria'];
+
 // Registro inexistente o referencia a uno que no es de la empresa.
 const CODIGOS_NO_ENCONTRADO = ['P2025', 'P2003'];
 
@@ -62,6 +65,10 @@ function limitarArgs(
       }
     }
     return args;
+  }
+
+  if (SOLO_ALTAS.includes(modelo) && !esLectura && !ALTAS.includes(operacion)) {
+    throw new Error(`${modelo}.${operacion}: los registros no se modifican`);
   }
 
   const datos = (valor: unknown, esAlta: boolean) => {

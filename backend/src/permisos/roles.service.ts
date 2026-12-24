@@ -5,6 +5,10 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import {
+  bloquearFila,
+  registrarActividad,
+} from '../auditoria/registrar-actividad.js';
 import { Prisma } from '../generated/prisma/client.js';
 import { ControlPlanService } from '../planes/control-plan.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -115,6 +119,13 @@ export class RolesService {
           })
           .catch(siNombreRepetido);
         await this.guardarPermisos(tx, negocioId, rol.id, permisos);
+        await registrarActividad(tx, negocioId, {
+          accion: 'rol.crear',
+          usuarioId: actorId,
+          entidadId: rol.id,
+          entidad: nombre,
+          despues: await this.paraRegistro(tx, rol.id),
+        });
         return rol.id;
       });
     return this.detalle(negocioId, id);
@@ -148,8 +159,9 @@ export class RolesService {
     if (permisos) await this.exigirPropios(actorId, permisos);
 
     await this.prisma.deEmpresa(negocioId).$transaction(async (tx) => {
-      // Primero el rol: bloquea la fila, y dos ediciones a la vez no mezclan
-      // sus permisos.
+      // Con la fila bloqueada, dos ediciones a la vez no mezclan sus permisos.
+      await bloquearFila(tx, 'roles', negocioId, id);
+      const antes = await this.paraRegistro(tx, id);
       await tx.rol
         .update({
           where: { id },
@@ -160,6 +172,14 @@ export class RolesService {
         await tx.rolPermiso.deleteMany({ where: { rolId: id } });
         await this.guardarPermisos(tx, negocioId, id, permisos);
       }
+      await registrarActividad(tx, negocioId, {
+        accion: 'rol.editar',
+        usuarioId: actorId,
+        entidadId: id,
+        entidad: antes.nombre,
+        antes,
+        despues: await this.paraRegistro(tx, id),
+      });
     });
     return this.detalle(negocioId, id);
   }
@@ -206,7 +226,15 @@ export class RolesService {
           where: { rolId: id },
           data: { rolId: null, rolNombre: rol.nombre },
         });
+        const antes = await this.paraRegistro(tx, id);
         await tx.rol.delete({ where: { id } });
+        await registrarActividad(tx, negocioId, {
+          accion: 'rol.eliminar',
+          usuarioId: actorId,
+          entidadId: id,
+          entidad: antes.nombre,
+          antes,
+        });
       });
     } catch (error) {
       // Se lo asignaron a alguien justo antes de borrarlo.
@@ -224,6 +252,19 @@ export class RolesService {
     });
     if (!rol) throw new NotFoundException('No existe ese rol');
     return rol;
+  }
+
+  // Lo que queda en el registro de actividad (HU-01-31).
+  private async paraRegistro(tx: Prisma.TransactionClient, id: string) {
+    const { permisos, ...rol } = await tx.rol.findUniqueOrThrow({
+      where: { id },
+      select: {
+        nombre: true,
+        descripcion: true,
+        permisos: { select: { permiso: { select: { descripcion: true } } } },
+      },
+    });
+    return { ...rol, permisos: permisos.map((p) => p.permiso.descripcion) };
   }
 
   private async detalle(negocioId: string, id: string) {

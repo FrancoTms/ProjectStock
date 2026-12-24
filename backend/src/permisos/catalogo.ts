@@ -34,6 +34,11 @@ export const PERMISOS = [
     modulo: 'Administración',
     descripcion: 'Ver el plan con sus precios y pedir cambios',
   },
+  {
+    codigo: 'auditoria.ver',
+    modulo: 'Administración',
+    descripcion: 'Consultar el registro de actividad',
+  },
   // Stock
   {
     codigo: 'productos.ver',
@@ -126,6 +131,9 @@ export const TODOS_LOS_PERMISOS: CodigoPermiso[] = PERMISOS.map(
 
 export type ClaveRol = 'DUENO' | 'ADMINISTRADOR' | 'ENCARGADO' | 'EMPLEADO';
 
+// Solo del Dueño, salvo que se los dé a otro rol.
+const DEL_DUENO: CodigoPermiso[] = ['plan.gestionar', 'auditoria.ver'];
+
 type RolDeSistema = {
   clave: ClaveRol;
   nombre: string;
@@ -153,7 +161,7 @@ export const ROLES_DE_SISTEMA: RolDeSistema[] = [
     nombre: 'Administrador',
     descripcion: 'Administra la empresa, salvo el plan',
     esAdministrador: true,
-    permisos: TODOS_LOS_PERMISOS.filter((p) => p !== 'plan.gestionar'),
+    permisos: TODOS_LOS_PERMISOS.filter((p) => !DEL_DUENO.includes(p)),
   },
   {
     clave: 'ENCARGADO',

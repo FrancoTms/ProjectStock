@@ -6,6 +6,11 @@ import {
   NotFoundException,
   PayloadTooLargeException,
 } from '@nestjs/common';
+import type { Accion } from '../auditoria/acciones.js';
+import {
+  bloquearFila,
+  registrarActividad,
+} from '../auditoria/registrar-actividad.js';
 import { Prisma } from '../generated/prisma/client.js';
 import { prepararRolesDeSistema } from '../permisos/roles-de-sistema.js';
 import { vencimientoDe } from '../planes/vencimiento.js';
@@ -68,6 +73,17 @@ const DATOS_AJUSTES = {
   telefono: true,
   logoTipo: true,
   actualizadoEn: true,
+} satisfies Prisma.NegocioSelect;
+
+// Lo que queda en el registro de actividad (HU-01-31).
+const DATOS_REGISTRO = {
+  nombre: true,
+  razonSocial: true,
+  cuit: true,
+  condicionIva: true,
+  email: true,
+  telefono: true,
+  ...PREFERENCIAS,
 } satisfies Prisma.NegocioSelect;
 
 const yaTieneEmpresa = () =>
@@ -144,6 +160,14 @@ export class EmpresasService {
         },
       });
 
+      await registrarActividad(tx, negocio.id, {
+        accion: 'empresa.crear',
+        usuarioId,
+        entidadId: negocio.id,
+        entidad: nombre,
+        despues: { nombre },
+      });
+
       return aEmpresa(
         await tx.negocio.findUniqueOrThrow({
           where: { id: negocio.id },
@@ -171,10 +195,14 @@ export class EmpresasService {
     return { ...datos, tieneLogo: logoTipo !== null };
   }
 
-  async editar(negocioId: string, { cuit, ...dto }: EditarEmpresaDto) {
-    await this.prisma.negocio.update({
-      where: { id: negocioId },
-      data: { ...dto, cuit: cuit ? formatearCuit(cuit) : cuit },
+  async editar(
+    negocioId: string,
+    actorId: string,
+    { cuit, ...dto }: EditarEmpresaDto,
+  ) {
+    await this.modificar(negocioId, actorId, 'empresa.editar', {
+      ...dto,
+      cuit: cuit ? formatearCuit(cuit) : cuit,
     });
     return this.datos(negocioId);
   }
@@ -190,7 +218,11 @@ export class EmpresasService {
     return { ...preferencias, monedaEditable: !tieneImportes };
   }
 
-  async editarPreferencias(negocioId: string, dto: EditarPreferenciasDto) {
+  async editarPreferencias(
+    negocioId: string,
+    actorId: string,
+    dto: EditarPreferenciasDto,
+  ) {
     if (dto.moneda) {
       const { moneda, monedaEditable } = await this.preferencias(negocioId);
       if (dto.moneda !== moneda && !monedaEditable) {
@@ -199,7 +231,12 @@ export class EmpresasService {
         );
       }
     }
-    await this.prisma.negocio.update({ where: { id: negocioId }, data: dto });
+    await this.modificar(
+      negocioId,
+      actorId,
+      'empresa.cambiar_preferencias',
+      dto,
+    );
     return this.preferencias(negocioId);
   }
 
@@ -211,7 +248,11 @@ export class EmpresasService {
     return false;
   }
 
-  async guardarLogo(negocioId: string, archivo: Buffer | undefined) {
+  async guardarLogo(
+    negocioId: string,
+    actorId: string,
+    archivo: Buffer | undefined,
+  ) {
     if (!archivo?.length) throw new BadRequestException('Elegí una imagen');
     if (archivo.length > LOGO_MAXIMO) {
       throw new PayloadTooLargeException(MENSAJE_LOGO_GRANDE);
@@ -221,17 +262,68 @@ export class EmpresasService {
     if (!tipo) {
       throw new BadRequestException('El logo tiene que ser PNG, JPG o WebP');
     }
-    await this.prisma.negocio.update({
-      where: { id: negocioId },
-      data: { logo: new Uint8Array(archivo), logoTipo: tipo },
+    await this.prisma.$transaction(async (tx) => {
+      const { nombre } = await tx.negocio.update({
+        where: { id: negocioId },
+        data: { logo: new Uint8Array(archivo), logoTipo: tipo },
+        select: { nombre: true },
+      });
+      await registrarActividad(tx, negocioId, {
+        accion: 'empresa.cambiar_logo',
+        usuarioId: actorId,
+        entidadId: negocioId,
+        entidad: nombre,
+      });
     });
     return this.datos(negocioId);
   }
 
-  async borrarLogo(negocioId: string) {
-    await this.prisma.negocio.update({
-      where: { id: negocioId },
-      data: { logo: null, logoTipo: null },
+  async borrarLogo(negocioId: string, actorId: string) {
+    await this.prisma.$transaction(async (tx) => {
+      const { count } = await tx.negocio.updateMany({
+        where: { id: negocioId, logoTipo: { not: null } },
+        data: { logo: null, logoTipo: null },
+      });
+      if (!count) return;
+      const { nombre } = await tx.negocio.findUniqueOrThrow({
+        where: { id: negocioId },
+        select: { nombre: true },
+      });
+      await registrarActividad(tx, negocioId, {
+        accion: 'empresa.quitar_logo',
+        usuarioId: actorId,
+        entidadId: negocioId,
+        entidad: nombre,
+      });
+    });
+  }
+
+  // Guarda los datos y deja en el registro de actividad los que cambiaron.
+  private async modificar(
+    negocioId: string,
+    actorId: string,
+    accion: Accion,
+    data: Prisma.NegocioUpdateInput,
+  ) {
+    await this.prisma.$transaction(async (tx) => {
+      await bloquearFila(tx, 'negocios', negocioId);
+      const antes = await tx.negocio.findUniqueOrThrow({
+        where: { id: negocioId },
+        select: DATOS_REGISTRO,
+      });
+      const despues = await tx.negocio.update({
+        where: { id: negocioId },
+        data,
+        select: DATOS_REGISTRO,
+      });
+      await registrarActividad(tx, negocioId, {
+        accion,
+        usuarioId: actorId,
+        entidadId: negocioId,
+        entidad: antes.nombre,
+        antes,
+        despues,
+      });
     });
   }
 

@@ -89,6 +89,14 @@ La campana de la barra superior muestra los avisos del sistema. Para avisar algo
 - Lo que afecta la seguridad de una cuenta va con `avisarSeguridad(tx, usuarioId, { ... })`: llega siempre, por los dos canales
 - Una consulta que el frontend repite sola lleva `@NoRenuevaSesion()`: si no, la sesión nunca vence por inactividad
 
+## Registro de actividad
+Lo consulta el Dueño en Administración → Registro de actividad (plan Completo), pero se guarda en todos los planes. Todo módulo que cambie algo importante (productos, precios, ajustes de stock) tiene que dejarlo registrado:
+- Agregá la acción en `backend/src/auditoria/acciones.ts`, y su módulo y los campos que falten. No lleva migración
+- Guardala con `registrarActividad(tx, negocioId, { ... })`, con el mismo `tx` de la operación, pasando los valores de `antes` y `despues`. Se queda solo con lo que cambió
+- Solo se guardan los campos de `CAMPOS`. Nunca agregues ahí contraseñas, tokens ni otros secretos
+- Si el valor es un código (como la moneda), sumá su texto en `frontend/src/lib/actividad.ts`
+- Los registros no se editan ni se borran: `deEmpresa()` lo rechaza
+
 ## Vencimiento del plan
 StockAI registra cada pago desde su panel, con la fecha hasta la que cubre. Hasta el primer pago, la empresa no tiene vencimiento:
 - El backend avisa al Dueño 7 días y 1 día antes, y le da 5 días de gracia (`backend/src/planes/vencimiento.ts`). No hace falta configurar ninguna tarea: corre sola con el backend

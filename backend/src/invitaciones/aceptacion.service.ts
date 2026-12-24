@@ -5,6 +5,7 @@ import {
   Injectable,
 } from '@nestjs/common';
 import { hash } from 'bcrypt';
+import { registrarActividad } from '../auditoria/registrar-actividad.js';
 import { BCRYPT_ROUNDS } from '../auth/auth.service.js';
 import { SesionesService } from '../auth/sesiones.service.js';
 import { hashToken } from '../auth/token-enlace.js';
@@ -170,7 +171,7 @@ export class AceptacionService {
     invitacion: Invitacion,
     asociar: (tx: Prisma.TransactionClient) => Promise<string>,
   ) {
-    const { id, negocioId, tokenHash, rol, sucursales } = invitacion;
+    const { id, negocioId, email, tokenHash, rol, sucursales } = invitacion;
     try {
       return await this.control.conCupo(negocioId, cupos(rol), async (tx) => {
         // Otra vez, ya con el plan bloqueado: pudo cambiar mientras tanto.
@@ -209,6 +210,17 @@ export class AceptacionService {
           titulo: 'Aceptaron una invitación',
           mensaje: `${nombre} se sumó a la empresa con el rol ${rol.nombre}.`,
           excepto: usuarioId,
+        });
+        await registrarActividad(tx, negocioId, {
+          accion: 'invitacion.aceptar',
+          usuarioId,
+          entidadId: id,
+          entidad: email,
+          despues: {
+            nombre,
+            rol: rol.nombre,
+            sucursales: sucursales.map(({ sucursal }) => sucursal.nombre),
+          },
         });
         return usuarioId;
       });

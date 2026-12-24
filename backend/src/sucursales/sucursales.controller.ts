@@ -63,36 +63,48 @@ export class SucursalesController {
 
   @RequierePermiso('sucursales.gestionar')
   @Post()
-  crear(@EmpresaActual() negocioId: string, @Body() dto: CrearSucursalDto) {
-    return this.sucursales.crear(negocioId, dto);
+  crear(
+    @EmpresaActual() negocioId: string,
+    @SesionActual() sesion: SesionActiva,
+    @Body() dto: CrearSucursalDto,
+  ) {
+    return this.sucursales.crear(negocioId, sesion.usuario.id, dto);
   }
 
   @RequierePermiso('sucursales.gestionar')
   @Patch(':id')
   editar(
     @EmpresaActual() negocioId: string,
+    @SesionActual() sesion: SesionActiva,
     @Param('id', idSucursal) id: string,
     @Body() dto: EditarSucursalDto,
   ) {
-    return this.sucursales.editar(negocioId, id, dto);
+    return this.sucursales.editar(negocioId, sesion.usuario.id, id, dto);
   }
 
   @RequierePermiso('sucursales.gestionar')
   @Patch(':id/estado')
   cambiarEstado(
     @EmpresaActual() negocioId: string,
+    @SesionActual() sesion: SesionActiva,
     @Param('id', idSucursal) id: string,
     @Body() { activa }: CambiarEstadoSucursalDto,
   ) {
-    return this.sucursales.cambiarEstado(negocioId, id, activa);
+    return this.sucursales.cambiarEstado(
+      negocioId,
+      sesion.usuario.id,
+      id,
+      activa,
+    );
   }
 
   @RequierePermiso('sucursales.gestionar')
   @Put(':id/principal')
   hacerPrincipal(
     @EmpresaActual() negocioId: string,
+    @SesionActual() sesion: SesionActiva,
     @Param('id', idSucursal) id: string,
   ) {
-    return this.sucursales.hacerPrincipal(negocioId, id);
+    return this.sucursales.hacerPrincipal(negocioId, sesion.usuario.id, id);
   }
 }

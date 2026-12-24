@@ -7,6 +7,7 @@ import {
   ChartLine,
   Contact,
   CreditCard,
+  History,
   LayoutDashboard,
   Package,
   Receipt,
@@ -146,6 +147,14 @@ export const MENU: SeccionMenu[] = [
         ruta: '/empresa',
         icono: Building2,
         permisos: ['empresa.editar'],
+      },
+      {
+        titulo: 'Registro de actividad',
+        ruta: '/actividad',
+        icono: History,
+        permisos: ['auditoria.ver'],
+        funcion: 'REGISTRO_ACTIVIDAD',
+        descripcionFuncion: 'el registro de actividad',
       },
       {
         titulo: 'Mi plan',

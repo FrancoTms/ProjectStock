@@ -48,6 +48,7 @@ model Negocio {
   suscripcion  Suscripcion?
   eventos      EventoEmpresa[]
   avisos       Aviso[]
+  actividad    Auditoria[]
 
   @@map("negocios")
 }
@@ -133,6 +134,7 @@ model Usuario {
   sucursalActiva       Sucursal?              @relation("SucursalActiva", fields: [sucursalActivaId], references: [id], onDelete: SetNull)
   avisos               AvisoUsuario[]
   preferenciasAvisos   PreferenciaAviso[]
+  actividad            Auditoria[]
 
   @@unique([id, negocioId]) // destino de las FK compuestas de UsuarioSucursal, AvisoUsuario y PreferenciaAviso
   @@index([negocioId])
@@ -383,6 +385,36 @@ model PreferenciaAviso {
   @@id([usuarioId, tipo])
   @@index([negocioId])
   @@map("preferencias_avisos")
+}
+
+// ─── Registro de actividad ────────
+
+// Quién hizo cada acción importante y cuándo (HU-01-31). Se crea con
+// registrarActividad(). Solo se agregan filas: deEmpresa() rechaza editarlas o
+// borrarlas.
+model Auditoria {
+  id        String   @id @default(uuid())
+  negocioId String   @map("negocio_id")
+  // null = lo hizo StockAI o el sistema.
+  usuarioId String?  @map("usuario_id")
+  // Nombre de quien lo hizo en ese momento. La cuenta compartida figura como
+  // "Empleado".
+  autor     String   @db.VarChar(255)
+  // Código de src/auditoria/acciones.ts: define el módulo.
+  accion    String   @db.VarChar(40)
+  // Sobre qué se hizo, con el nombre que tenía: se lee aunque después se borre.
+  entidadId String?  @map("entidad_id")
+  entidad   String?  @db.VarChar(255)
+  // [{ "campo": "nombre", "antes": "...", "despues": "..." }]
+  cambios   Json
+  creadoEn  DateTime @default(now()) @map("creado_en")
+
+  negocio Negocio  @relation(fields: [negocioId], references: [id], onDelete: Cascade)
+  usuario Usuario? @relation(fields: [usuarioId], references: [id], onDelete: SetNull)
+
+  @@index([negocioId, creadoEn])
+  @@index([usuarioId])
+  @@map("auditoria")
 }
 
 // ─── Planes ────────

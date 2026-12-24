@@ -7,6 +7,7 @@ import {
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { registrarActividad } from '../auditoria/registrar-actividad.js';
 import { crearToken } from '../auth/token-enlace.js';
 import { CorreoService } from '../correo/correo.service.js';
 import { EstadoInvitacion, Prisma } from '../generated/prisma/client.js';
@@ -138,6 +139,17 @@ export class InvitacionesService {
         .invitacion.deleteMany({ where: { id: invitacion.id, tokenHash } });
       throw this.errorDeEnvio(error);
     }
+    // Recién ahora: si el correo no salió, no hubo invitación.
+    await registrarActividad(this.prisma.deEmpresa(negocioId), negocioId, {
+      accion: 'invitacion.enviar',
+      usuarioId: actorId,
+      entidadId: invitacion.id,
+      entidad: email,
+      despues: {
+        rol: invitacion.rol.nombre,
+        sucursales: invitacion.sucursales.map((s) => s.nombre),
+      },
+    });
     return invitacion;
   }
 
@@ -204,24 +216,41 @@ export class InvitacionesService {
     } catch (error) {
       throw this.errorDeEnvio(error);
     }
+    await registrarActividad(this.prisma.deEmpresa(negocioId), negocioId, {
+      accion: 'invitacion.reenviar',
+      usuarioId: actorId,
+      entidadId: id,
+      entidad: invitacion.email,
+    });
     return invitacion;
   }
 
   // El enlace deja de funcionar en el momento. La condición sobre el estado se
   // evalúa al escribir: si justo la aceptaron, no se toca.
   async revocar(negocioId: string, actorId: string, id: string) {
-    const { rol } = await this.buscar(negocioId, id);
+    const { rol, email } = await this.buscar(negocioId, id);
     await this.exigirRolNoSuperior(
       negocioId,
       actorId,
       rol.id,
       'No podés revocar una invitación con un rol que tenga más permisos que el tuyo',
     );
-    const { count } = await this.prisma
+    const count = await this.prisma
       .deEmpresa(negocioId)
-      .invitacion.updateMany({
-        where: { id, estado: 'PENDIENTE', expiraEn: { gt: new Date() } },
-        data: { estado: 'REVOCADA' },
+      .$transaction(async (tx) => {
+        const revocadas = await tx.invitacion.updateMany({
+          where: { id, estado: 'PENDIENTE', expiraEn: { gt: new Date() } },
+          data: { estado: 'REVOCADA' },
+        });
+        if (revocadas.count) {
+          await registrarActividad(tx, negocioId, {
+            accion: 'invitacion.revocar',
+            usuarioId: actorId,
+            entidadId: id,
+            entidad: email,
+          });
+        }
+        return revocadas.count;
       });
     const invitacion = await this.buscar(negocioId, id);
     if (count === 0) {
