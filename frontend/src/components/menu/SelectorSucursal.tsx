@@ -36,7 +36,7 @@ export function SelectorSucursal() {
 
   return (
     <div className="flex shrink-0 items-center gap-1.5">
-      <Store className="size-4 text-muted-foreground" aria-hidden />
+      <Store className="hidden size-4 sm:block text-muted-foreground" aria-hidden />
       <label htmlFor="sucursal-activa" className="sr-only">
         Sucursal
       </label>

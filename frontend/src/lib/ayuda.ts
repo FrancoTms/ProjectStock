@@ -1,0 +1,77 @@
+export type Pregunta = {
+  pregunta: string
+  respuesta: string
+  // Pantalla donde se resuelve.
+  enlace?: { texto: string; ruta: string }
+  // Permisos para verla. Sin permisos, la ve cualquiera con sesión.
+  permisos?: string[]
+  // Para quien ya tiene empresa.
+  conEmpresa?: boolean
+  // No aplica a la cuenta de empleado compartida: la maneja el administrador.
+  cuentaPropia?: boolean
+}
+
+// Preguntas frecuentes de la ayuda (HU-01-34). Al terminar un módulo, sumá las suyas.
+export const PREGUNTAS: Pregunta[] = [
+  {
+    pregunta: '¿Cómo sumo a las personas que trabajan conmigo?',
+    respuesta:
+      'Desde Usuarios y roles. Con el plan Completo podés crearles una cuenta o invitarlas por correo, con el rol y las sucursales de cada una. Con el Intermedio creás una cuenta de empleado que comparte todo el personal. El Básico es para un único usuario.',
+    enlace: { texto: 'Ir a Usuarios y roles', ruta: '/usuarios' },
+    permisos: ['usuarios.gestionar'],
+  },
+  {
+    pregunta: 'Invité a alguien y no le llegó el correo, ¿qué hago?',
+    respuesta:
+      'Pedile que revise el correo no deseado. Si no está, reenviá la invitación desde Usuarios y roles: el enlace nuevo vale 72 horas y el anterior deja de funcionar.',
+    enlace: { texto: 'Ir a Usuarios y roles', ruta: '/usuarios' },
+    permisos: ['usuarios.gestionar'],
+  },
+  {
+    pregunta: '¿Cómo agrego otra sucursal?',
+    respuesta:
+      'Desde Sucursales, con el plan Completo. Los demás planes incluyen solo la principal.',
+    enlace: { texto: 'Ir a Sucursales', ruta: '/sucursales' },
+    permisos: ['sucursales.gestionar'],
+  },
+  {
+    pregunta: '¿Cómo cambio de plan?',
+    respuesta:
+      'Desde Mi plan. Si pedís uno superior, StockAI lo activa. Si pasás a uno inferior, primero ves qué perdés y elegís qué conservar. En ningún caso se borran tus datos.',
+    enlace: { texto: 'Ir a Mi plan', ruta: '/plan' },
+    permisos: ['plan.gestionar'],
+  },
+  {
+    pregunta: '¿Qué pasa si se vence el plan?',
+    respuesta:
+      'Tenés 5 días más con el servicio completo. Después, la empresa queda en modo consulta: se puede ver la información, pero no registrar operaciones. Al registrarse el pago, todo vuelve a funcionar.',
+    enlace: { texto: 'Ir a Mi plan', ruta: '/plan' },
+    permisos: ['plan.gestionar'],
+  },
+  {
+    pregunta: 'No veo una pantalla o no puedo hacer algo, ¿por qué?',
+    respuesta:
+      'Lo que ves depende de tu rol y del plan de la empresa. Si te falta un acceso, pedíselo a un administrador de tu empresa.',
+    conEmpresa: true,
+  },
+  {
+    pregunta: '¿Cómo cambio mi contraseña?',
+    respuesta:
+      'Desde Mi perfil, con tu contraseña actual. Ahí también podés activar la verificación en dos pasos para proteger más tu cuenta.',
+    enlace: { texto: 'Ir a Mi perfil', ruta: '/perfil' },
+    cuentaPropia: true,
+  },
+  {
+    pregunta: 'Dejé la sesión abierta en otro dispositivo, ¿cómo la cierro?',
+    respuesta:
+      'En Sesiones activas ves dónde está abierta tu cuenta y podés cerrar una sesión o todas las demás.',
+    enlace: { texto: 'Ir a Sesiones activas', ruta: '/sesiones' },
+  },
+  {
+    pregunta: '¿Cómo elijo qué avisos recibo?',
+    respuesta:
+      'En las preferencias de avisos elegís cuáles recibís dentro del sistema y cuáles por correo. Los de seguridad de tu cuenta llegan siempre.',
+    enlace: { texto: 'Ir a las preferencias', ruta: '/perfil/avisos' },
+    conEmpresa: true,
+  },
+]

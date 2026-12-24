@@ -121,6 +121,12 @@ El Dueño la transfiere desde Empresa → Transferir titularidad (plan Completo)
 - Es la única forma de cambiar al Dueño: cada empresa tiene siempre exactamente uno, y no se puede desactivar ni cambiarle el rol
 - Un proceso que desactive cuentas o cambie roles tiene que dejar afuera al Dueño y controlarlo con la fila bloqueada, como `UsuariosService.bloquear()`
 
+## Ayuda y soporte
+El ícono de ayuda de la barra superior muestra los primeros pasos, las preguntas frecuentes y el contacto de soporte:
+- El contacto se configura en `frontend/.env` (copiá `frontend/.env.example`) con `VITE_CONTACTO_STOCKAI` (correo) y `VITE_WHATSAPP_STOCKAI`: uno, el otro o los dos. Vale también para los avisos de plan vencido y de empresa suspendida. Vite lo lee al arrancar o al compilar: si lo cambiás, reiniciá `npm run dev` o volvé a hacer el build
+- Las preguntas están en `frontend/src/lib/ayuda.ts`. Al terminar un módulo, sumá las suyas, con el permiso que hace falta para verlas
+- Los primeros pasos se completan solos, según lo que la empresa ya hizo (`EmpresasService.primerosPasos()`). Al crear la tabla de productos, sumala ahí
+
 ## Problemas comunes
 - **No aparecen planes para elegir**: las migraciones crean las tablas vacías. Corré `npx prisma db seed` desde `backend/`.
 - **`npm --version` da 12.x**: bajá a 11 con `npm install -g npm@11`. npm 12 puede reescribir el `package-lock.json` con otro formato.

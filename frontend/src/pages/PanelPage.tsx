@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom'
+import { PrimerosPasosPanel } from '@/components/PrimerosPasos'
 import { Button } from '@/components/ui/button'
 import { useEmpresaActual } from '@/lib/empresa'
 import { usePermisos } from '@/lib/permisos'
@@ -42,6 +43,7 @@ export function PanelPage() {
               activa, tu empresa funciona con el plan {suscripcion.plan.nombre}.
             </p>
           )}
+          {empresa.data && <PrimerosPasosPanel negocioId={empresa.data.id} />}
         </>
       )}
     </div>

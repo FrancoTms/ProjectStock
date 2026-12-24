@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query'
+import { EnlacesSoporte } from '@/components/EnlacesSoporte'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { CONTACTO_STOCKAI } from '@/lib/soporte'
 import { useCerrarSesion } from '@/lib/usuario'
 
 // Lo que ve el personal de una empresa suspendida o dada de baja (HU-01-36).
@@ -22,12 +22,9 @@ export function EmpresaSuspendidaPage({ baja = false }: { baja?: boolean }) {
           </CardDescription>
         </CardHeader>
         <CardContent className="grid gap-4">
-          <p>
-            Para {baja ? 'volver a usar el servicio' : 'reactivarla'}, comunicate con StockAI en{' '}
-            <a className="font-medium underline" href={`mailto:${CONTACTO_STOCKAI}`}>
-              {CONTACTO_STOCKAI}
-            </a>
-            .
+          <p className="wrap-anywhere">
+            Para {baja ? 'volver a usar el servicio' : 'reactivarla'}, comunicate con StockAI{' '}
+            <EnlacesSoporte />.
           </p>
           <div className="flex flex-wrap gap-2">
             <Button onClick={() => void queryClient.invalidateQueries({ queryKey: ['usuario'] })}>
