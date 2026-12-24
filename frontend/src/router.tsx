@@ -18,6 +18,7 @@ import { PlanesPage } from '@/pages/PlanesPage'
 import { EmpresaClientePage } from '@/pages/plataforma/EmpresaClientePage'
 import { EmpresasClientesPage } from '@/pages/plataforma/EmpresasClientesPage'
 import { EditarPlanPage } from '@/pages/plataforma/EditarPlanPage'
+import { NuevaEmpresaPage } from '@/pages/plataforma/NuevaEmpresaPage'
 import { PlanesPlataformaPage } from '@/pages/plataforma/PlanesPlataformaPage'
 import { PlataformaLoginPage } from '@/pages/plataforma/PlataformaLoginPage'
 import { PlataformaPage } from '@/pages/plataforma/PlataformaPage'
@@ -57,6 +58,7 @@ export const router = createBrowserRouter([
     element: <PlataformaPage />,
     children: [
       { index: true, element: <EmpresasClientesPage /> },
+      { path: 'empresas/nueva', element: <NuevaEmpresaPage /> },
       { path: 'empresas/:id', element: <EmpresaClientePage /> },
       { path: 'planes', element: <PlanesPlataformaPage /> },
       { path: 'planes/:codigo', element: <EditarPlanPage /> },

@@ -1,5 +1,25 @@
 import { useQuery } from '@tanstack/react-query'
+import { z } from 'zod'
 import { api } from '@/lib/api'
+
+// Lo que se carga de una sucursal. Dirección y teléfono son opcionales.
+export const sucursalSchema = z.object({
+  nombre: z
+    .string()
+    .trim()
+    .min(1, 'Ingresá el nombre de la sucursal')
+    .max(100, 'El nombre no puede superar los 100 caracteres'),
+  direccion: z.string().trim().max(200, 'La dirección no puede superar los 200 caracteres'),
+  telefono: z
+    .string()
+    .trim()
+    .refine(
+      (telefono) => !telefono || /^\+?[\d\s()-]{6,30}$/.test(telefono),
+      'El teléfono solo puede tener números, espacios, +, - y paréntesis',
+    ),
+})
+
+export type SucursalForm = z.infer<typeof sucursalSchema>
 
 export type Sucursal = {
   id: string

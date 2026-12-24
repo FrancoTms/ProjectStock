@@ -63,7 +63,8 @@ export const useAdminPlataforma = () =>
   })
 
 // Gestión de empresas (HU-01-36).
-export type EstadoEmpresa = 'ACTIVO' | 'SUSPENDIDO' | 'BAJA'
+// PENDIENTE: alta asistida que el Dueño todavía no aceptó (HU-01-37).
+export type EstadoEmpresa = 'ACTIVO' | 'SUSPENDIDO' | 'BAJA' | 'PENDIENTE'
 
 type ResumenPlan = { codigo: string; nombre: string }
 
@@ -89,7 +90,14 @@ export type EmpresaCliente = {
 
 export type EventoEmpresa = {
   id: string
-  tipo: 'SUSPENSION' | 'REACTIVACION' | 'CAMBIO_PLAN' | 'PAGO'
+  tipo:
+    | 'SUSPENSION'
+    | 'REACTIVACION'
+    | 'CAMBIO_PLAN'
+    | 'PAGO'
+    | 'ALTA'
+    | 'INVITACION'
+    | 'ACTIVACION'
   motivo: string | null
   creadoEn: string
   responsable: string
@@ -103,11 +111,20 @@ export type DetalleEmpresa = EmpresaCliente & {
   email: string | null
   telefono: string | null
   dueno: { nombre: string; email: string } | null
+  // A quién se invitó como Dueño, mientras no haya aceptado.
+  invitacionDueno: { email: string; enviadaEn: string; expiraEn: string } | null
   sucursales: number
   // Sugerencia para el próximo pago, sin hora: "2027-01-31".
   proximoVencimiento: string
   historial: EventoEmpresa[]
 }
+
+// Al dar de alta una empresa o reenviar la invitación. Si el correo no salió, los
+// cambios quedan guardados igual y se puede reenviar.
+export type EmpresaInvitada = DetalleEmpresa & { correoEnviado: boolean }
+
+export const CORREO_NO_ENVIADO =
+  'No pudimos enviar el correo al dueño. Reenviá la invitación en unos minutos.'
 
 export type FiltrosEmpresas = { buscar: string; estado: string; plan: string }
 
@@ -115,6 +132,7 @@ export const ESTADOS: Record<EstadoEmpresa, string> = {
   ACTIVO: 'Activa',
   SUSPENDIDO: 'Suspendida',
   BAJA: 'De baja',
+  PENDIENTE: 'Pendiente de activación',
 }
 
 export const SITUACIONES: Record<Vencimiento['situacion'], string> = {

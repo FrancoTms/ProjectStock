@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { ArrowLeft } from 'lucide-react'
 import { type FormEvent, type ReactNode, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useLocation, useParams } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
@@ -13,7 +13,9 @@ import { formatearPrecio } from '@/lib/planes'
 import { usePlanesPlataforma } from '@/lib/planes-plataforma'
 import {
   apiPlataforma,
+  CORREO_NO_ENVIADO,
   type DetalleEmpresa,
+  type EmpresaInvitada,
   type EventoEmpresa,
   useEmpresaCliente,
 } from '@/lib/plataforma'
@@ -53,6 +55,12 @@ function Dato({ titulo, children }: { titulo: string; children: ReactNode }) {
 
 function textoEvento(evento: EventoEmpresa, zonaHoraria: string) {
   switch (evento.tipo) {
+    case 'ALTA':
+      return `Alta con el plan ${evento.planNuevo?.nombre ?? '—'}`
+    case 'INVITACION':
+      return `Invitación reenviada a ${evento.motivo}`
+    case 'ACTIVACION':
+      return 'Activada: el dueño aceptó la invitación'
     case 'SUSPENSION':
       return `Suspendida: ${evento.motivo}`
     case 'REACTIVACION':
@@ -64,6 +72,90 @@ function textoEvento(evento: EventoEmpresa, zonaHoraria: string) {
       return `Pago registrado hasta el ${hasta}${evento.motivo ? `: ${evento.motivo}` : ''}`
     }
   }
+}
+
+const yaPaso = (fecha: string) => new Date(fecha) <= new Date()
+
+// La empresa ya está creada y espera que el Dueño acepte (HU-01-37).
+function InvitacionAlDueno({
+  empresa,
+  onAviso,
+}: {
+  empresa: DetalleEmpresa
+  onAviso: (a: Aviso) => void
+}) {
+  const queryClient = useQueryClient()
+  const invitacion = empresa.invitacionDueno
+  const [email, setEmail] = useState(invitacion?.email ?? '')
+  const reenviar = useMutation({
+    mutationFn: async () =>
+      (
+        await apiPlataforma.post<EmpresaInvitada>(`/empresas/${empresa.id}/invitacion-dueno`, {
+          email: email.trim(),
+        })
+      ).data,
+    onSuccess: ({ correoEnviado, ...detalle }) => {
+      queryClient.setQueryData(['plataforma', 'empresa', empresa.id], detalle)
+      onAviso(
+        correoEnviado
+          ? { tipo: 'ok', texto: 'Invitación enviada. El enlace anterior ya no funciona.' }
+          : { tipo: 'error', texto: CORREO_NO_ENVIADO },
+      )
+    },
+    onError: (error) => {
+      // Si la aceptó mientras tanto, la pantalla se actualiza.
+      void queryClient.invalidateQueries({ queryKey: ['plataforma', 'empresa', empresa.id] })
+      onAviso({
+        tipo: 'error',
+        texto: mensajeDeError(
+          error,
+          'No pudimos reenviar la invitación. Probá de nuevo en unos minutos.',
+        ),
+      })
+    },
+  })
+
+  const enviar = (e: FormEvent) => {
+    e.preventDefault()
+    reenviar.mutate()
+  }
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Invitación al dueño</CardTitle>
+        <CardDescription>
+          La empresa se activa cuando el dueño acepta.
+          {invitacion &&
+            ` Se envió a ${invitacion.email} el ${formatearFecha(invitacion.enviadaEn, true)} (${
+              yaPaso(invitacion.expiraEn) ? 'venció' : 'vence'
+            } el ${formatearFecha(invitacion.expiraEn, true)}).`}
+        </CardDescription>
+      </CardHeader>
+      <CardContent>
+        <form noValidate className="grid gap-3" onSubmit={enviar}>
+          <div className="grid gap-2">
+            <Label htmlFor="correo-dueno">Correo del dueño</Label>
+            <Input
+              id="correo-dueno"
+              type="email"
+              maxLength={191}
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+            />
+            <p className="text-sm text-muted-foreground">
+              Si lo cargaste mal, corregilo antes de reenviar.
+            </p>
+          </div>
+          <div>
+            <Button type="submit" disabled={reenviar.isPending || !email.trim()}>
+              {reenviar.isPending ? 'Enviando…' : 'Reenviar invitación'}
+            </Button>
+          </div>
+        </form>
+      </CardContent>
+    </Card>
+  )
 }
 
 function CambioDePlan({ empresa, onAviso }: { empresa: DetalleEmpresa; onAviso: (a: Aviso) => void }) {
@@ -238,7 +330,7 @@ function Suspension({ empresa, onAviso }: { empresa: DetalleEmpresa; onAviso: (a
     onAviso,
   )
 
-  if (empresa.estado === 'BAJA') return null
+  if (empresa.estado === 'BAJA' || empresa.estado === 'PENDIENTE') return null
 
   const enviar = (e: FormEvent) => {
     e.preventDefault()
@@ -292,7 +384,9 @@ function Suspension({ empresa, onAviso }: { empresa: DetalleEmpresa; onAviso: (a
 export function EmpresaClientePage() {
   const { id = '' } = useParams()
   const empresa = useEmpresaCliente(id)
-  const [aviso, setAviso] = useState<Aviso | null>(null)
+  // Al terminar el alta asistida se llega acá con el resultado.
+  const avisoInicial = (useLocation().state as { aviso?: Aviso } | null)?.aviso
+  const [aviso, setAviso] = useState<Aviso | null>(avisoInicial ?? null)
 
   return (
     <>
@@ -339,6 +433,8 @@ export function EmpresaClientePage() {
                         {empresa.data.dueno.nombre}
                         <span className="block text-muted-foreground">{empresa.data.dueno.email}</span>
                       </>
+                    ) : empresa.data.estado === 'PENDIENTE' ? (
+                      'Todavía no aceptó'
                     ) : (
                       '—'
                     )}
@@ -359,6 +455,9 @@ export function EmpresaClientePage() {
               </CardContent>
             </Card>
             <div className="grid content-start gap-6">
+              {empresa.data.estado === 'PENDIENTE' && (
+                <InvitacionAlDueno empresa={empresa.data} onAviso={setAviso} />
+              )}
               <CambioDePlan key={empresa.data.plan?.codigo} empresa={empresa.data} onAviso={setAviso} />
               {/* Al registrar un pago cambia la fecha sugerida y se limpia el detalle. */}
               <Pago
@@ -372,7 +471,9 @@ export function EmpresaClientePage() {
           <Card>
             <CardHeader>
               <CardTitle>Historial</CardTitle>
-              <CardDescription>Pagos, cambios de plan, suspensiones y reactivaciones.</CardDescription>
+              <CardDescription>
+                Alta, pagos, cambios de plan, suspensiones y reactivaciones.
+              </CardDescription>
             </CardHeader>
             <CardContent>
               {empresa.data.historial.length === 0 ? (

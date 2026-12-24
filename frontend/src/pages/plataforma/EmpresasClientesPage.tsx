@@ -1,7 +1,14 @@
 import { useDeferredValue, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import {
+  Card,
+  CardAction,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { formatearFecha } from '@/lib/fechas'
@@ -17,7 +24,12 @@ import {
 const SELECT = 'h-9 rounded-md border border-input bg-background px-2 text-sm'
 
 export function EstadoEmpresa({ estado }: { estado: EmpresaCliente['estado'] }) {
-  const color = estado === 'ACTIVO' ? 'text-foreground' : 'font-medium text-destructive'
+  const color = {
+    ACTIVO: 'text-foreground',
+    PENDIENTE: 'font-medium text-amber-700',
+    SUSPENDIDO: 'font-medium text-destructive',
+    BAJA: 'font-medium text-destructive',
+  }[estado]
   return <span className={color}>{ESTADOS[estado]}</span>
 }
 
@@ -59,6 +71,11 @@ export function EmpresasClientesPage() {
         <CardDescription>
           Activá los planes solicitados, registrá los pagos, cambiá el plan o suspendé una empresa.
         </CardDescription>
+        <CardAction>
+          <Button asChild>
+            <Link to="/plataforma/empresas/nueva">Nueva empresa</Link>
+          </Button>
+        </CardAction>
       </CardHeader>
       <CardContent className="grid gap-4">
         <div className="flex flex-wrap items-end gap-3">
