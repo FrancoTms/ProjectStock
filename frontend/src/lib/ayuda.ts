@@ -56,6 +56,13 @@ export const PREGUNTAS: Pregunta[] = [
     permisos: ['productos.ver', 'productos.editar'],
   },
   {
+    pregunta: '¿Cómo encuentro un producto?',
+    respuesta:
+      'Desde Productos, buscá por nombre, SKU o código de barras. Podés filtrar por estado y por stock, y tocar el título de una columna para ordenar. El stock es el de la sucursal que elegiste arriba.',
+    enlace: { texto: 'Ir a Productos', ruta: '/productos' },
+    permisos: ['productos.ver'],
+  },
+  {
     pregunta: '¿Cómo cambio de plan?',
     respuesta:
       'Desde Mi plan. Si pedís uno superior, StockAI lo activa. Si pasás a uno inferior, primero ves qué perdés y elegís qué conservar. En ningún caso se borran tus datos.',

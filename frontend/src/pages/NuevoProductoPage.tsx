@@ -24,6 +24,7 @@ import {
   type NuevoProducto,
   type ProductoCreado,
   UNIDADES,
+  useRutaListado,
 } from '@/lib/productos'
 import {
   aPedidoVariantes,
@@ -103,6 +104,7 @@ const textoVariantes = ({ variantes: { length } }: ProductoCreado) =>
 export function NuevoProductoPage() {
   const queryClient = useQueryClient()
   const formato = useFormato()
+  const listado = useRutaListado()
   const { puede } = usePermisos()
   const {
     control,
@@ -194,7 +196,7 @@ export function NuevoProductoPage() {
   return (
     <div className="mx-auto grid max-w-3xl gap-6 p-6">
       <Link
-        to="/productos"
+        to={listado}
         className="flex w-fit items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
       >
         <ArrowLeft className="size-4" aria-hidden /> Productos
@@ -313,7 +315,7 @@ export function NuevoProductoPage() {
                 {crear.isPending ? 'Creando…' : 'Crear producto'}
               </Button>
               <Button variant="ghost" size="lg" asChild>
-                <Link to="/productos">Cancelar</Link>
+                <Link to={listado}>Cancelar</Link>
               </Button>
             </div>
           </form>
