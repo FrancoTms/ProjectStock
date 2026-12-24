@@ -1,11 +1,12 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { ArrowLeft } from 'lucide-react'
-import { type ComponentProps, useEffect } from 'react'
+import { type ComponentProps, useEffect, useState } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 import { Link } from 'react-router-dom'
 import { z } from 'zod'
 import { AvisoError, MensajeCampo } from '@/components/AvisosFormulario'
+import { EditorVariantes } from '@/components/EditorVariantes'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
@@ -24,6 +25,16 @@ import {
   type ProductoCreado,
   UNIDADES,
 } from '@/lib/productos'
+import {
+  aPedidoVariantes,
+  atributoVacio,
+  elegidasDe,
+  erroresDe,
+  type ErroresVariantes,
+  nombreVariante,
+  SIN_ERRORES,
+  type Variantes,
+} from '@/lib/variantes'
 import { Aviso } from '@/pages/PerfilPage'
 
 const IMPORTE_INVALIDO = 'Ingresá un importe desde 0, por ejemplo 1500 o 1500,50'
@@ -72,14 +83,23 @@ const VACIO: ProductoForm = {
 
 const GRUPOS = [...new Set(CODIGOS_UNIDAD.map((codigo) => UNIDADES[codigo].grupo))]
 
-const aPedido = ({ precioVenta, precioCosto, alicuotaIva, ...datos }: ProductoForm) => ({
+const aPedido = (
+  { precioVenta, precioCosto, alicuotaIva, codigoBarras, ...datos }: ProductoForm,
+  variantes: Variantes | null,
+): NuevoProducto => ({
   ...datos,
+  // Con variantes, el código va en cada una.
+  codigoBarras: variantes ? '' : codigoBarras,
+  variantes: variantes && aPedidoVariantes(variantes),
   precioVenta: leerImporte(precioVenta) ?? 0,
   precioCosto: leerImporte(precioCosto),
   alicuotaIva: alicuotaIva ? Number(alicuotaIva) : null,
 })
 
-// Alta de productos (HU-02-01, HU-02-08). Al guardar queda lista para cargar otro.
+const textoVariantes = ({ variantes: { length } }: ProductoCreado) =>
+  length ? `, con ${length} ${length === 1 ? 'variante' : 'variantes'}` : ''
+
+// Alta de productos (HU-02-01, HU-02-08, HU-02-17). Al guardar queda lista para cargar otro.
 export function NuevoProductoPage() {
   const queryClient = useQueryClient()
   const formato = useFormato()
@@ -89,6 +109,7 @@ export function NuevoProductoPage() {
     register,
     handleSubmit,
     reset,
+    resetField,
     setError,
     setFocus,
     formState: { errors },
@@ -96,6 +117,15 @@ export function NuevoProductoPage() {
   const [unidad, precio] = useWatch({ control, name: ['unidadMedida', 'precioVenta'] })
   const { por } = UNIDADES[unidad]
   const importe = leerImporte(precio)
+  // null = producto simple.
+  const [variantes, setVariantes] = useState<Variantes | null>(null)
+  const [erroresVariantes, setErroresVariantes] = useState<ErroresVariantes>(SIN_ERRORES)
+  const cambiarVariantes = (nuevas: Variantes | null) => {
+    setVariantes(nuevas)
+    setErroresVariantes(SIN_ERRORES)
+    // Deja de verse: no tiene que frenar el alta si quedó mal escrito.
+    if (nuevas) resetField('codigoBarras')
+  }
 
   const crear = useMutation({
     mutationFn: async (datos: NuevoProducto) =>
@@ -107,18 +137,28 @@ export function NuevoProductoPage() {
         unidadMedida,
         alicuotaIva: ALICUOTAS_IVA.find((alicuota) => Number(alicuota) === alicuotaIva) ?? '',
       })
+      // Los atributos también; los valores se vuelven a elegir.
+      cambiarVariantes(
+        variantes && {
+          atributos: variantes.atributos.map((a) => atributoVacio(a.nombre)),
+          datos: {},
+        },
+      )
       window.scrollTo({ top: 0 })
       // Con el primer producto se completa un paso y la moneda queda fija.
       void queryClient.invalidateQueries({ queryKey: ['empresa'] })
     },
     onError: (error) => {
-      const campo = campoRepetido(error)
-      if (!campo) return
-      setError(
-        campo,
-        { message: mensajeDeError(error, 'Ya lo usa otro producto') },
-        { shouldFocus: true },
-      )
+      const repetido = campoRepetido(error)
+      if (!repetido) return
+      const { campo, combinacion } = repetido
+      const message = mensajeDeError(error, 'Ya lo usa otro producto')
+      if (variantes && combinacion !== undefined) {
+        const fila = nombreVariante(elegidasDe(variantes)[combinacion])
+        setErroresVariantes({ filas: { [fila]: { [campo]: message } } })
+        return
+      }
+      setError(campo, { message }, { shouldFocus: true })
     },
   })
   const creado = crear.data
@@ -126,6 +166,12 @@ export function NuevoProductoPage() {
   useEffect(() => {
     if (creado) setFocus('nombre')
   }, [creado, setFocus])
+
+  const guardar = (datos: ProductoForm) => {
+    const errores = variantes && erroresDe(variantes)
+    if (errores) setErroresVariantes(errores)
+    else crear.mutate(aPedido(datos, variantes))
+  }
 
   const campo = (
     nombre: Exclude<keyof ProductoForm, 'unidadMedida' | 'alicuotaIva' | 'descripcion'>,
@@ -155,23 +201,19 @@ export function NuevoProductoPage() {
       </Link>
       {creado && (
         <Aviso>
-          {`Creamos ${creado.nombre} (SKU ${creado.sku}). Arranca con ${formatearCantidad(0, creado.unidadMedida)} en stock. Ya podés cargar otro.`}
+          {`Creamos ${creado.nombre} (SKU ${creado.sku})${textoVariantes(creado)}. Arranca con ${formatearCantidad(0, creado.unidadMedida)} en stock. Ya podés cargar otro.`}
         </Aviso>
       )}
       <Card>
         <CardHeader>
           <CardTitle>Nuevo producto</CardTitle>
           <CardDescription>
-            Queda disponible en toda la empresa, con el mismo precio. El stock se lleva por
-            sucursal y arranca en 0.
+            Queda disponible en toda la empresa, con el mismo precio. El stock se lleva por sucursal
+            y arranca en 0.
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <form
-            noValidate
-            className="grid gap-6"
-            onSubmit={handleSubmit((datos) => crear.mutate(aPedido(datos)))}
-          >
+          <form noValidate className="grid gap-6" onSubmit={handleSubmit(guardar)}>
             {campo('nombre', 'Nombre', { autoFocus: true })}
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="grid content-start gap-2">
@@ -206,20 +248,30 @@ export function NuevoProductoPage() {
               })}
             </div>
 
+            <EditorVariantes
+              variantes={variantes}
+              errores={erroresVariantes}
+              precio={importe === null ? undefined : formato.importe(importe)}
+              onChange={cambiarVariantes}
+            />
+
             <fieldset className="grid gap-4 border-t pt-4">
               <legend className="sr-only">Datos opcionales</legend>
               <p aria-hidden className="font-medium">
                 Datos opcionales
               </p>
               <div className="grid gap-4 sm:grid-cols-2">
-                {campo('sku', 'SKU', { ayuda: 'Tu código interno. Si lo dejás vacío, generamos uno.' })}
-                {campo('codigoBarras', 'Código de barras', {
-                  ayuda: 'Escribilo o escanealo con un lector.',
-                  // El lector termina con Enter: no tiene que guardar el producto.
-                  onKeyDown: (e) => {
-                    if (e.key === 'Enter') e.preventDefault()
-                  },
+                {campo('sku', 'SKU', {
+                  ayuda: 'Tu código interno. Si lo dejás vacío, generamos uno.',
                 })}
+                {!variantes &&
+                  campo('codigoBarras', 'Código de barras', {
+                    ayuda: 'Escribilo o escanealo con un lector.',
+                    // El lector termina con Enter: no tiene que guardar el producto.
+                    onKeyDown: (e) => {
+                      if (e.key === 'Enter') e.preventDefault()
+                    },
+                  })}
                 {puede('costos.ver') &&
                   campo('precioCosto', `Costo por ${por}`, {
                     inputMode: 'decimal',

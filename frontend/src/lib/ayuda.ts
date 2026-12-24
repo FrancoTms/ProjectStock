@@ -42,6 +42,13 @@ export const PREGUNTAS: Pregunta[] = [
     permisos: ['productos.ver', 'productos.editar'],
   },
   {
+    pregunta: 'Vendo ropa o calzado, ¿cómo cargo los talles y colores?',
+    respuesta:
+      'Con los planes Intermedio y Completo, al crear el producto marcá "Viene en talles, colores u otras variantes", definí los atributos y elegí qué combinaciones vendés. Cada una tiene su propio stock, SKU y código de barras, y puede tener otro precio.',
+    enlace: { texto: 'Cargar un producto', ruta: '/productos/nuevo' },
+    permisos: ['productos.ver', 'productos.editar'],
+  },
+  {
     pregunta: 'Vendo por peso o por metro, ¿cómo lo cargo?',
     respuesta:
       'Al crear el producto elegí su unidad de medida: unidad, kg, g, litro, ml o metro. El precio es por esa unidad. Por unidad, las cantidades son enteras; con las demás podés usar hasta 3 decimales.',
