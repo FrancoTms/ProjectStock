@@ -76,6 +76,10 @@ Cada empresa elige su moneda y su zona horaria (Empresa → Preferencias):
 - En el backend, los cortes por día (reportes, cierres de caja) van con la `zonaHoraria` de la empresa
 - La moneda no se puede cambiar si ya hay importes. Al crear una tabla con precios u operaciones, sumala a `EmpresasService.tieneImportes()`
 
+## Sucursales desactivadas
+- Para operar y consultar por sucursal, el acceso sale de `AccesoSucursalesService`, que deja afuera las desactivadas. Su historial no se borra
+- Una sucursal con stock o transferencias pendientes no se puede desactivar. Al crear esas tablas, sumalas a `SucursalesService.pendientes()`
+
 ## Problemas comunes
 - **No aparecen planes para elegir**: las migraciones crean las tablas vacías. Corré `npx prisma db seed` desde `backend/`.
 - **`npm --version` da 12.x**: bajá a 11 con `npm install -g npm@11`. npm 12 puede reescribir el `package-lock.json` con otro formato.

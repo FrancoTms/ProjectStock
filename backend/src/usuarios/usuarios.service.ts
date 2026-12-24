@@ -31,7 +31,9 @@ const DATOS_USUARIO = {
   ultimoAcceso: true,
   rol: { select: { id: true, clave: true, nombre: true } },
   // Dueño y administradores acceden a todas sin asignación (HU-01-22).
+  // Las desactivadas no se muestran, pero la asignación se conserva (HU-01-21).
   sucursales: {
+    where: { sucursal: { activa: true } },
     select: { sucursal: { select: { id: true, nombre: true } } },
     orderBy: { sucursal: { nombre: 'asc' } },
   },
@@ -297,7 +299,10 @@ export class UsuariosService {
       );
     }
     await db.$transaction(async (tx) => {
-      await tx.usuarioSucursal.deleteMany({ where: { usuarioId } });
+      // Las desactivadas quedan asignadas, por si se reactivan (HU-01-21).
+      await tx.usuarioSucursal.deleteMany({
+        where: { usuarioId, sucursal: { activa: true } },
+      });
       await tx.usuarioSucursal.createMany({
         data: ids.map((sucursalId) => ({ usuarioId, sucursalId, negocioId })),
       });

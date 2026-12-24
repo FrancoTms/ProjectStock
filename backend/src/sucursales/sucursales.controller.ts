@@ -16,6 +16,7 @@ import {
   CrearSucursalDto,
   EditarSucursalDto,
 } from './dto/crear-sucursal.dto.js';
+import { CambiarEstadoSucursalDto } from './dto/cambiar-estado-sucursal.dto.js';
 import { ElegirSucursalDto } from './dto/elegir-sucursal.dto.js';
 import { AccesoSucursalesService } from './acceso-sucursales.service.js';
 import { SucursalesService } from './sucursales.service.js';
@@ -23,7 +24,7 @@ import { SucursalesService } from './sucursales.service.js';
 // Un id que no es UUID responde igual que uno que no existe.
 const idSucursal = new ParseUUIDPipe({ errorHttpStatusCode: 404 });
 
-// Gestión de sucursales (HU-01-20).
+// Gestión de sucursales (HU-01-20, HU-01-21).
 @Controller('sucursales')
 export class SucursalesController {
   constructor(
@@ -71,5 +72,24 @@ export class SucursalesController {
     @Body() dto: EditarSucursalDto,
   ) {
     return this.sucursales.editar(negocioId, id, dto);
+  }
+
+  @RequierePermiso('sucursales.gestionar')
+  @Patch(':id/estado')
+  cambiarEstado(
+    @EmpresaActual() negocioId: string,
+    @Param('id', idSucursal) id: string,
+    @Body() { activa }: CambiarEstadoSucursalDto,
+  ) {
+    return this.sucursales.cambiarEstado(negocioId, id, activa);
+  }
+
+  @RequierePermiso('sucursales.gestionar')
+  @Put(':id/principal')
+  hacerPrincipal(
+    @EmpresaActual() negocioId: string,
+    @Param('id', idSucursal) id: string,
+  ) {
+    return this.sucursales.hacerPrincipal(negocioId, id);
   }
 }
