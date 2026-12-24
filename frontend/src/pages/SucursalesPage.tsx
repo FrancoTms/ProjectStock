@@ -3,32 +3,19 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Fragment, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { Link } from 'react-router-dom'
-import { z } from 'zod'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { api } from '@/lib/api'
 import { esRechazoDelPlan, mensajeDeError } from '@/lib/permisos'
-import { type Sucursal, type SucursalConEstado, useSucursales } from '@/lib/sucursales'
-
-const sucursalSchema = z.object({
-  nombre: z
-    .string()
-    .trim()
-    .min(1, 'Ingresá el nombre de la sucursal')
-    .max(100, 'El nombre no puede superar los 100 caracteres'),
-  direccion: z.string().trim().max(200, 'La dirección no puede superar los 200 caracteres'),
-  telefono: z
-    .string()
-    .trim()
-    .refine(
-      (telefono) => !telefono || /^\+?[\d\s()-]{6,30}$/.test(telefono),
-      'El teléfono solo puede tener números, espacios, +, - y paréntesis',
-    ),
-})
-
-type SucursalForm = z.infer<typeof sucursalSchema>
+import {
+  type Sucursal,
+  type SucursalConEstado,
+  type SucursalForm,
+  sucursalSchema,
+  useSucursales,
+} from '@/lib/sucursales'
 
 type Aviso = { tipo: 'ok' | 'error'; texto: string; plan?: boolean; usuarios?: boolean }
 
