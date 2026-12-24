@@ -51,6 +51,7 @@ model Negocio {
   eventos      EventoEmpresa[]
   avisos       Aviso[]
   actividad    Auditoria[]
+  productos    Producto[]
 
   @@map("negocios")
 }
@@ -73,9 +74,10 @@ model Sucursal {
   invitaciones InvitacionSucursal[]
   activaDe     Usuario[]            @relation("SucursalActiva")
   avisos       Aviso[]
+  stock        Stock[]
 
   @@unique([negocioId, nombre])
-  @@unique([id, negocioId]) // destino de las FK compuestas de UsuarioSucursal, InvitacionSucursal y Aviso
+  @@unique([id, negocioId]) // destino de las FK compuestas de UsuarioSucursal, InvitacionSucursal, Aviso y Stock
   @@index([negocioId])
   @@map("sucursales")
 }
@@ -417,6 +419,80 @@ model Auditoria {
   @@index([negocioId, creadoEn])
   @@index([usuarioId])
   @@map("auditoria")
+}
+
+// ─── Stock ────────
+
+// Cómo se cuenta un producto (HU-02-08). Cuántos decimales acepta cada unidad está
+// en src/productos/unidades.ts.
+enum UnidadMedida {
+  UNIDAD
+  KG
+  G
+  LITRO
+  ML
+  METRO
+}
+
+// El catálogo es de la empresa; las cantidades son de cada sucursal (Stock).
+model Producto {
+  id            String       @id @default(uuid())
+  negocioId     String       @map("negocio_id")
+  // Si queda vacío en el alta, el sistema genera uno: P-00001, P-00002…
+  sku           String       @db.VarChar(50)
+  nombre        String       @db.VarChar(150)
+  descripcion   String?      @db.VarChar(1000)
+  unidadMedida  UnidadMedida @map("unidad_medida")
+  // null = sin cargar. Lo ve y lo carga solo quien tiene el permiso costos.ver.
+  precioCosto   Decimal?     @map("precio_costo") @db.Decimal(12, 2)
+  // El que paga el cliente, con IVA incluido. Es el mismo en todas las sucursales.
+  precioVenta   Decimal      @map("precio_venta") @db.Decimal(12, 2)
+  // Porcentaje; null = sin indicar.
+  alicuotaIva   Decimal?     @map("alicuota_iva") @db.Decimal(5, 2)
+  activo        Boolean      @default(true)
+  creadoEn      DateTime     @default(now()) @map("creado_en")
+  actualizadoEn DateTime     @updatedAt @map("actualizado_en")
+
+  negocio       Negocio        @relation(fields: [negocioId], references: [id], onDelete: Cascade)
+  codigosBarras CodigoBarras[]
+  stock         Stock[]
+
+  @@unique([negocioId, sku])
+  @@unique([id, negocioId]) // destino de las FK compuestas de CodigoBarras y Stock
+  @@index([negocioId, nombre])
+  @@map("productos")
+}
+
+// Un producto puede tener varios (HU-02-19). Que un código no esté en dos productos
+// activos se controla al guardar: uno inactivo puede conservar el suyo.
+model CodigoBarras {
+  productoId String   @map("producto_id")
+  codigo     String   @db.VarChar(50)
+  negocioId  String   @map("negocio_id")
+  creadoEn   DateTime @default(now()) @map("creado_en")
+
+  producto Producto @relation(fields: [productoId, negocioId], references: [id, negocioId], onDelete: Cascade)
+
+  @@id([productoId, codigo])
+  @@index([negocioId, codigo])
+  @@map("codigos_barras")
+}
+
+// Cuánto hay de cada producto en cada sucursal. Siempre existe la fila, aunque sea
+// en 0: se crean con el producto y con la sucursal (src/productos/stock-inicial.ts).
+model Stock {
+  productoId String  @map("producto_id")
+  sucursalId String  @map("sucursal_id")
+  negocioId  String  @map("negocio_id")
+  cantidad   Decimal @default(0) @db.Decimal(12, 3)
+
+  // Ambas FK incluyen negocioId: producto y sucursal tienen que ser del mismo negocio.
+  producto Producto @relation(fields: [productoId, negocioId], references: [id, negocioId], onDelete: Cascade)
+  sucursal Sucursal @relation(fields: [sucursalId, negocioId], references: [id, negocioId], onDelete: Cascade)
+
+  @@id([productoId, sucursalId])
+  @@index([negocioId])
+  @@map("stock")
 }
 
 // ─── Planes ────────

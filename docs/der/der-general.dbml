@@ -345,37 +345,59 @@ Table categorias {
   categoria_padre_id varchar [ref: > categorias.id, note: 'subcategorías']
 }
 
+Enum unidad_medida {
+  UNIDAD
+  KG
+  G
+  LITRO
+  ML
+  METRO
+}
+
 Table productos {
   id varchar [pk]
   negocio_id varchar [not null, ref: > negocios.id]
-  categoria_id varchar [ref: > categorias.id]
-  proveedor_principal_id varchar [ref: > proveedores.id]
-  sku varchar
-  codigo_barras varchar
-  nombre varchar [not null]
-  descripcion text
-  unidad_medida varchar [note: 'unidad, kg, litro...']
-  precio_costo decimal(12,2)
-  precio_venta decimal(12,2)
-  alicuota_iva decimal(5,2)
-  activo boolean [default: true]
+  categoria_id varchar [ref: > categorias.id, note: 'se agrega con HU-02-06']
+  proveedor_principal_id varchar [ref: > proveedores.id, note: 'se agrega con MOD-03']
+  sku varchar(50) [not null, note: 'si queda vacío en el alta se genera: P-00001']
+  nombre varchar(150) [not null]
+  descripcion varchar(1000)
+  unidad_medida unidad_medida [not null, note: 'UNIDAD: cantidades enteras; las demás, hasta 3 decimales (HU-02-08)']
+  precio_costo decimal(12,2) [note: 'null = sin cargar. Se ve con el permiso costos.ver']
+  precio_venta decimal(12,2) [not null, note: 'final, con IVA incluido; el mismo en todas las sucursales']
+  alicuota_iva decimal(5,2) [note: 'porcentaje; null = sin indicar']
+  activo boolean [not null, default: true]
+  creado_en datetime
+  actualizado_en datetime
   indexes {
     (negocio_id, sku) [unique]
-    (negocio_id, codigo_barras)
+    (negocio_id, nombre)
   }
 }
 
+Table codigos_barras {
+  producto_id varchar [not null, ref: > productos.id, note: 'FK compuesta con negocio_id']
+  codigo varchar(50) [not null]
+  negocio_id varchar [not null]
+  creado_en datetime
+  indexes {
+    (producto_id, codigo) [pk]
+    (negocio_id, codigo)
+  }
+  Note: 'Un producto puede tener varios (HU-02-19). Un código no puede estar en dos productos activos: se controla al guardar'
+}
+
 Table stock {
-  producto_id varchar [ref: > productos.id]
-  sucursal_id varchar [ref: > sucursales.id]
+  producto_id varchar [ref: > productos.id, note: 'FK compuesta con negocio_id']
+  sucursal_id varchar [ref: > sucursales.id, note: 'FK compuesta con negocio_id']
   negocio_id varchar [not null]
   cantidad decimal(12,3) [not null, default: 0]
-  stock_minimo decimal(12,3)
-  stock_maximo decimal(12,3)
+  stock_minimo decimal(12,3) [note: 'se agrega con HU-02-35']
+  stock_maximo decimal(12,3) [note: 'se agrega con HU-02-35']
   indexes {
     (producto_id, sucursal_id) [pk]
   }
-  Note: 'Stock actual de cada producto en cada sucursal'
+  Note: 'Stock actual de cada producto en cada sucursal. La fila existe siempre, aunque sea en 0'
 }
 
 Enum tipo_movimiento {

@@ -4,7 +4,6 @@ import request from 'supertest';
 import { App } from 'supertest/types.js';
 import { AppModule } from './../src/app.module.js';
 import { CorreoService } from './../src/correo/correo.service.js';
-import { Prisma } from './../src/generated/prisma/client.js';
 import { cargarPlanes } from './../src/planes/cargar-planes.js';
 import { PrismaService } from './../src/prisma/prisma.service.js';
 import { borrarEmpresas } from './borrar-empresas.js';
@@ -118,7 +117,7 @@ describe('Primeros pasos de la empresa (e2e)', () => {
     expect(await pasos()).toEqual({
       datos: 'PENDIENTE',
       sucursales: 'NO_INCLUIDO',
-      productos: 'PROXIMAMENTE',
+      productos: 'PENDIENTE',
       usuarios: 'NO_INCLUIDO',
     });
   });
@@ -193,12 +192,12 @@ describe('Primeros pasos de la empresa (e2e)', () => {
     expect(res.body.codigo).toBe('SIN_PERMISO');
   });
 
-  // Si falla: ya hay una tabla de productos. Sumala a
-  // EmpresasService.primerosPasos(), probá el paso con datos reales y sacá este test.
-  it('todavía no hay una tabla de productos para completar ese paso', () => {
-    const deProductos = Object.keys(Prisma.ModelName).filter((modelo) =>
-      modelo.startsWith('Producto'),
-    );
-    expect(deProductos).toEqual([]);
+  it('el primer producto completa el paso', async () => {
+    await pedir('post', dueno, 'productos', {
+      nombre: 'Yerba',
+      unidadMedida: 'UNIDAD',
+      precioVenta: 100,
+    }).expect(201);
+    expect((await pasos()).productos).toBe('COMPLETADO');
   });
 });

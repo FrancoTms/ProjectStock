@@ -3,7 +3,6 @@ import { Test, TestingModule } from '@nestjs/testing';
 import request from 'supertest';
 import { App } from 'supertest/types.js';
 import { AppModule } from './../src/app.module.js';
-import { EmpresasService } from './../src/empresas/empresas.service.js';
 import { Prisma } from './../src/generated/prisma/client.js';
 import { cargarPlanes } from './../src/planes/cargar-planes.js';
 import { PrismaService } from './../src/prisma/prisma.service.js';
@@ -179,12 +178,17 @@ describe('Preferencias de la empresa (e2e)', () => {
   });
 
   describe('con precios u operaciones registradas', () => {
-    // Todavía no hay tablas con importes: se simula que la empresa los tiene.
-    beforeEach(() => {
-      vi.spyOn(app.get(EmpresasService), 'tieneImportes').mockResolvedValue(
-        true,
-      );
-    });
+    beforeEach(() =>
+      prisma.producto.create({
+        data: {
+          negocioId,
+          sku: 'P-00001',
+          nombre: 'Yerba',
+          unidadMedida: 'UNIDAD',
+          precioVenta: 100,
+        },
+      }),
+    );
 
     it('no deja cambiar la moneda ni guarda el resto', async () => {
       const datos = await como(dueno).get(RUTA).expect(200);
@@ -208,15 +212,14 @@ describe('Preferencias de la empresa (e2e)', () => {
     });
   });
 
-  // Si falla: ya hay una tabla con importes de la empresa. Sumala a
-  // EmpresasService.tieneImportes(), probá el bloqueo con datos reales y sacá
-  // este test.
-  it('todavía no hay tablas con importes que bloqueen la moneda', () => {
+  // Si falla: hay otra tabla con importes. Si puede tener filas en una empresa sin
+  // productos (un gasto, por ejemplo), sumala a EmpresasService.tieneImportes().
+  it('los productos son la única tabla con importes que bloquea la moneda', () => {
     const conImportes = Object.keys(Prisma.ModelName).filter((modelo) =>
       /^(Producto|Venta|Compra|Pago|Gasto|Factura|CuentaCorriente)/.test(
         modelo,
       ),
     );
-    expect(conImportes).toEqual([]);
+    expect(conImportes).toEqual(['Producto']);
   });
 });
