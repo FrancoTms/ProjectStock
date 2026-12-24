@@ -7,6 +7,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { formatearFecha } from '@/lib/fechas'
+import { crearFormato } from '@/lib/formato'
 import { mensajeDeError } from '@/lib/permisos'
 import { usePlanes } from '@/lib/planes'
 import {
@@ -15,7 +16,7 @@ import {
   type EventoEmpresa,
   useEmpresaCliente,
 } from '@/lib/plataforma'
-import { EstadoEmpresa } from '@/pages/plataforma/EmpresasClientesPage'
+import { EstadoEmpresa, VencimientoEmpresa } from '@/pages/plataforma/EmpresasClientesPage'
 
 type Aviso = { tipo: 'ok' | 'error'; texto: string }
 
@@ -49,7 +50,7 @@ function Dato({ titulo, children }: { titulo: string; children: ReactNode }) {
   )
 }
 
-function textoEvento(evento: EventoEmpresa) {
+function textoEvento(evento: EventoEmpresa, zonaHoraria: string) {
   switch (evento.tipo) {
     case 'SUSPENSION':
       return `Suspendida: ${evento.motivo}`
@@ -57,6 +58,10 @@ function textoEvento(evento: EventoEmpresa) {
       return 'Reactivada'
     case 'CAMBIO_PLAN':
       return `Plan: ${evento.planAnterior?.nombre ?? '—'} → ${evento.planNuevo?.nombre ?? '—'}`
+    case 'PAGO': {
+      const hasta = crearFormato({ zonaHoraria }).fecha(evento.venceEn)
+      return `Pago registrado hasta el ${hasta}${evento.motivo ? `: ${evento.motivo}` : ''}`
+    }
   }
 }
 
@@ -123,6 +128,77 @@ function CambioDePlan({ empresa, onAviso }: { empresa: DetalleEmpresa; onAviso: 
           {empresa.sucursales} {empresa.sucursales === 1 ? 'sucursal' : 'sucursales'}. Si el plan
           nuevo permite menos, no se desactiva nada, pero no va a poder sumar más.
         </p>
+      </CardContent>
+    </Card>
+  )
+}
+
+// El cobro es por fuera del sistema: acá queda hasta cuándo pagó (HU-01-43).
+function Pago({ empresa, onAviso }: { empresa: DetalleEmpresa; onAviso: (a: Aviso) => void }) {
+  const [hasta, setHasta] = useState(empresa.proximoVencimiento)
+  const [detalle, setDetalle] = useState('')
+  const registrar = useAccion(
+    empresa.id,
+    (datos: { hasta: string; detalle: string }) =>
+      apiPlataforma.post(`/empresas/${empresa.id}/pagos`, datos),
+    {
+      ok: 'Pago registrado. La empresa ya tiene el servicio completo hasta esa fecha.',
+      error: 'No pudimos registrar el pago. Probá de nuevo en unos minutos.',
+    },
+    onAviso,
+  )
+
+  if (empresa.estado === 'BAJA') return null
+
+  const enviar = (e: FormEvent) => {
+    e.preventDefault()
+    if (!hasta) {
+      onAviso({ tipo: 'error', texto: 'Indicá hasta qué fecha queda pago el plan' })
+      return
+    }
+    registrar.mutate({ hasta, detalle: detalle.trim() })
+  }
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Registrar pago</CardTitle>
+        <CardDescription>
+          {empresa.vencimiento.venceEn
+            ? 'El plan rige hasta el final del día que elijas. Si te equivocaste, registralo de nuevo con la fecha correcta.'
+            : 'Todavía no tiene vencimiento: con el primer pago empieza a tenerlo.'}
+          {empresa.estado === 'SUSPENDIDO' &&
+            ' La empresa está suspendida: además del pago, hay que reactivarla.'}
+        </CardDescription>
+      </CardHeader>
+      <CardContent>
+        <form noValidate className="grid gap-3" onSubmit={enviar}>
+          <div className="grid gap-2">
+            <Label htmlFor="hasta">Pago hasta</Label>
+            <Input
+              id="hasta"
+              type="date"
+              className="w-44"
+              value={hasta}
+              onChange={(e) => setHasta(e.target.value)}
+            />
+          </div>
+          <div className="grid gap-2">
+            <Label htmlFor="detalle">Detalle (opcional)</Label>
+            <Input
+              id="detalle"
+              maxLength={300}
+              placeholder="Por ejemplo: transferencia del 24/12"
+              value={detalle}
+              onChange={(e) => setDetalle(e.target.value)}
+            />
+          </div>
+          <div>
+            <Button type="submit" disabled={registrar.isPending}>
+              Registrar pago
+            </Button>
+          </div>
+        </form>
       </CardContent>
     </Card>
   )
@@ -261,6 +337,9 @@ export function EmpresaClientePage() {
                   <Dato titulo="Último acceso">
                     {formatearFecha(empresa.data.ultimoAcceso, true)}
                   </Dato>
+                  <Dato titulo="Vencimiento">
+                    <VencimientoEmpresa empresa={empresa.data} />
+                  </Dato>
                   <Dato titulo="Usuarios activos">{empresa.data.usuarios}</Dato>
                   <Dato titulo="Sucursales activas">{empresa.data.sucursales}</Dato>
                 </dl>
@@ -268,13 +347,19 @@ export function EmpresaClientePage() {
             </Card>
             <div className="grid content-start gap-6">
               <CambioDePlan key={empresa.data.plan?.codigo} empresa={empresa.data} onAviso={setAviso} />
+              {/* Al registrar un pago cambia la fecha sugerida y se limpia el detalle. */}
+              <Pago
+                key={empresa.data.vencimiento.venceEn}
+                empresa={empresa.data}
+                onAviso={setAviso}
+              />
               <Suspension empresa={empresa.data} onAviso={setAviso} />
             </div>
           </div>
           <Card>
             <CardHeader>
               <CardTitle>Historial</CardTitle>
-              <CardDescription>Cambios de plan, suspensiones y reactivaciones.</CardDescription>
+              <CardDescription>Pagos, cambios de plan, suspensiones y reactivaciones.</CardDescription>
             </CardHeader>
             <CardContent>
               {empresa.data.historial.length === 0 ? (
@@ -286,7 +371,7 @@ export function EmpresaClientePage() {
                       <span className="text-muted-foreground">
                         {formatearFecha(evento.creadoEn, true)}
                       </span>
-                      <span className="flex-1">{textoEvento(evento)}</span>
+                      <span className="flex-1">{textoEvento(evento, empresa.data.zonaHoraria)}</span>
                       <span className="text-muted-foreground">{evento.responsable}</span>
                     </li>
                   ))}

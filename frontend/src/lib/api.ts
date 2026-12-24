@@ -32,5 +32,12 @@ api.interceptors.response.use(undefined, (error) => {
   ) {
     void queryClient.invalidateQueries({ queryKey: ['usuario'] })
   }
+  // Terminó la gracia mientras se usaba: aparece el aviso (HU-01-43).
+  if (
+    isAxiosError<{ codigo?: string }>(error) &&
+    error.response?.data?.codigo === 'PLAN_VENCIDO'
+  ) {
+    void queryClient.invalidateQueries({ queryKey: ['empresa'], exact: true })
+  }
   return Promise.reject(error)
 })

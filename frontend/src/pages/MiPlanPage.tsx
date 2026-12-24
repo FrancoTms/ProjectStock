@@ -8,6 +8,7 @@ import { type MiPlan, useMiPlan } from '@/lib/mi-plan'
 import { mensajeDeError, useUsuarios } from '@/lib/permisos'
 import { formatearPrecio, type Plan, usePlanes } from '@/lib/planes'
 import { useFormato } from '@/lib/preferencias'
+import { cn } from '@/lib/utils'
 
 type Aviso = { tipo: 'ok' | 'error'; texto: string }
 
@@ -130,14 +131,15 @@ export function MiPlanPage() {
     )
   }
 
-  const { plan, solicitud, baja, uso, estado, iniciaEn, venceEn } = miPlan.data
+  const { plan, solicitud, baja, uso, estado, iniciaEn, venceEn, vencimiento } = miPlan.data
+  const enGracia = vencimiento.situacion === 'EN_GRACIA'
   const lista = planes.data ?? []
   const posicionActual = lista.findIndex((p) => p.codigo === plan.codigo)
   const tieneCompartida = usuarios.data?.some((u) => u.esCompartida && u.activo)
   const ocupado = pedir.isPending || cancelar.isPending || cancelarBaja.isPending
 
   return (
-    <div className="grid gap-6">
+    <div className="mx-auto grid max-w-5xl gap-6 p-6">
       <h1 className="text-xl font-medium">Mi plan</h1>
       {aviso && (
         <p
@@ -158,16 +160,26 @@ export function MiPlanPage() {
             <dl className="grid grid-cols-2 gap-3 text-sm">
               <div>
                 <dt className="text-muted-foreground">Estado</dt>
-                <dd>{ESTADOS[estado]}</dd>
+                <dd className={cn((enGracia || estado === 'VENCIDA') && 'font-medium text-destructive')}>
+                  {enGracia ? 'Vencido, en período de gracia' : ESTADOS[estado]}
+                </dd>
               </div>
               <div>
                 <dt className="text-muted-foreground">Desde</dt>
                 <dd>{formato.fecha(iniciaEn)}</dd>
               </div>
               <div>
-                <dt className="text-muted-foreground">Próximo vencimiento</dt>
+                <dt className="text-muted-foreground">
+                  {enGracia || estado === 'VENCIDA' ? 'Venció el' : 'Próximo vencimiento'}
+                </dt>
                 <dd>{venceEn ? formato.fecha(venceEn) : 'Sin vencimiento'}</dd>
               </div>
+              {enGracia && (
+                <div>
+                  <dt className="text-muted-foreground">Servicio completo hasta</dt>
+                  <dd>{formato.fecha(vencimiento.graciaHasta)}</dd>
+                </div>
+              )}
             </dl>
           </CardContent>
         </Card>

@@ -30,7 +30,9 @@ export function BajarPlan({ plan, onCerrar, onListo }: Props) {
       void queryClient.invalidateQueries({ queryKey: ['empresa'] })
       onListo(
         datos,
-        `Programaste el paso al plan ${datos.baja?.plan.nombre}. Se aplica el ${formato.fecha(datos.baja?.aplicaEn ?? null)}.`,
+        datos.baja
+          ? `Programaste el paso al plan ${datos.baja.plan.nombre}. Se aplica el ${formato.fecha(datos.baja.aplicaEn)}.`
+          : `Tu empresa ya tiene el plan ${datos.plan.nombre}.`,
       )
     },
     onError: (e) =>
@@ -68,8 +70,9 @@ export function BajarPlan({ plan, onCerrar, onListo }: Props) {
       <CardHeader>
         <CardTitle>Pasar al plan {datos.plan.nombre}</CardTitle>
         <CardDescription>
-          El cambio se aplica el {formato.fecha(datos.aplicaEn)}, al terminar el período. Hasta
-          entonces seguís con todo lo de tu plan actual y lo podés cancelar.
+          {datos.aplicaEn
+            ? `El cambio se aplica el ${formato.fecha(datos.aplicaEn)}, al terminar el período. Hasta entonces seguís con todo lo de tu plan actual y lo podés cancelar.`
+            : 'Tu período pagado ya terminó: el cambio se aplica apenas lo confirmes.'}
         </CardDescription>
       </CardHeader>
       <CardContent className="grid gap-5">

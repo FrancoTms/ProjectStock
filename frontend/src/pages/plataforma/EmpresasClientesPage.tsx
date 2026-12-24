@@ -5,10 +5,12 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { formatearFecha } from '@/lib/fechas'
+import { crearFormato } from '@/lib/formato'
 import { usePlanes } from '@/lib/planes'
 import {
   type EmpresaCliente,
   ESTADOS,
+  SITUACIONES,
   useEmpresasClientes,
 } from '@/lib/plataforma'
 
@@ -17,6 +19,28 @@ const SELECT = 'h-9 rounded-md border border-input bg-background px-2 text-sm'
 export function EstadoEmpresa({ estado }: { estado: EmpresaCliente['estado'] }) {
   const color = estado === 'ACTIVO' ? 'text-foreground' : 'font-medium text-destructive'
   return <span className={color}>{ESTADOS[estado]}</span>
+}
+
+// Hasta cuándo está pago el plan y, si hay que cobrarle, en qué situación está.
+export function VencimientoEmpresa({
+  empresa: { vencimiento, zonaHoraria },
+}: {
+  empresa: EmpresaCliente
+}) {
+  const { situacion, venceEn } = vencimiento
+  if (!venceEn) return 'Sin vencimiento'
+  return (
+    <>
+      {crearFormato({ zonaHoraria }).fecha(venceEn)}
+      {situacion !== 'AL_DIA' && (
+        <span
+          className={`block text-xs font-medium ${situacion === 'POR_VENCER' ? 'text-amber-700' : 'text-destructive'}`}
+        >
+          {SITUACIONES[situacion]}
+        </span>
+      )}
+    </>
+  )
 }
 
 // Empresas clientes de StockAI (HU-01-36).
@@ -33,7 +57,7 @@ export function EmpresasClientesPage() {
       <CardHeader>
         <CardTitle>Empresas</CardTitle>
         <CardDescription>
-          Activá los planes solicitados, cambiá el plan o suspendé una empresa.
+          Activá los planes solicitados, registrá los pagos, cambiá el plan o suspendé una empresa.
         </CardDescription>
       </CardHeader>
       <CardContent className="grid gap-4">
@@ -101,6 +125,7 @@ export function EmpresasClientesPage() {
                   <th className="py-2 font-normal">CUIT</th>
                   <th className="py-2 font-normal">Estado</th>
                   <th className="py-2 font-normal">Plan</th>
+                  <th className="py-2 font-normal">Vence</th>
                   <th className="py-2 text-right font-normal">Usuarios</th>
                   <th className="py-2 pl-4 font-normal">Alta</th>
                   <th className="py-2 font-normal">Último acceso</th>
@@ -136,6 +161,9 @@ export function EmpresasClientesPage() {
                           Solicitó {empresa.planSolicitado.nombre}
                         </span>
                       )}
+                    </td>
+                    <td className="py-2">
+                      <VencimientoEmpresa empresa={empresa} />
                     </td>
                     <td className="py-2 text-right">{empresa.usuarios}</td>
                     <td className="py-2 pl-4">{formatearFecha(empresa.creadoEn)}</td>

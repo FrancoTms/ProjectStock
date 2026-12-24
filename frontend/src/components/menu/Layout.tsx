@@ -1,6 +1,7 @@
 import { Menu, PanelLeftClose, PanelLeftOpen, X } from 'lucide-react'
 import { useState } from 'react'
 import { Link, Outlet } from 'react-router-dom'
+import { AvisoVencimiento } from '@/components/AvisoVencimiento'
 import { AvisoVerificacion } from '@/components/AvisoVerificacion'
 import { CentroAvisos } from '@/components/menu/CentroAvisos'
 import { MenuLateral } from '@/components/menu/MenuLateral'
@@ -133,6 +134,12 @@ export function Layout() {
               <AvisoVerificacion usuario={usuario.data} />
             </div>
           )}
+          {empresa.data?.suscripcion &&
+            empresa.data.suscripcion.vencimiento.situacion !== 'AL_DIA' && (
+              <div className="px-6 pt-6 empty:hidden">
+                <AvisoVencimiento vencimiento={empresa.data.suscripcion.vencimiento} />
+              </div>
+            )}
           <Outlet />
         </main>
       </div>
