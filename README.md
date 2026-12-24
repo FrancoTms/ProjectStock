@@ -94,6 +94,13 @@ Talles, colores u otras (HU-02-17). Son opcionales y dependen de la función `PR
 - Mostrala con su nombre y sus valores: `nombre` + `variante` ("Remera (M / Rojo)")
 - La variante repite el nombre, la unidad, el costo y el IVA del producto que la agrupa: si se editan ahí, hay que actualizarlas en la misma transacción. El precio, solo en las que tienen `precioPropio` en `false`. Desactivar el producto desactiva también sus variantes
 
+## Categorías
+Agrupan los productos en dos niveles como máximo: categoría y subcategoría (HU-02-06):
+- Las gestiona quien tiene el permiso `categorias.gestionar` (el Dueño y los Administradores, salvo que se lo den a otro rol). Los demás las ven y las eligen
+- La categoría va solo en el producto. En las variantes queda en `null`: vale la del producto que las agrupa
+- Al filtrar por una categoría principal, incluí también los productos de sus subcategorías
+- Todo lo que asigne o cambie categorías va dentro de `conCupo()`: así no se repite un nombre ni se usa una que se está eliminando. Para validar la elegida, `buscarCategoria()` (`backend/src/categorias/categorias.ts`)
+
 ## Avisos
 La campana de la barra superior muestra los avisos del sistema. Para avisar algo desde un módulo:
 - Agregá el tipo en `backend/src/avisos/tipos.ts`, con el nombre y la descripción que se ven en las preferencias, el permiso que hace falta para recibirlo y la pantalla que abre. No lleva migración

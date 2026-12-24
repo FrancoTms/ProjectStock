@@ -11,6 +11,12 @@ export async function borrarEmpresas(
   const ids = (
     await prisma.negocio.findMany({ where, select: { id: true } })
   ).map((negocio) => negocio.id);
-  if (ids.length)
-    await prisma.negocio.deleteMany({ where: { id: { in: ids } } });
+  if (!ids.length) return;
+  // Primero lo que usa las categorías: la base no las borra mientras estén en uso.
+  const deEllas = { negocioId: { in: ids } };
+  await prisma.producto.deleteMany({ where: deEllas });
+  await prisma.categoria.deleteMany({
+    where: { ...deEllas, categoriaPadreId: { not: null } },
+  });
+  await prisma.negocio.deleteMany({ where: { id: { in: ids } } });
 }

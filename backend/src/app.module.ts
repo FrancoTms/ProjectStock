@@ -3,6 +3,7 @@ import { AppController } from './app.controller.js';
 import { AuditoriaModule } from './auditoria/auditoria.module.js';
 import { AvisosModule } from './avisos/avisos.module.js';
 import { AuthModule } from './auth/auth.module.js';
+import { CategoriasModule } from './categorias/categorias.module.js';
 import { EmpresasModule } from './empresas/empresas.module.js';
 import { InvitacionesModule } from './invitaciones/invitaciones.module.js';
 import { PerfilModule } from './perfil/perfil.module.js';
@@ -26,6 +27,7 @@ import { ConfigModule } from '@nestjs/config';
     InvitacionesModule,
     SucursalesModule,
     ProductosModule,
+    CategoriasModule,
     AvisosModule,
     AuditoriaModule,
     PlataformaModule,

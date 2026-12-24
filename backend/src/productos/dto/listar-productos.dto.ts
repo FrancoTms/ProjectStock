@@ -5,6 +5,7 @@ import {
   IsInt,
   IsOptional,
   IsString,
+  IsUUID,
   Max,
   MaxLength,
   Min,
@@ -30,6 +31,11 @@ export class ListarProductosDto {
     message: 'La búsqueda no puede superar los 100 caracteres',
   })
   buscar?: string | null;
+
+  // Una principal incluye los productos de sus subcategorías.
+  @Filtro()
+  @IsUUID(undefined, { message: 'La categoría no es válida' })
+  categoria?: string | null;
 
   // Sin indicar, solo los activos.
   @Filtro()
