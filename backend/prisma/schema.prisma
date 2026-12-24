@@ -420,28 +420,32 @@ model Auditoria {
 // ─── Planes ────────
 
 // Catálogo de planes. Precios, límites y características se leen de acá, no del
-// código: los carga el seed y se pueden cambiar sin tocar el sistema.
+// código: los carga el seed y se cambian desde el panel de StockAI (HU-01-45).
 model Plan {
-  id                  String   @id @default(uuid())
+  id                  String    @id @default(uuid())
   // BASICO, INTERMEDIO o COMPLETO: lo que usa el código para identificarlo.
-  codigo              String   @unique @db.VarChar(30)
+  codigo              String    @unique @db.VarChar(30)
   nombre              String
   descripcion         String?
-  // null = precio a definir.
-  precioMensual       Decimal? @map("precio_mensual") @db.Decimal(12, 2)
-  usuariosDescripcion String   @map("usuarios_descripcion")
+  // El que se ofrece hoy; cada empresa paga el de su suscripción. null = a definir.
+  precioMensual       Decimal?  @map("precio_mensual") @db.Decimal(12, 2)
+  usuariosDescripcion String    @map("usuarios_descripcion")
   // Límites del plan; null = sin límite. Los controla HU-01-39.
-  maxUsuarios         Int?     @map("max_usuarios")
-  maxAdministradores  Int?     @map("max_administradores")
-  maxSucursales       Int?     @map("max_sucursales")
+  maxUsuarios         Int?      @map("max_usuarios")
+  maxAdministradores  Int?      @map("max_administradores")
+  maxSucursales       Int?      @map("max_sucursales")
   // Filas de la comparación: [{ "titulo": "...", "valor": "..." }], mismo orden en todos los planes.
   caracteristicas     Json
   // Códigos de las funciones que incluye (src/planes/funciones.ts): ["INVITACIONES", ...].
   funciones           Json
   orden               Int
-  activo              Boolean  @default(true)
-  creadoEn            DateTime @default(now()) @map("creado_en")
-  actualizadoEn       DateTime @updatedAt @map("actualizado_en")
+  // false = se dejó de ofrecer (HU-01-45): lo conservan las empresas que ya lo tienen.
+  activo              Boolean   @default(true)
+  // Eliminado desde el panel. La fila queda por el historial y para que el seed no
+  // lo vuelva a crear.
+  eliminadoEn         DateTime? @map("eliminado_en")
+  creadoEn            DateTime  @default(now()) @map("creado_en")
+  actualizadoEn       DateTime  @updatedAt @map("actualizado_en")
 
   usuariosQueLoEligieron Usuario[]
   suscripciones          Suscripcion[]   @relation("PlanVigente")
@@ -449,6 +453,7 @@ model Plan {
   bajasProgramadas       Suscripcion[]   @relation("PlanBaja")
   eventosComoAnterior    EventoEmpresa[] @relation("EventoPlanAnterior")
   eventosComoNuevo       EventoEmpresa[] @relation("EventoPlanNuevo")
+  eventos                EventoPlan[]
 
   @@map("planes")
 }
@@ -473,6 +478,9 @@ model Suscripcion {
   bajaAplicaEn           DateTime?         @map("baja_aplica_en")
   bajaConservaUsuarios   Json?             @map("baja_conserva_usuarios")
   bajaConservaSucursales Json?             @map("baja_conserva_sucursales")
+  // Precio que paga la empresa (HU-01-45). Toma el del plan al empezarlo y en cada
+  // renovación: un cambio de precio no la alcanza antes. null = a definir.
+  precioMensual          Decimal?          @map("precio_mensual") @db.Decimal(12, 2)
   estado                 EstadoSuscripcion @default(ACTIVA)
   iniciaEn               DateTime          @default(now()) @map("inicia_en")
   // Último instante pago (HU-01-43); null = sin vencimiento, todavía no se registró
@@ -512,8 +520,9 @@ model AdminPlataforma {
   creadoEn         DateTime  @default(now()) @map("creado_en")
   actualizadoEn    DateTime  @updatedAt @map("actualizado_en")
 
-  sesiones SesionPlataforma[]
-  eventos  EventoEmpresa[]
+  sesiones      SesionPlataforma[]
+  eventos       EventoEmpresa[]
+  eventosPlanes EventoPlan[]
 
   @@map("admins_plataforma")
 }
@@ -548,6 +557,35 @@ model EventoEmpresa {
   @@index([negocioId, creadoEn])
   @@index([adminId])
   @@map("eventos_empresa")
+}
+
+enum TipoEventoPlan {
+  EDICION
+  FIN_OFERTA
+  VUELTA_OFERTA
+  ELIMINACION
+}
+
+// Cambios del equipo de StockAI en los planes (HU-01-45): queda quién y cuándo.
+// No se edita ni se borra.
+model EventoPlan {
+  id       String         @id @default(uuid())
+  planId   String         @map("plan_id")
+  adminId  String         @map("admin_id")
+  tipo     TipoEventoPlan
+  // En una EDICION: [{ "campo", "nombre"?, "antes", "despues" }] (src/planes/cambios-plan.ts).
+  cambios  Json
+  // Cuántas empresas tenían el plan en ese momento.
+  empresas Int
+  creadoEn DateTime       @default(now()) @map("creado_en")
+
+  plan  Plan            @relation(fields: [planId], references: [id], onDelete: Restrict)
+  admin AdminPlataforma @relation(fields: [adminId], references: [id], onDelete: Restrict)
+
+  @@index([creadoEn])
+  @@index([planId])
+  @@index([adminId])
+  @@map("eventos_plan")
 }
 
 model SesionPlataforma {

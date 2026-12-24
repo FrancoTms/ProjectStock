@@ -47,6 +47,24 @@ Table eventos_empresa {
   Note: 'Suspensiones, reactivaciones, cambios de plan y pagos registrados desde el panel de StockAI (HU-01-36)'
 }
 
+Enum tipo_evento_plan {
+  EDICION
+  FIN_OFERTA
+  VUELTA_OFERTA
+  ELIMINACION
+}
+
+Table eventos_plan {
+  id varchar [pk]
+  plan_id varchar [not null, ref: > planes.id]
+  admin_id varchar [not null, ref: > admins_plataforma.id]
+  tipo tipo_evento_plan [not null]
+  cambios json [not null, note: 'en una EDICION: [{campo, nombre, antes, despues}]']
+  empresas int [not null, note: 'cuántas tenían el plan en ese momento']
+  creado_en datetime
+  Note: 'Cambios en los planes hechos desde el panel de StockAI (HU-01-45)'
+}
+
 // ═══════════════ 1. ADMINISTRACIÓN ═══════════════
 
 Enum estado_negocio {
@@ -154,7 +172,7 @@ Table planes {
   codigo varchar(30) [unique, not null, note: 'BASICO, INTERMEDIO o COMPLETO']
   nombre varchar [not null]
   descripcion varchar
-  precio_mensual decimal(12,2) [note: 'null = a definir']
+  precio_mensual decimal(12,2) [note: 'el que se ofrece hoy; null = a definir']
   usuarios_descripcion varchar [not null]
   max_usuarios int [note: 'null = sin límite']
   max_administradores int
@@ -162,10 +180,11 @@ Table planes {
   caracteristicas json [not null, note: 'filas de la comparación: [{titulo, valor}]']
   funciones json [not null, note: 'códigos de las funciones que incluye (HU-01-39)']
   orden int [not null]
-  activo boolean [default: true]
+  activo boolean [default: true, note: 'false = se dejó de ofrecer']
+  eliminado_en datetime [note: 'la fila queda por el historial y para que el seed no lo vuelva a crear']
   creado_en datetime
   actualizado_en datetime
-  Note: 'Catálogo de planes (HU-01-38). Lo carga el seed; precios y límites se cambian en la base'
+  Note: 'Catálogo de planes (HU-01-38). Lo carga el seed; se cambia desde el panel de StockAI (HU-01-45)'
 }
 
 Table suscripciones {
@@ -178,6 +197,7 @@ Table suscripciones {
   baja_aplica_en datetime [note: 'fin del período: ahí se aplica la baja']
   baja_conserva_usuarios json [note: 'cuentas que siguen además del Dueño']
   baja_conserva_sucursales json [note: 'sucursales que se siguen operando además de la principal']
+  precio_mensual decimal(12,2) [note: 'lo que paga la empresa: el del plan al empezarlo o al renovar (HU-01-45)']
   estado varchar [not null, default: 'ACTIVA', note: 'VENCIDA no se guarda: sale de vence_en más 5 días de gracia']
   inicia_en datetime [not null]
   vence_en datetime [note: 'último instante pago; null = sin vencimiento (HU-01-43)']

@@ -18,6 +18,8 @@ export type MiPlan = {
   iniciaEn: string
   venceEn: string | null
   vencimiento: Vencimiento
+  // Lo que paga hoy; el de plan.precioMensual le toca al renovar (HU-01-45).
+  precioMensual: string | null
   plan: PlanResumen
   solicitud: { plan: PlanResumen; solicitadoEn: string } | null
   // Baja a un plan inferior pendiente (HU-01-42).

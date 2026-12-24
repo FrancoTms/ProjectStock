@@ -103,6 +103,13 @@ StockAI registra cada pago desde su panel, con la fecha hasta la que cubre. Hast
 - Después de la gracia, la empresa queda en modo consulta: se rechaza todo pedido que no sea `GET`. En un módulo nuevo no hay que hacer nada
 - Si una ruta que solo consulta o exporta va por `POST`, marcala con `@EnModoConsulta()`
 
+## Planes y precios
+Se cambian desde el panel de StockAI (`/plataforma/planes`), sin tocar el código:
+- El catálogo de `backend/src/planes/catalogo.ts` es solo el punto de partida. `npx prisma db seed` no pisa lo que se cambió desde el panel, ni vuelve a crear un plan eliminado
+- El precio que paga cada empresa está en su suscripción (`suscripciones.precio_mensual`), no en el plan. Toma el del plan al empezarlo y en cada renovación
+- Los límites y las funciones se leen del plan en cada pedido: un cambio rige en el momento para todas las empresas que lo tienen
+- Una función nueva que dependa del plan se agrega en `backend/src/planes/funciones.ts` y aparece sola en el panel, sin marcar en ningún plan que ya exista
+
 ## Problemas comunes
 - **No aparecen planes para elegir**: las migraciones crean las tablas vacías. Corré `npx prisma db seed` desde `backend/`.
 - **`npm --version` da 12.x**: bajá a 11 con `npm install -g npm@11`. npm 12 puede reescribir el `package-lock.json` con otro formato.

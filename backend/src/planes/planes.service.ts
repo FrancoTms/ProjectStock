@@ -15,6 +15,8 @@ const DATOS_PUBLICOS = {
   precioMensual: true,
   usuariosDescripcion: true,
   caracteristicas: true,
+  // Para saber cuál es superior al de la empresa, aunque el suyo ya no se ofrezca.
+  orden: true,
 } satisfies Prisma.PlanSelect;
 
 const RESUMEN = { codigo: true, nombre: true } satisfies Prisma.PlanSelect;

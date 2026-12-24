@@ -1,7 +1,12 @@
 // Catálogo inicial de planes (hoja "Planes" del Product Backlog).
-// Lo carga el seed; después los precios, límites y funciones se cambian en la base.
+// Lo carga el seed; después los precios, límites y funciones se cambian desde el
+// panel de StockAI (HU-01-45).
 
 import type { Funcion } from './funciones.js';
+
+// Toda empresa arranca con este plan. Uno superior queda solicitado hasta que
+// StockAI lo active (HU-01-36).
+export const PLAN_INICIAL = 'BASICO';
 
 export type Caracteristica = { titulo: string; valor: string };
 

@@ -35,7 +35,10 @@ const DATOS_LISTADO = {
   zonaHoraria: true,
   suscripcion: {
     select: {
-      plan: PLAN,
+      // El precio del plan es el que se ofrece hoy; el de la suscripción, el que
+      // paga la empresa hasta que renueve (HU-01-45).
+      plan: { select: { codigo: true, nombre: true, precioMensual: true } },
+      precioMensual: true,
       planSolicitado: PLAN,
       solicitadoEn: true,
       venceEn: true,
@@ -171,17 +174,27 @@ export class EmpresasPlataformaService {
     await this.prisma.$transaction(async (tx) => {
       const plan = await tx.plan.findUnique({
         where: { codigo },
-        select: { id: true, nombre: true, activo: true, orden: true },
+        select: {
+          id: true,
+          nombre: true,
+          activo: true,
+          orden: true,
+          precioMensual: true,
+        },
       });
-      if (!plan?.activo) throw new NotFoundException('Ese plan no existe');
       const suscripcion = await tx.suscripcion.findUnique({
         where: { negocioId: id },
         select: {
           planId: true,
+          planSolicitadoId: true,
           plan: { select: { nombre: true, orden: true } },
         },
       });
       if (!suscripcion) throw noEncontrada();
+      // Uno que se dejó de ofrecer solo se activa si la empresa ya lo había pedido.
+      if (!plan?.activo && plan?.id !== suscripcion.planSolicitadoId) {
+        throw new NotFoundException('Ese plan no existe');
+      }
       if (suscripcion.planId === plan.id) {
         throw new ConflictException('La empresa ya tiene ese plan');
       }
@@ -191,6 +204,7 @@ export class EmpresasPlataformaService {
         // este cambio.
         data: {
           planId: plan.id,
+          precioMensual: plan.precioMensual,
           planSolicitadoId: null,
           solicitadoEn: null,
           planBajaId: null,
@@ -234,7 +248,8 @@ export class EmpresasPlataformaService {
 
   // El cobro es por fuera del sistema (HU-01-44 lo suma): StockAI registra hasta
   // cuándo quedó pago el plan y el servicio vuelve en el siguiente pedido de la
-  // empresa. Registrarlo de nuevo con otra fecha corrige un error.
+  // empresa. Registrarlo de nuevo con otra fecha corrige un error. Si la fecha se
+  // extiende es una renovación, y desde ahí paga el precio actual del plan (HU-01-45).
   async registrarPago(
     id: string,
     adminId: string,
@@ -246,7 +261,7 @@ export class EmpresasPlataformaService {
         select: {
           venceEn: true,
           bajaAplicaEn: true,
-          plan: { select: { nombre: true } },
+          plan: { select: { nombre: true, precioMensual: true } },
           negocio: { select: { estado: true, zonaHoraria: true } },
         },
       });
@@ -270,12 +285,14 @@ export class EmpresasPlataformaService {
       if (suscripcion.venceEn?.getTime() === venceEn.getTime()) {
         throw new ConflictException('El plan ya está pago hasta esa fecha');
       }
+      const renueva = !suscripcion.venceEn || venceEn > suscripcion.venceEn;
       // La condición evita que dos pagos a la vez se pisen sin que se note.
       const { count } = await tx.suscripcion.updateMany({
         where: { negocioId: id, venceEn: suscripcion.venceEn },
         data: {
           venceEn,
           avisoVencimiento: null,
+          ...(renueva && { precioMensual: plan.precioMensual }),
           // Una baja programada sigue siendo para el fin del período anterior;
           // solo se adelanta si la fecha se corrigió para antes.
           ...(bajaAplicaEn &&
@@ -357,6 +374,7 @@ export class EmpresasPlataformaService {
     return {
       ...empresa,
       plan: suscripcion?.plan ?? null,
+      precioMensual: suscripcion?.precioMensual ?? null,
       planSolicitado: suscripcion?.planSolicitado ?? null,
       solicitadoEn: suscripcion?.solicitadoEn ?? null,
       vencimiento: vencimientoDe(

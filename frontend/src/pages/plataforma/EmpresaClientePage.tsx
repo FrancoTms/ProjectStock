@@ -9,7 +9,8 @@ import { Label } from '@/components/ui/label'
 import { formatearFecha } from '@/lib/fechas'
 import { crearFormato } from '@/lib/formato'
 import { mensajeDeError } from '@/lib/permisos'
-import { usePlanes } from '@/lib/planes'
+import { formatearPrecio } from '@/lib/planes'
+import { usePlanesPlataforma } from '@/lib/planes-plataforma'
 import {
   apiPlataforma,
   type DetalleEmpresa,
@@ -66,7 +67,7 @@ function textoEvento(evento: EventoEmpresa, zonaHoraria: string) {
 }
 
 function CambioDePlan({ empresa, onAviso }: { empresa: DetalleEmpresa; onAviso: (a: Aviso) => void }) {
-  const planes = usePlanes()
+  const planes = usePlanesPlataforma()
   const [elegido, setElegido] = useState(
     empresa.planSolicitado?.codigo ?? empresa.plan?.codigo ?? '',
   )
@@ -80,6 +81,11 @@ function CambioDePlan({ empresa, onAviso }: { empresa: DetalleEmpresa; onAviso: 
     onAviso,
   )
   const solicitado = empresa.planSolicitado
+  // Uno que ya no se ofrece solo aparece si es el que tiene o el que pidió.
+  const opciones = planes.data?.planes.filter(
+    ({ codigo, activo }) =>
+      activo || codigo === empresa.plan?.codigo || codigo === solicitado?.codigo,
+  )
 
   return (
     <Card>
@@ -108,7 +114,7 @@ function CambioDePlan({ empresa, onAviso }: { empresa: DetalleEmpresa; onAviso: 
               value={elegido}
               onChange={(e) => setElegido(e.target.value)}
             >
-              {planes.data?.map((plan) => (
+              {opciones?.map((plan) => (
                 <option key={plan.codigo} value={plan.codigo}>
                   {plan.nombre}
                 </option>
@@ -150,6 +156,8 @@ function Pago({ empresa, onAviso }: { empresa: DetalleEmpresa; onAviso: (a: Avis
 
   if (empresa.estado === 'BAJA') return null
 
+  const precioNuevo = empresa.plan?.precioMensual ?? null
+
   const enviar = (e: FormEvent) => {
     e.preventDefault()
     if (!hasta) {
@@ -171,7 +179,12 @@ function Pago({ empresa, onAviso }: { empresa: DetalleEmpresa; onAviso: (a: Avis
             ' La empresa está suspendida: además del pago, hay que reactivarla.'}
         </CardDescription>
       </CardHeader>
-      <CardContent>
+      <CardContent className="grid gap-3">
+        <p className="text-sm">
+          Al renovar paga <strong className="font-medium">{formatearPrecio(precioNuevo)}</strong>.
+          {precioNuevo !== empresa.precioMensual &&
+            ` Es el precio nuevo del plan: hasta ahora, ${formatearPrecio(empresa.precioMensual).toLowerCase()}.`}
+        </p>
         <form noValidate className="grid gap-3" onSubmit={enviar}>
           <div className="grid gap-2">
             <Label htmlFor="hasta">Pago hasta</Label>

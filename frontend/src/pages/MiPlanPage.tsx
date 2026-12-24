@@ -131,10 +131,10 @@ export function MiPlanPage() {
     )
   }
 
-  const { plan, solicitud, baja, uso, estado, iniciaEn, venceEn, vencimiento } = miPlan.data
+  const { plan, precioMensual, solicitud, baja, uso, estado, iniciaEn, venceEn, vencimiento } =
+    miPlan.data
   const enGracia = vencimiento.situacion === 'EN_GRACIA'
   const lista = planes.data ?? []
-  const posicionActual = lista.findIndex((p) => p.codigo === plan.codigo)
   const tieneCompartida = usuarios.data?.some((u) => u.esCompartida && u.activo)
   const ocupado = pedir.isPending || cancelar.isPending || cancelarBaja.isPending
 
@@ -154,7 +154,14 @@ export function MiPlanPage() {
         <Card>
           <CardHeader>
             <CardTitle>Plan {plan.nombre}</CardTitle>
-            <CardDescription>{formatearPrecio(plan.precioMensual)}</CardDescription>
+            <CardDescription>
+              {formatearPrecio(precioMensual)}
+              {plan.precioMensual !== precioMensual && !baja && (
+                <span className="block">
+                  Desde tu próxima renovación: {formatearPrecio(plan.precioMensual)}
+                </span>
+              )}
+            </CardDescription>
           </CardHeader>
           <CardContent>
             <dl className="grid grid-cols-2 gap-3 text-sm">
@@ -249,10 +256,10 @@ export function MiPlanPage() {
         </CardHeader>
         <CardContent>
           <div className="grid gap-4 md:grid-cols-3">
-            {lista.map((opcion, posicion) => {
-              const esActual = posicion === posicionActual
+            {lista.map((opcion) => {
+              const esActual = opcion.codigo === plan.codigo
               const esPedido = solicitud?.plan.codigo === opcion.codigo
-              const superior = posicion > posicionActual
+              const superior = opcion.orden > plan.orden
               return (
                 <div
                   key={opcion.codigo}
