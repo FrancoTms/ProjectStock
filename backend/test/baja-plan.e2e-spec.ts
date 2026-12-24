@@ -255,6 +255,10 @@ describe('Cambio a un plan inferior (e2e)', () => {
       where: { negocioId },
     });
     expect(eventos).toMatchObject([{ tipo: 'CAMBIO_PLAN', adminId: null }]);
+    const { body } = await como(dueno).get('/avisos').expect(200);
+    expect(body.avisos).toMatchObject([
+      { titulo: 'Tu empresa ya tiene el plan Intermedio', ruta: '/plan' },
+    ]);
   });
 
   it('al volver a un plan superior recupera lo desactivado', async () => {

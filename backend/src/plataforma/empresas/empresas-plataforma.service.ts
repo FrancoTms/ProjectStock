@@ -3,6 +3,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { publicarAviso } from '../../avisos/publicar-aviso.js';
 import { Prisma } from '../../generated/prisma/client.js';
 import { BajaPlanService } from '../../planes/baja-plan.service.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
@@ -144,12 +145,15 @@ export class EmpresasPlataformaService {
     await this.prisma.$transaction(async (tx) => {
       const plan = await tx.plan.findUnique({
         where: { codigo },
-        select: { id: true, activo: true, orden: true },
+        select: { id: true, nombre: true, activo: true, orden: true },
       });
       if (!plan?.activo) throw new NotFoundException('Ese plan no existe');
       const suscripcion = await tx.suscripcion.findUnique({
         where: { negocioId: id },
-        select: { planId: true, plan: { select: { orden: true } } },
+        select: {
+          planId: true,
+          plan: { select: { nombre: true, orden: true } },
+        },
       });
       if (!suscripcion) throw noEncontrada();
       if (suscripcion.planId === plan.id) {
@@ -181,6 +185,11 @@ export class EmpresasPlataformaService {
           planAnteriorId: suscripcion.planId,
           planNuevoId: plan.id,
         },
+      });
+      await publicarAviso(tx, id, {
+        tipo: 'PLAN_CAMBIADO',
+        titulo: `Tu empresa ya tiene el plan ${plan.nombre}`,
+        mensaje: `StockAI cambió el plan ${suscripcion.plan.nombre} por el ${plan.nombre}. Los límites y funciones nuevos ya rigen.`,
       });
     });
     return this.detalle(id);
