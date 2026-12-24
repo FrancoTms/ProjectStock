@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { isAxiosError } from 'axios'
 import { type ComponentProps, useState } from 'react'
 import { useForm } from 'react-hook-form'
+import { Link } from 'react-router-dom'
 import { z } from 'zod'
 import { VerificacionDosPasos } from '@/components/VerificacionDosPasos'
 import { Button } from '@/components/ui/button'
@@ -12,6 +13,7 @@ import { Label } from '@/components/ui/label'
 import { api } from '@/lib/api'
 import { AYUDA_PASSWORD, passwordNueva } from '@/lib/password'
 import { useFormato } from '@/lib/preferencias'
+import { useUsuarioActual } from '@/lib/usuario'
 
 type Perfil = {
   nombre: string
@@ -283,6 +285,7 @@ export function CambioPassword({
 }
 
 export function PerfilPage() {
+  const { data: usuario } = useUsuarioActual()
   const perfil = useQuery({
     queryKey: ['perfil'],
     queryFn: async () => (await api.get<Perfil>('/perfil')).data,
@@ -308,6 +311,21 @@ export function PerfilPage() {
               <CambioPassword />
               <VerificacionDosPasos />
             </>
+          )}
+          {usuario?.negocioId && (
+            <Card>
+              <CardHeader>
+                <CardTitle>Avisos</CardTitle>
+                <CardDescription>
+                  Elegí qué avisos recibís dentro del sistema y por correo.
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <Button asChild variant="outline">
+                  <Link to="/perfil/avisos">Preferencias de avisos</Link>
+                </Button>
+              </CardContent>
+            </Card>
           )}
         </>
       )}
