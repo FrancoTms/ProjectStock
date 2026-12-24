@@ -53,6 +53,10 @@ export const ACCIONES = {
   },
   'empresa.cambiar_logo': { modulo: 'EMPRESA', nombre: 'Cambió el logo' },
   'empresa.quitar_logo': { modulo: 'EMPRESA', nombre: 'Quitó el logo' },
+  'empresa.transferir_titularidad': {
+    modulo: 'EMPRESA',
+    nombre: 'Transfirió la titularidad',
+  },
   'plan.cambiar': { modulo: 'EMPRESA', nombre: 'Cambió el plan' },
   'sucursal.crear': { modulo: 'SUCURSALES', nombre: 'Creó una sucursal' },
   'sucursal.editar': { modulo: 'SUCURSALES', nombre: 'Editó una sucursal' },
@@ -98,6 +102,7 @@ export const CAMPOS = {
   moneda: 'Moneda',
   zonaHoraria: 'Zona horaria',
   stockNegativo: 'Si no hay stock suficiente',
+  titular: 'Dueño',
   plan: 'Plan',
   cuentasDesactivadas: 'Cuentas desactivadas',
   cuentasReactivadas: 'Cuentas reactivadas',

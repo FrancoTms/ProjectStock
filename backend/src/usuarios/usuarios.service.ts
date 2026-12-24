@@ -72,6 +72,9 @@ type Objetivo = {
   rol: { id: string; clave: string | null; esAdministrador: boolean } | null;
 };
 
+const CUENTA_DEL_DUENO =
+  'La cuenta del Dueño solo la puede cambiar él, desde Mi perfil';
+
 const correoEnUso = (error: unknown) =>
   error instanceof Prisma.PrismaClientKnownRequestError &&
   error.code === 'P2002';
@@ -201,6 +204,7 @@ export class UsuariosService {
     const passwordHash = await hash(password, BCRYPT_ROUNDS);
     // Sesiones y enlaces no tienen negocioId: el usuario ya se comprobó arriba.
     await this.prisma.$transaction(async (tx) => {
+      await this.bloquear(tx, negocioId, usuarioId);
       const usuario = await tx.usuario.update({
         where: { id: usuarioId, negocioId },
         data: {
@@ -373,7 +377,7 @@ export class UsuariosService {
     },
     cambiar: () => Promise<unknown>,
   ) {
-    await bloquearFila(tx, 'usuarios', negocioId, usuarioId);
+    await this.bloquear(tx, negocioId, usuarioId);
     const antes = await this.leer(tx, usuarioId);
     await cambiar();
     const despues = await this.leer(tx, usuarioId);
@@ -388,6 +392,20 @@ export class UsuariosService {
     return despues;
   }
 
+  // Vuelve a controlar que no sea el Dueño, ya con la fila bloqueada: pudieron
+  // transferirle la titularidad después de objetivo() (HU-01-32).
+  private async bloquear(
+    tx: Prisma.TransactionClient,
+    negocioId: string,
+    usuarioId: string,
+  ) {
+    await bloquearFila(tx, 'usuarios', negocioId, usuarioId);
+    const dueno = await tx.usuario.count({
+      where: { id: usuarioId, negocioId, rol: { clave: 'DUENO' } },
+    });
+    if (dueno) throw new ConflictException(CUENTA_DEL_DUENO);
+  }
+
   // El usuario que se va a modificar. No vale para uno mismo (para eso está
   // Mi perfil) ni para el Dueño, que solo se gestiona él, ni para quien tenga
   // más permisos que el actor.
@@ -395,9 +413,7 @@ export class UsuariosService {
     negocioId: string,
     actorId: string,
     usuarioId: string,
-    {
-      rolDelDueno = 'La cuenta del Dueño solo la puede cambiar él, desde Mi perfil',
-    } = {},
+    { rolDelDueno = CUENTA_DEL_DUENO } = {},
   ): Promise<Objetivo> {
     if (usuarioId === actorId) {
       throw new BadRequestException(
