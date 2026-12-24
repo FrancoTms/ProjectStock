@@ -58,7 +58,11 @@ export const PERMISOS = [
   { codigo: 'costos.ver', modulo: 'Stock', descripcion: 'Ver los costos' },
   { codigo: 'precios.editar', modulo: 'Stock', descripcion: 'Cambiar precios' },
   { codigo: 'stock.ver', modulo: 'Stock', descripcion: 'Consultar el stock' },
-  { codigo: 'stock.ajustar', modulo: 'Stock', descripcion: 'Ajustar el stock' },
+  {
+    codigo: 'stock.ajustar',
+    modulo: 'Stock',
+    descripcion: 'Ajustar el stock y definir su mínimo y máximo',
+  },
   {
     codigo: 'stock.transferir',
     modulo: 'Stock',

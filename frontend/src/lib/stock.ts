@@ -19,6 +19,9 @@ type Cantidades = {
   cantidad: string
   // null = sin definir.
   minimo: string | null
+  maximo: string | null
+  // Lo que falta para llegar al máximo; null = no hace falta o no tiene máximo.
+  reponer: string | null
   nivel: Nivel
 }
 

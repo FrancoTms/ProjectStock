@@ -561,6 +561,8 @@ model Stock {
   cantidad   Decimal  @default(0) @db.Decimal(12, 3)
   // De acá sale el estado: bajo, crítico… (src/stock/niveles.ts). null = sin definir.
   minimo     Decimal? @map("stock_minimo") @db.Decimal(12, 3)
+  // Hasta cuánto reponer. Nunca menor que el mínimo. null = sin definir.
+  maximo     Decimal? @map("stock_maximo") @db.Decimal(12, 3)
 
   // Ambas FK incluyen negocioId: producto y sucursal tienen que ser del mismo negocio.
   producto Producto @relation(fields: [productoId, negocioId], references: [id, negocioId], onDelete: Cascade)

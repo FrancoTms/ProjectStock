@@ -5,12 +5,15 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { coincide, enCategoria, POR_PAGINA } from '../productos/busqueda.js';
 import { AccesoSucursalesService } from '../sucursales/acceso-sucursales.service.js';
 import type { ConsultarStockDto } from './dto/consultar-stock.dto.js';
-import { type Nivel, nivelDe } from './niveles.js';
+import { A_REPONER, type Nivel, nivelDe } from './niveles.js';
 
 type Cantidades = {
   cantidad: Prisma.Decimal;
   // null = sin definir.
   minimo: Prisma.Decimal | null;
+  maximo: Prisma.Decimal | null;
+  // Para llegar al máximo; null = no hace falta o no tiene máximo.
+  reponer: Prisma.Decimal | null;
   nivel: Nivel;
 };
 type FilaDeStock = Cantidades & { id: string };
@@ -69,7 +72,10 @@ export class ConsultaStockService {
       JOIN (
         SELECT s.producto_id,
           SUM(s.cantidad) AS cantidad,
-          SUM(s.stock_minimo) AS minimo
+          SUM(s.stock_minimo) AS minimo,
+          -- Si a alguna le falta, la suma no sería el máximo del total.
+          IF(COUNT(s.stock_maximo) = COUNT(*), SUM(s.stock_maximo), NULL) AS maximo,
+          SUM(${A_REPONER}) AS reponer
         FROM stock s
         WHERE s.negocio_id = ${negocioId} AND s.sucursal_id IN (${ids})
         GROUP BY s.producto_id
@@ -85,7 +91,8 @@ export class ConsultaStockService {
     const pagina = Math.min(pedida ?? 1, paginas);
     const filas = total
       ? await db.$queryRaw<FilaDeStock[]>(Prisma.sql`
-          SELECT v.id, t.cantidad, t.minimo, ${NIVEL_TOTAL} AS nivel ${desdeStock}
+          SELECT v.id, t.cantidad, t.minimo, t.maximo, t.reponer,
+            ${NIVEL_TOTAL} AS nivel ${desdeStock}
           ORDER BY p.nombre, p.id, v.orden_variante, v.id
           LIMIT ${POR_PAGINA} OFFSET ${(pagina - 1) * POR_PAGINA}`)
       : [];
@@ -126,7 +133,8 @@ export class ConsultaStockService {
       sucursales.length > 1
         ? db.$queryRaw<FilaDeSucursal[]>(Prisma.sql`
             SELECT s.producto_id AS productoId, s.sucursal_id AS sucursalId,
-              s.cantidad, s.stock_minimo AS minimo, ${NIVEL_SUCURSAL} AS nivel
+              s.cantidad, s.stock_minimo AS minimo, s.stock_maximo AS maximo,
+              ${A_REPONER} AS reponer, ${NIVEL_SUCURSAL} AS nivel
             FROM stock s
             WHERE s.negocio_id = ${negocioId}
               AND s.producto_id IN (${Prisma.join(ids)})
@@ -135,16 +143,14 @@ export class ConsultaStockService {
     ]);
     const porId = new Map(productos.map((p) => [p.id, p]));
 
-    return filas.flatMap(({ id, cantidad, minimo, nivel }) => {
+    return filas.flatMap(({ id, ...cantidades }) => {
       const producto = porId.get(id);
       if (!producto) return [];
       const { productoPadre, categoria, ...datos } = producto;
       return {
         ...datos,
         categoria: productoPadre ? productoPadre.categoria : categoria,
-        cantidad,
-        minimo,
-        nivel,
+        ...cantidades,
         // En el orden del selector: la principal primero.
         sucursales: sucursales.flatMap((sucursal) =>
           porSucursal
@@ -154,6 +160,8 @@ export class ConsultaStockService {
               nombre: sucursal.nombre,
               cantidad: s.cantidad,
               minimo: s.minimo,
+              maximo: s.maximo,
+              reponer: s.reponer,
               nivel: s.nivel,
             })),
         ),

@@ -27,11 +27,18 @@ export class AccesoSucursalesService {
   async exigir(usuarioId: string, sucursalId: string) {
     const disponibles = await this.disponibles(usuarioId);
     if (disponibles.some((sucursal) => sucursal.id === sucursalId)) return;
-    throw new ForbiddenException({
-      statusCode: 403,
-      error: 'Forbidden',
-      codigo: 'SIN_ACCESO_SUCURSAL',
-      message: 'No tenés acceso a esa sucursal',
+    throw sinAcceso();
+  }
+
+  // Para lo que se aplica a varias sucursales a la vez, elegidas en la pantalla:
+  // tiene que poder operar en todas.
+  async exigirParaOperar(usuarioId: string, sucursalIds: string[]) {
+    const disponibles = await this.disponibles(usuarioId);
+    return sucursalIds.map((id) => {
+      const sucursal = disponibles.find((s) => s.id === id);
+      if (!sucursal) throw sinAcceso();
+      if (sucursal.soloConsulta) throw fueraDelPlan();
+      return sucursal;
     });
   }
 
@@ -73,16 +80,7 @@ export class AccesoSucursalesService {
   // sucursal concreta: con "todas" se rechaza.
   async paraOperar(usuarioId: string) {
     const { sucursal } = await this.activa(usuarioId);
-    if (sucursal?.soloConsulta) {
-      // Quedó fuera del plan tras una baja (HU-01-42).
-      throw new ForbiddenException({
-        statusCode: 403,
-        error: 'Forbidden',
-        codigo: 'SUCURSAL_SOLO_CONSULTA',
-        message:
-          'Tu plan no incluye esta sucursal: podés consultarla, pero no registrar operaciones',
-      });
-    }
+    if (sucursal?.soloConsulta) throw fueraDelPlan();
     if (sucursal) return sucursal.id;
     throw new BadRequestException({
       statusCode: 400,
@@ -124,6 +122,24 @@ export class AccesoSucursalesService {
     });
   }
 }
+
+const sinAcceso = () =>
+  new ForbiddenException({
+    statusCode: 403,
+    error: 'Forbidden',
+    codigo: 'SIN_ACCESO_SUCURSAL',
+    message: 'No tenés acceso a esa sucursal',
+  });
+
+// Quedó fuera del plan tras una baja (HU-01-42).
+const fueraDelPlan = () =>
+  new ForbiddenException({
+    statusCode: 403,
+    error: 'Forbidden',
+    codigo: 'SUCURSAL_SOLO_CONSULTA',
+    message:
+      'Tu plan no incluye esta sucursal: podés consultarla, pero no registrar operaciones',
+  });
 
 const esAdministrador = (contexto: Contexto) =>
   contexto.rol?.esAdministrador ?? false;

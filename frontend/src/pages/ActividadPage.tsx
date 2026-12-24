@@ -256,7 +256,7 @@ export function ActividadPage() {
         <CardHeader>
           <CardTitle>Quién hizo cada cambio</CardTitle>
           <CardDescription>
-            Los cambios en usuarios, roles, empresa, sucursales y productos, del más nuevo al más viejo. No se
+            Los cambios en usuarios, roles, empresa, sucursales, productos y stock, del más nuevo al más viejo. No se
             pueden editar ni borrar.
           </CardDescription>
         </CardHeader>

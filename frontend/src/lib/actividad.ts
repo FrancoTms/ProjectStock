@@ -70,6 +70,8 @@ const TEXTOS: Record<string, Record<string, string>> = {
   unidadMedida: Object.fromEntries(CODIGOS_UNIDAD.map((c) => [c, UNIDADES[c].nombre])),
 }
 
+const cantidades = new Intl.NumberFormat('es-AR', { maximumFractionDigits: 3 })
+
 // importe: el de useFormato(), para mostrarlos en la moneda de la empresa.
 export function textoDeValor(
   campo: string,
@@ -79,6 +81,7 @@ export function textoDeValor(
   if (valor === null) return ''
   if (campo === 'precioVenta') return importe(Number(valor))
   if (campo === 'alicuotaIva') return `${String(valor).replace('.', ',')} %`
+  if (typeof valor === 'number' && campo.startsWith('stock')) return cantidades.format(valor)
   if (typeof valor === 'boolean') return valor ? 'Sí' : 'No'
   if (Array.isArray(valor)) return valor.join(', ')
   return TEXTOS[campo]?.[valor] ?? String(valor)

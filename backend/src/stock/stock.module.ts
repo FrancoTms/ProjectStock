@@ -2,11 +2,12 @@ import { Module } from '@nestjs/common';
 import { PermisosModule } from '../permisos/permisos.module.js';
 import { SucursalesModule } from '../sucursales/sucursales.module.js';
 import { ConsultaStockService } from './consulta-stock.service.js';
+import { LimitesStockService } from './limites-stock.service.js';
 import { StockController } from './stock.controller.js';
 
 @Module({
   imports: [PermisosModule, SucursalesModule],
   controllers: [StockController],
-  providers: [ConsultaStockService],
+  providers: [ConsultaStockService, LimitesStockService],
 })
 export class StockModule {}

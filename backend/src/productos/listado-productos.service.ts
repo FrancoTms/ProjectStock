@@ -3,6 +3,7 @@ import { DATOS_CATEGORIA } from '../categorias/categorias.js';
 import { Prisma } from '../generated/prisma/client.js';
 import { PermisosService } from '../permisos/permisos.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { nivelDe } from '../stock/niveles.js';
 import { AccesoSucursalesService } from '../sucursales/acceso-sucursales.service.js';
 import { coincide, enCategoria, POR_PAGINA } from './busqueda.js';
 import type { ListarProductosDto, Orden } from './dto/listar-productos.dto.js';
@@ -12,6 +13,11 @@ const COLUMNAS: Record<Orden, Prisma.Sql> = {
   precio: Prisma.sql`t.desde`,
   stock: Prisma.sql`t.cantidad`,
 };
+
+const NIVEL_SUCURSAL = nivelDe(
+  Prisma.sql`s.cantidad`,
+  Prisma.sql`s.stock_minimo`,
+);
 
 type FilaDeLista = {
   id: string;
@@ -61,6 +67,20 @@ export class ListadoProductosService {
     }
     if (stock === 'con') filtros.push(Prisma.sql`t.cantidad > 0`);
     if (stock === 'sin') filtros.push(Prisma.sql`t.cantidad <= 0`);
+    // Alcanza con que esté así en una sucursal o, si tiene variantes, en una de ellas.
+    const enNivel =
+      stock === 'bajo' || stock === 'critico'
+        ? Prisma.sql`EXISTS (
+            SELECT 1 FROM stock s
+            WHERE s.producto_id = b.id
+              AND s.sucursal_id IN (${Prisma.join(sucursales)})
+              AND ${NIVEL_SUCURSAL} = ${stock})`
+        : null;
+    if (enNivel) {
+      filtros.push(Prisma.sql`p.id IN (
+        SELECT COALESCE(b.producto_padre_id, b.id) FROM productos b
+        WHERE b.negocio_id = ${negocioId} AND ${enNivel})`);
+    }
     if (buscar) {
       filtros.push(Prisma.sql`p.id IN (
         SELECT COALESCE(b.producto_padre_id, b.id) FROM productos b
@@ -98,7 +118,12 @@ export class ListadoProductosService {
       : [];
 
     return {
-      productos: await this.conDatos(negocioId, filas, sucursales, buscar),
+      productos: await this.conDatos(
+        negocioId,
+        filas,
+        sucursales,
+        [buscar && coincide(buscar, 'b'), enNivel].filter((c) => !!c),
+      ),
       total,
       pagina,
       paginas,
@@ -119,7 +144,8 @@ export class ListadoProductosService {
     negocioId: string,
     filas: FilaDeLista[],
     sucursales: string[],
-    buscar?: string | null,
+    // Lo que se filtró y puede cumplir una variante sola. b: la tabla productos.
+    condiciones: Prisma.Sql[],
   ) {
     if (!filas.length) return [];
     const db = this.prisma.deEmpresa(negocioId);
@@ -150,13 +176,13 @@ export class ListadoProductosService {
           },
         },
       }),
-      buscar
+      condiciones.length
         ? db.$queryRaw<{ id: string }[]>(Prisma.sql`
             SELECT b.id FROM productos b
             WHERE b.negocio_id = ${negocioId}
               AND (b.id IN (${Prisma.join(ids)})
                 OR b.producto_padre_id IN (${Prisma.join(ids)}))
-              AND ${coincide(buscar, 'b')}`)
+              AND ${Prisma.join(condiciones, ' AND ')}`)
         : [],
     ]);
     const porId = new Map(productos.map((p) => [p.id, p]));
@@ -174,7 +200,7 @@ export class ListadoProductosService {
           stock: stock.length
             ? Prisma.Decimal.sum(...stock.map((s) => s.cantidad))
             : null,
-          // La encontró la búsqueda a ella, no al producto entero.
+          // La encontraron los filtros a ella, no al producto entero.
           encontrada: coinciden.has(variante.id) && !coinciden.has(id),
         })),
       };

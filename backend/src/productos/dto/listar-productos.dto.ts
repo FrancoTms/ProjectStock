@@ -2,8 +2,8 @@ import { IsIn } from 'class-validator';
 import { Filtro, FiltrosDeListadoDto } from './filtros-de-listado.dto.js';
 
 const ESTADOS = ['activos', 'inactivos', 'todos'] as const;
-// Los demás niveles (bajo y crítico) necesitan el stock mínimo (HU-02-35).
-const NIVELES_STOCK = ['con', 'sin'] as const;
+// Bajo y crítico, como en el inventario (src/stock/niveles.ts).
+const NIVELES_STOCK = ['con', 'sin', 'bajo', 'critico'] as const;
 const ORDENES = ['nombre', 'precio', 'stock'] as const;
 const DIRECCIONES = ['asc', 'desc'] as const;
 
