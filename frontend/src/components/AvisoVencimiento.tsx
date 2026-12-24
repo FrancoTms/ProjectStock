@@ -1,8 +1,8 @@
 import { Link } from 'react-router-dom'
+import { EnlacesSoporte } from '@/components/EnlacesSoporte'
 import type { Vencimiento } from '@/lib/empresa'
 import { usePermisos } from '@/lib/permisos'
 import { useFormato } from '@/lib/preferencias'
-import { CONTACTO_STOCKAI } from '@/lib/soporte'
 import { cn } from '@/lib/utils'
 
 const cuandoVence = (dias: number | null) => {
@@ -53,11 +53,7 @@ export function AvisoVencimiento({ vencimiento }: { vencimiento: Vencimiento }) 
       </p>
       {gestiona ? (
         <p className="wrap-anywhere">
-          Para renovarlo, escribí a{' '}
-          <a href={`mailto:${CONTACTO_STOCKAI}`} className="font-medium underline">
-            {CONTACTO_STOCKAI}
-          </a>
-          .{' '}
+          Para renovarlo, escribinos <EnlacesSoporte />.{' '}
           <Link to="/plan" className="font-medium underline">
             Ver mi plan
           </Link>

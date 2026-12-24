@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { Link, Outlet } from 'react-router-dom'
 import { AvisoVencimiento } from '@/components/AvisoVencimiento'
 import { AvisoVerificacion } from '@/components/AvisoVerificacion'
+import { Ayuda } from '@/components/menu/Ayuda'
 import { CentroAvisos } from '@/components/menu/CentroAvisos'
 import { MenuLateral } from '@/components/menu/MenuLateral'
 import { MenuUsuario } from '@/components/menu/MenuUsuario'
@@ -96,7 +97,7 @@ export function Layout() {
       )}
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex h-14 items-center gap-3 border-b bg-background px-4">
+        <header className="sticky top-0 z-30 flex h-14 items-center gap-1.5 border-b bg-background px-3 sm:gap-3 sm:px-4">
           <Button
             variant="ghost"
             size="icon"
@@ -126,6 +127,7 @@ export function Layout() {
           </div>
           {usuario.data?.negocioId && <SelectorSucursal />}
           {usuario.data?.negocioId && <CentroAvisos />}
+          <Ayuda />
           <MenuUsuario />
         </header>
         <main className="flex-1">
