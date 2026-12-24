@@ -35,6 +35,20 @@ export const PREGUNTAS: Pregunta[] = [
     permisos: ['sucursales.gestionar'],
   },
   {
+    pregunta: '¿Cómo cargo un producto?',
+    respuesta:
+      'Desde Productos → Nuevo producto. Alcanza con el nombre, la unidad de medida y el precio de venta. Queda disponible en todas las sucursales, con stock 0.',
+    enlace: { texto: 'Cargar un producto', ruta: '/productos/nuevo' },
+    permisos: ['productos.ver', 'productos.editar'],
+  },
+  {
+    pregunta: 'Vendo por peso o por metro, ¿cómo lo cargo?',
+    respuesta:
+      'Al crear el producto elegí su unidad de medida: unidad, kg, g, litro, ml o metro. El precio es por esa unidad. Por unidad, las cantidades son enteras; con las demás podés usar hasta 3 decimales.',
+    enlace: { texto: 'Cargar un producto', ruta: '/productos/nuevo' },
+    permisos: ['productos.ver', 'productos.editar'],
+  },
+  {
     pregunta: '¿Cómo cambio de plan?',
     respuesta:
       'Desde Mi plan. Si pedís uno superior, StockAI lo activa. Si pasás a uno inferior, primero ves qué perdés y elegís qué conservar. En ningún caso se borran tus datos.',

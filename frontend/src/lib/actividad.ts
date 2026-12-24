@@ -2,6 +2,7 @@ import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { api } from '@/lib/api'
 import { CONDICIONES_IVA } from '@/lib/empresa'
 import { MONEDAS, REGLAS_STOCK, ZONAS_HORARIAS } from '@/lib/preferencias'
+import { CODIGOS_UNIDAD, UNIDADES } from '@/lib/productos'
 
 type Valor = string | number | boolean | null | string[]
 
@@ -66,10 +67,18 @@ const TEXTOS: Record<string, Record<string, string>> = {
   moneda: MONEDAS,
   zonaHoraria: ZONAS_HORARIAS,
   stockNegativo: REGLAS_STOCK,
+  unidadMedida: Object.fromEntries(CODIGOS_UNIDAD.map((c) => [c, UNIDADES[c].nombre])),
 }
 
-export function textoDeValor(campo: string, valor: Valor) {
+// importe: el de useFormato(), para mostrarlos en la moneda de la empresa.
+export function textoDeValor(
+  campo: string,
+  valor: Valor,
+  importe: (valor: string | number) => string,
+) {
   if (valor === null) return ''
+  if (campo === 'precioVenta') return importe(Number(valor))
+  if (campo === 'alicuotaIva') return `${String(valor).replace('.', ',')} %`
   if (typeof valor === 'boolean') return valor ? 'Sí' : 'No'
   if (Array.isArray(valor)) return valor.join(', ')
   return TEXTOS[campo]?.[valor] ?? String(valor)

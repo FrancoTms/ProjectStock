@@ -3,7 +3,7 @@ import { api } from '@/lib/api'
 import { usePermisos } from '@/lib/permisos'
 import { useUsuarioActual } from '@/lib/usuario'
 
-export type EstadoPaso = 'PENDIENTE' | 'COMPLETADO' | 'NO_INCLUIDO' | 'PROXIMAMENTE'
+export type EstadoPaso = 'PENDIENTE' | 'COMPLETADO' | 'NO_INCLUIDO'
 type ClavePaso = 'datos' | 'sucursales' | 'productos' | 'usuarios'
 
 type Paso = {
@@ -32,8 +32,8 @@ const PASOS: Paso[] = [
   {
     clave: 'productos',
     titulo: 'Cargá tus productos',
-    descripcion: 'Lo que vendés, con su precio y su stock.',
-    ruta: '/productos',
+    descripcion: 'Lo que vendés, con su precio y su unidad de medida.',
+    ruta: '/productos/nuevo',
     permiso: 'productos.editar',
   },
   {
@@ -64,6 +64,6 @@ export function usePrimerosPasos() {
     : []
   const hechos = pasos.filter((paso) => paso.estado === 'COMPLETADO').length
   const pendientes = pasos.filter((paso) => paso.estado === 'PENDIENTE').length
-  // Lo que todavía no se puede hacer no cuenta para el total.
+  // Lo que el plan no incluye no cuenta para el total.
   return { pasos, hechos, total: hechos + pendientes, terminado: pendientes === 0 }
 }
