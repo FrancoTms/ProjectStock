@@ -80,6 +80,13 @@ export class EmpresasController {
     return this.empresas.editarPreferencias(negocioId, sesion.usuario.id, dto);
   }
 
+  // Primeros pasos de una empresa nueva (HU-01-34).
+  @RequierePermiso('empresa.editar')
+  @Get('actual/primeros-pasos')
+  primerosPasos(@EmpresaActual() negocioId: string) {
+    return this.empresas.primerosPasos(negocioId);
+  }
+
   // Lo ve todo el personal: aparece en la barra superior.
   @Get('actual/logo')
   @Header('Cache-Control', 'private, no-cache')

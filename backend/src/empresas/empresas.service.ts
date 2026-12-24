@@ -14,6 +14,7 @@ import {
 import { Prisma } from '../generated/prisma/client.js';
 import { prepararRolesDeSistema } from '../permisos/roles-de-sistema.js';
 import { PLAN_INICIAL } from '../planes/catalogo.js';
+import { ControlPlanService } from '../planes/control-plan.service.js';
 import { vencimientoDe } from '../planes/vencimiento.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { formatearCuit } from './cuit.js';
@@ -84,6 +85,9 @@ const DATOS_REGISTRO = {
   ...PREFERENCIAS,
 } satisfies Prisma.NegocioSelect;
 
+// NO_INCLUIDO: el plan no lo permite. PROXIMAMENTE: el módulo todavía no existe.
+type EstadoPaso = 'PENDIENTE' | 'COMPLETADO' | 'NO_INCLUIDO' | 'PROXIMAMENTE';
+
 const yaTieneEmpresa = () =>
   new ConflictException('Ya pertenecés a una empresa: no podés crear otra');
 
@@ -97,7 +101,10 @@ const correoSinVerificar = () =>
 
 @Injectable()
 export class EmpresasService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly control: ControlPlanService,
+  ) {}
 
   async crear(usuarioId: string, { nombre, plan }: CrearEmpresaDto) {
     const usuario = await this.prisma.usuario.findUniqueOrThrow({
@@ -245,6 +252,41 @@ export class EmpresasService {
   // primera (productos, MOD-02) tiene que consultarla acá; lo recuerda un test.
   async tieneImportes(_negocioId: string): Promise<boolean> {
     return false;
+  }
+
+  // Primeros pasos de una empresa nueva (HU-01-34). No se guardan: se deducen de lo
+  // que la empresa ya hizo, así se completan solos.
+  async primerosPasos(negocioId: string) {
+    const db = this.prisma.deEmpresa(negocioId);
+    const [datos, sucursales, usuarios, invitaciones, plan] = await Promise.all(
+      [
+        this.prisma.negocio.findUniqueOrThrow({
+          where: { id: negocioId },
+          select: { razonSocial: true, cuit: true, condicionIva: true },
+        }),
+        db.sucursal.count(),
+        db.usuario.count(),
+        db.invitacion.count({
+          where: { estado: 'PENDIENTE', expiraEn: { gt: new Date() } },
+        }),
+        this.control.planActual(negocioId),
+      ],
+    );
+    // Lo ya hecho cuenta aunque después el plan deje de incluirlo.
+    const paso = (hecho: boolean, incluido = true): EstadoPaso => {
+      if (hecho) return 'COMPLETADO';
+      return incluido ? 'PENDIENTE' : 'NO_INCLUIDO';
+    };
+    return {
+      // Los datos que hacen falta para facturar.
+      datos: paso(!!(datos.razonSocial && datos.cuit && datos.condicionIva)),
+      // Además de la principal y del Dueño, que se crean con la empresa.
+      sucursales: paso(sucursales > 1, plan.maxSucursales !== 1),
+      // PENDIENTE: todavía no hay tabla de productos. La historia que la cree
+      // (MOD-02) tiene que consultarla acá; lo recuerda un test.
+      productos: 'PROXIMAMENTE' as EstadoPaso,
+      usuarios: paso(usuarios > 1 || invitaciones > 0, plan.maxUsuarios !== 1),
+    };
   }
 
   async guardarLogo(
