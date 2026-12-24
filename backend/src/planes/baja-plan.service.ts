@@ -7,6 +7,10 @@ import {
   OnModuleInit,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import {
+  nombreCompleto,
+  registrarActividad,
+} from '../auditoria/registrar-actividad.js';
 import { publicarAviso } from '../avisos/publicar-aviso.js';
 import { Prisma } from '../generated/prisma/client.js';
 import { ROLES_DE_SISTEMA } from '../permisos/catalogo.js';
@@ -211,7 +215,8 @@ export class BajaPlanService implements OnModuleInit, OnModuleDestroy {
   }
 
   // Al pasar a un plan superior: vuelven las cuentas desactivadas por una baja
-  // y las sucursales que quedaron solo para consulta, mientras entren.
+  // y las sucursales que quedaron solo para consulta, mientras entren. Devuelve
+  // los nombres de lo que volvió.
   async recuperar(tx: Prisma.TransactionClient, negocioId: string) {
     const { plan } = await tx.suscripcion.findUniqueOrThrow({
       where: { negocioId },
@@ -225,7 +230,12 @@ export class BajaPlanService implements OnModuleInit, OnModuleDestroy {
       tx.usuario.findMany({
         where: { negocioId, desactivadoPorPlan: true },
         orderBy: { creadoEn: 'asc' },
-        select: { id: true, rol: { select: { esAdministrador: true } } },
+        select: {
+          id: true,
+          nombre: true,
+          apellido: true,
+          rol: { select: { esAdministrador: true } },
+        },
       }),
     ]);
     let libres =
@@ -234,17 +244,17 @@ export class BajaPlanService implements OnModuleInit, OnModuleDestroy {
       plan.maxAdministradores === null
         ? Infinity
         : plan.maxAdministradores - administradores;
-    const vuelven: string[] = [];
+    const vuelven: typeof desactivados = [];
     for (const usuario of desactivados) {
       const esAdmin = usuario.rol?.esAdministrador ?? false;
       if (libres < 1 || (esAdmin && adminsLibres < 1)) continue;
-      vuelven.push(usuario.id);
+      vuelven.push(usuario);
       libres--;
       if (esAdmin) adminsLibres--;
     }
     if (vuelven.length) {
       await tx.usuario.updateMany({
-        where: { id: { in: vuelven } },
+        where: { id: { in: vuelven.map((u) => u.id) } },
         data: { activo: true, desactivadoPorPlan: false },
       });
     }
@@ -256,20 +266,22 @@ export class BajaPlanService implements OnModuleInit, OnModuleDestroy {
       tx.sucursal.findMany({
         where: { negocioId, soloConsulta: true },
         orderBy: { creadoEn: 'asc' },
-        select: { id: true },
+        select: { id: true, nombre: true },
       }),
     ]);
     const lugarSucursales =
       plan.maxSucursales === null ? Infinity : plan.maxSucursales - operables;
-    const sucursales = enConsulta
-      .slice(0, Math.max(0, lugarSucursales))
-      .map((s) => s.id);
+    const sucursales = enConsulta.slice(0, Math.max(0, lugarSucursales));
     if (sucursales.length) {
       await tx.sucursal.updateMany({
-        where: { id: { in: sucursales } },
+        where: { id: { in: sucursales.map((s) => s.id) } },
         data: { soloConsulta: false },
       });
     }
+    return {
+      usuarios: vuelven.map(nombreCompleto),
+      sucursales: sucursales.map((s) => s.nombre),
+    };
   }
 
   private async aplicar(negocioId: string) {
@@ -278,6 +290,7 @@ export class BajaPlanService implements OnModuleInit, OnModuleDestroy {
         where: { negocioId },
         select: {
           planId: true,
+          plan: { select: { nombre: true } },
           bajaAplicaEn: true,
           bajaConservaUsuarios: true,
           bajaConservaSucursales: true,
@@ -301,7 +314,7 @@ export class BajaPlanService implements OnModuleInit, OnModuleDestroy {
           id: { notIn: conservaUsuarios },
           rol: { clave: { not: 'DUENO' } },
         },
-        select: { id: true },
+        select: { id: true, nombre: true, apellido: true },
       });
       const idsSalen = salen.map((u) => u.id);
       if (idsSalen.length) {
@@ -314,13 +327,18 @@ export class BajaPlanService implements OnModuleInit, OnModuleDestroy {
 
       await this.adaptarCuentas(tx, negocioId, destino, conservaUsuarios);
 
-      await tx.sucursal.updateMany({
+      const enConsulta = await tx.sucursal.findMany({
         where: {
           negocioId,
           activa: true,
           esPrincipal: false,
+          soloConsulta: false,
           id: { notIn: conservaSucursales },
         },
+        select: { id: true, nombre: true },
+      });
+      await tx.sucursal.updateMany({
+        where: { id: { in: enConsulta.map((s) => s.id) } },
         data: { soloConsulta: true },
       });
 
@@ -342,6 +360,16 @@ export class BajaPlanService implements OnModuleInit, OnModuleDestroy {
         titulo: `Tu empresa ya tiene el plan ${destino.nombre}`,
         mensaje:
           'Se aplicó la baja de plan que pediste. Las cuentas y sucursales que no conservaste no se borraron.',
+      });
+      await registrarActividad(tx, negocioId, {
+        accion: 'plan.cambiar',
+        usuarioId: null,
+        antes: { plan: suscripcion.plan.nombre },
+        despues: {
+          plan: destino.nombre,
+          cuentasDesactivadas: salen.map(nombreCompleto),
+          sucursalesSoloConsulta: enConsulta.map((s) => s.nombre),
+        },
       });
     });
     this.logger.log(`Baja de plan aplicada a la empresa ${negocioId}`);

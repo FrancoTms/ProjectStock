@@ -4,6 +4,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { registrarActividad } from '../../auditoria/registrar-actividad.js';
 import { publicarAviso } from '../../avisos/publicar-aviso.js';
 import { Prisma } from '../../generated/prisma/client.js';
 import { BajaPlanService } from '../../planes/baja-plan.service.js';
@@ -199,9 +200,10 @@ export class EmpresasPlataformaService {
         },
       });
       // Al subir vuelve lo que había desactivado una baja (HU-01-42).
-      if (plan.orden > suscripcion.plan.orden) {
-        await this.bajas.recuperar(tx, id);
-      }
+      const vuelve =
+        plan.orden > suscripcion.plan.orden
+          ? await this.bajas.recuperar(tx, id)
+          : null;
       await tx.eventoEmpresa.create({
         data: {
           negocioId: id,
@@ -215,6 +217,16 @@ export class EmpresasPlataformaService {
         tipo: 'PLAN_CAMBIADO',
         titulo: `Tu empresa ya tiene el plan ${plan.nombre}`,
         mensaje: `StockAI cambió el plan ${suscripcion.plan.nombre} por el ${plan.nombre}. Los límites y funciones nuevos ya rigen.`,
+      });
+      await registrarActividad(tx, id, {
+        accion: 'plan.cambiar',
+        usuarioId: null,
+        antes: { plan: suscripcion.plan.nombre },
+        despues: {
+          plan: plan.nombre,
+          cuentasReactivadas: vuelve?.usuarios,
+          sucursalesRecuperadas: vuelve?.sucursales,
+        },
       });
     });
     return this.detalle(id);

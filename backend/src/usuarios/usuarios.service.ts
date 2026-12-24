@@ -5,6 +5,12 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { hash } from 'bcrypt';
+import type { Accion } from '../auditoria/acciones.js';
+import {
+  bloquearFila,
+  nombreCompleto,
+  registrarActividad,
+} from '../auditoria/registrar-actividad.js';
 import { BCRYPT_ROUNDS } from '../auth/auth.service.js';
 import { avisarSeguridad } from '../avisos/publicar-aviso.js';
 import { Prisma } from '../generated/prisma/client.js';
@@ -45,6 +51,18 @@ type FilaUsuario = Prisma.UsuarioGetPayload<{ select: typeof DATOS_USUARIO }>;
 const aUsuario = ({ sucursales, ...usuario }: FilaUsuario) => ({
   ...usuario,
   sucursales: sucursales.map(({ sucursal }) => sucursal),
+});
+
+type DatosUsuario = ReturnType<typeof aUsuario>;
+
+// Lo que queda en el registro de actividad (HU-01-31).
+const paraRegistro = (usuario: DatosUsuario) => ({
+  nombre: usuario.nombre,
+  apellido: usuario.apellido,
+  email: usuario.email,
+  activo: usuario.activo,
+  rol: usuario.rol?.nombre,
+  sucursales: usuario.sucursales.map((sucursal) => sucursal.nombre),
 });
 
 type Objetivo = {
@@ -128,12 +146,15 @@ export class UsuariosService {
             },
           });
         }
-        return tx.usuario
-          .findUniqueOrThrow({
-            where: { id: usuario.id },
-            select: DATOS_USUARIO,
-          })
-          .then(aUsuario);
+        const creado = await this.leer(tx, usuario.id);
+        await registrarActividad(tx, negocioId, {
+          accion: 'usuario.crear',
+          usuarioId: actorId,
+          entidadId: creado.id,
+          entidad: nombreCompleto(creado),
+          despues: paraRegistro(creado),
+        });
+        return creado;
       });
     } catch (error) {
       if (correoEnUso(error)) {
@@ -153,12 +174,13 @@ export class UsuariosService {
     try {
       return await this.prisma
         .deEmpresa(negocioId)
-        .usuario.update({
-          where: { id: usuarioId },
-          data: dto,
-          select: DATOS_USUARIO,
-        })
-        .then(aUsuario);
+        .$transaction((tx) =>
+          this.modificar(
+            tx,
+            { negocioId, actorId, usuarioId, accion: 'usuario.editar' },
+            () => tx.usuario.update({ where: { id: usuarioId }, data: dto }),
+          ),
+        );
     } catch (error) {
       if (correoEnUso(error)) {
         throw new ConflictException('Ese correo ya está en uso');
@@ -179,7 +201,7 @@ export class UsuariosService {
     const passwordHash = await hash(password, BCRYPT_ROUNDS);
     // Sesiones y enlaces no tienen negocioId: el usuario ya se comprobó arriba.
     await this.prisma.$transaction(async (tx) => {
-      await tx.usuario.update({
+      const usuario = await tx.usuario.update({
         where: { id: usuarioId, negocioId },
         data: {
           passwordHash,
@@ -196,6 +218,12 @@ export class UsuariosService {
         mensaje:
           'La cambió un administrador de tu empresa. Si no la tenés, pedísela.',
       });
+      await registrarActividad(tx, negocioId, {
+        accion: 'usuario.cambiar_password',
+        usuarioId: actorId,
+        entidadId: usuarioId,
+        entidad: nombreCompleto(usuario),
+      });
     });
   }
 
@@ -210,35 +238,31 @@ export class UsuariosService {
   ) {
     const usuario = await this.objetivo(negocioId, actorId, usuarioId);
     const db = this.prisma.deEmpresa(negocioId);
-    if (usuario.activo === activo) {
-      return db.usuario
-        .findUniqueOrThrow({
-          where: { id: usuarioId },
-          select: DATOS_USUARIO,
-        })
-        .then(aUsuario);
-    }
+    if (usuario.activo === activo) return this.leer(db, usuarioId);
+    const cambio = { negocioId, actorId, usuarioId };
     if (!activo) {
-      return this.prisma.$transaction(async (tx) => {
-        await tx.sesion.deleteMany({ where: { usuarioId } });
-        return tx.usuario
-          .update({
-            where: { id: usuarioId, negocioId },
-            data: { activo: false, desactivadoPorPlan: false },
-            select: DATOS_USUARIO,
-          })
-          .then(aUsuario);
-      });
+      return this.prisma.$transaction((tx) =>
+        this.modificar(
+          tx,
+          { ...cambio, accion: 'usuario.desactivar' },
+          async () => {
+            await tx.sesion.deleteMany({ where: { usuarioId } });
+            await tx.usuario.update({
+              where: { id: usuarioId, negocioId },
+              data: { activo: false, desactivadoPorPlan: false },
+            });
+          },
+        ),
+      );
     }
     const rol = usuario.rol ?? { esAdministrador: false };
     return this.control.conCupo(negocioId, cupos(rol), (tx) =>
-      tx.usuario
-        .update({
+      this.modificar(tx, { ...cambio, accion: 'usuario.reactivar' }, () =>
+        tx.usuario.update({
           where: { id: usuarioId },
           data: { activo: true, desactivadoPorPlan: false },
-          select: DATOS_USUARIO,
-        })
-        .then(aUsuario),
+        }),
+      ),
     );
   }
 
@@ -260,13 +284,15 @@ export class UsuariosService {
     await this.exigirRolNoSuperior(negocioId, actorId, rol.id);
 
     const actualizar = (tx: Prisma.TransactionClient) =>
-      tx.usuario
-        .update({
-          where: { id: usuarioId },
-          data: { rolId: rol.id },
-          select: DATOS_USUARIO,
-        })
-        .then(aUsuario);
+      this.modificar(
+        tx,
+        { negocioId, actorId, usuarioId, accion: 'usuario.cambiar_rol' },
+        () =>
+          tx.usuario.update({
+            where: { id: usuarioId },
+            data: { rolId: rol.id },
+          }),
+      );
 
     // Pasar a un rol de administrador ocupa un lugar más del cupo, si el
     // usuario está activo (los desactivados no ocupan lugar).
@@ -277,7 +303,7 @@ export class UsuariosService {
     ) {
       return this.control.conCupo(negocioId, ['administradores'], actualizar);
     }
-    return actualizar(this.prisma.deEmpresa(negocioId));
+    return this.prisma.deEmpresa(negocioId).$transaction(actualizar);
   }
 
   // Reemplaza las sucursales en las que trabaja un encargado o empleado. Rige
@@ -304,18 +330,62 @@ export class UsuariosService {
         'Alguna de las sucursales elegidas no existe o está inactiva',
       );
     }
-    await db.$transaction(async (tx) => {
-      // Las desactivadas quedan asignadas, por si se reactivan (HU-01-21).
-      await tx.usuarioSucursal.deleteMany({
-        where: { usuarioId, sucursal: { activa: true } },
-      });
-      await tx.usuarioSucursal.createMany({
-        data: ids.map((sucursalId) => ({ usuarioId, sucursalId, negocioId })),
-      });
-    });
+    return db.$transaction((tx) =>
+      this.modificar(
+        tx,
+        { negocioId, actorId, usuarioId, accion: 'usuario.cambiar_sucursales' },
+        async () => {
+          // Las desactivadas quedan asignadas, por si se reactivan (HU-01-21).
+          await tx.usuarioSucursal.deleteMany({
+            where: { usuarioId, sucursal: { activa: true } },
+          });
+          await tx.usuarioSucursal.createMany({
+            data: ids.map((sucursalId) => ({
+              usuarioId,
+              sucursalId,
+              negocioId,
+            })),
+          });
+        },
+      ),
+    );
+  }
+
+  private leer(db: Pick<Prisma.TransactionClient, 'usuario'>, id: string) {
     return db.usuario
-      .findUniqueOrThrow({ where: { id: usuarioId }, select: DATOS_USUARIO })
+      .findUniqueOrThrow({ where: { id }, select: DATOS_USUARIO })
       .then(aUsuario);
+  }
+
+  // Aplica el cambio y deja en el registro de actividad qué tenía y qué quedó.
+  private async modificar(
+    tx: Prisma.TransactionClient,
+    {
+      negocioId,
+      actorId,
+      usuarioId,
+      accion,
+    }: {
+      negocioId: string;
+      actorId: string;
+      usuarioId: string;
+      accion: Accion;
+    },
+    cambiar: () => Promise<unknown>,
+  ) {
+    await bloquearFila(tx, 'usuarios', negocioId, usuarioId);
+    const antes = await this.leer(tx, usuarioId);
+    await cambiar();
+    const despues = await this.leer(tx, usuarioId);
+    await registrarActividad(tx, negocioId, {
+      accion,
+      usuarioId: actorId,
+      entidadId: usuarioId,
+      entidad: nombreCompleto(antes),
+      antes: paraRegistro(antes),
+      despues: paraRegistro(despues),
+    });
+    return despues;
   }
 
   // El usuario que se va a modificar. No vale para uno mismo (para eso está

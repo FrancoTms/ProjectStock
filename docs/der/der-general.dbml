@@ -299,12 +299,17 @@ Table invitaciones_sucursales {
 Table auditoria {
   id varchar [pk]
   negocio_id varchar [not null, ref: > negocios.id]
-  usuario_id varchar [ref: > usuarios.id]
-  accion varchar [not null, note: 'ej: producto.editar']
-  entidad varchar
+  usuario_id varchar [ref: > usuarios.id, note: 'null = lo hizo StockAI o el sistema']
+  autor varchar(255) [not null, note: 'nombre en ese momento; la cuenta compartida figura como "Empleado"']
+  accion varchar(40) [not null, note: 'ej: usuario.editar, rol.crear. Define el módulo']
   entidad_id varchar
-  detalle json
-  creado_en datetime
+  entidad varchar(255) [note: 'nombre que tenía el usuario, rol o sucursal']
+  cambios json [not null, note: 'lista de { campo, antes, despues }. Nunca contraseñas ni tokens']
+  creado_en datetime [not null]
+  indexes {
+    (negocio_id, creado_en)
+  }
+  Note: 'Registro de actividad (HU-01-31). Solo se agregan filas: no se edita ni se borra'
 }
 
 // ═══════════════ 2. STOCK ═══════════════

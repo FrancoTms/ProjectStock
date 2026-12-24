@@ -1,4 +1,9 @@
 import { ConflictException, Injectable } from '@nestjs/common';
+import type { Accion } from '../auditoria/acciones.js';
+import {
+  bloquearFila,
+  registrarActividad,
+} from '../auditoria/registrar-actividad.js';
 import { Prisma } from '../generated/prisma/client.js';
 import {
   ControlPlanService,
@@ -32,6 +37,19 @@ type FilaSucursal = Prisma.SucursalGetPayload<{
 const aSucursal = ({ _count, ...sucursal }: FilaSucursal) => ({
   ...sucursal,
   usuarios: _count.usuarios,
+});
+
+// Lo que queda en el registro de actividad (HU-01-31).
+const paraRegistro = ({
+  nombre,
+  direccion,
+  telefono,
+  activa,
+}: FilaSucursal) => ({
+  nombre,
+  direccion,
+  telefono,
+  activa,
 });
 
 // El índice único (negocio, nombre) no distingue mayúsculas.
@@ -72,16 +90,27 @@ export class SucursalesService {
   // Nace activa. El cupo del plan se controla dentro de la transacción.
   async crear(
     negocioId: string,
+    actorId: string,
     { nombre, direccion, telefono }: CrearSucursalDto,
   ) {
     try {
-      return await this.control.conCupo(negocioId, ['sucursales'], (tx) =>
-        tx.sucursal
-          .create({
+      return await this.control.conCupo(
+        negocioId,
+        ['sucursales'],
+        async (tx) => {
+          const creada = await tx.sucursal.create({
             data: { negocioId, nombre, direccion, telefono },
             select: DATOS_SUCURSAL,
-          })
-          .then(aSucursal),
+          });
+          await registrarActividad(tx, negocioId, {
+            accion: 'sucursal.crear',
+            usuarioId: actorId,
+            entidadId: creada.id,
+            entidad: nombre,
+            despues: paraRegistro(creada),
+          });
+          return aSucursal(creada);
+        },
       );
     } catch (error) {
       if (nombreRepetido(error)) throw yaExiste();
@@ -90,14 +119,23 @@ export class SucursalesService {
   }
 
   // Cambia solo los datos: el stock y los movimientos se vinculan por id.
-  async editar(negocioId: string, id: string, dto: EditarSucursalDto) {
+  async editar(
+    negocioId: string,
+    actorId: string,
+    id: string,
+    dto: EditarSucursalDto,
+  ) {
     try {
       return aSucursal(
-        await this.prisma.deEmpresa(negocioId).sucursal.update({
-          where: { id },
-          data: dto,
-          select: DATOS_SUCURSAL,
-        }),
+        await this.prisma
+          .deEmpresa(negocioId)
+          .$transaction((tx) =>
+            this.modificar(
+              tx,
+              { negocioId, actorId, id, accion: 'sucursal.editar' },
+              dto,
+            ),
+          ),
       );
     } catch (error) {
       if (nombreRepetido(error)) throw yaExiste();
@@ -108,7 +146,12 @@ export class SucursalesService {
   // Desactivada no se opera, pero sigue en el listado con todo su historial.
   // Las asignaciones de usuarios se conservan: al reactivarla vuelven a entrar.
   // usuariosSinSucursal: cuántos trabajaban solo ahí y quedan sin ninguna.
-  async cambiarEstado(negocioId: string, id: string, activa: boolean) {
+  async cambiarEstado(
+    negocioId: string,
+    actorId: string,
+    id: string,
+    activa: boolean,
+  ) {
     const actual = await this.buscar(this.prisma.deEmpresa(negocioId), id);
     // Al reactivarla vuelve a ocupar lugar en el plan. Si quedó fuera del plan
     // tras una baja (HU-01-42), vuelve solo para consulta y no lo ocupa.
@@ -126,11 +169,12 @@ export class SucursalesService {
         }
         await this.exigirSinPendientes(tx, negocioId, id);
       }
-      const guardada = await tx.sucursal.update({
-        where: { id },
-        data: { activa },
-        select: DATOS_SUCURSAL,
-      });
+      const accion = activa ? 'sucursal.reactivar' : 'sucursal.desactivar';
+      const guardada = await this.modificar(
+        tx,
+        { negocioId, actorId, id, accion },
+        { activa },
+      );
       const usuariosSinSucursal = activa
         ? 0
         : await tx.usuario.count({
@@ -148,7 +192,7 @@ export class SucursalesService {
   }
 
   // Siempre hay exactamente una principal, activa y dentro del plan.
-  async hacerPrincipal(negocioId: string, id: string) {
+  async hacerPrincipal(negocioId: string, actorId: string, id: string) {
     return this.control.conCupo(negocioId, [], async (tx) => {
       const sucursal = await this.buscar(tx, id);
       if (!sucursal.activa) {
@@ -161,17 +205,28 @@ export class SucursalesService {
           'Tu plan no incluye esta sucursal: no puede ser la principal',
         );
       }
+      const anterior = await tx.sucursal.findFirst({
+        where: { esPrincipal: true },
+        select: { nombre: true },
+      });
       await tx.sucursal.updateMany({
         where: { esPrincipal: true, id: { not: id } },
         data: { esPrincipal: false },
       });
-      return aSucursal(
-        await tx.sucursal.update({
-          where: { id },
-          data: { esPrincipal: true },
-          select: DATOS_SUCURSAL,
-        }),
-      );
+      const nueva = await tx.sucursal.update({
+        where: { id },
+        data: { esPrincipal: true },
+        select: DATOS_SUCURSAL,
+      });
+      await registrarActividad(tx, negocioId, {
+        accion: 'sucursal.hacer_principal',
+        usuarioId: actorId,
+        entidadId: id,
+        entidad: nueva.nombre,
+        antes: { principal: anterior?.nombre },
+        despues: { principal: nueva.nombre },
+      });
+      return aSucursal(nueva);
     });
   }
 
@@ -201,6 +256,38 @@ export class SucursalesService {
     throw new ConflictException(
       `No se puede desactivar la sucursal: todavía tiene ${motivos.join(' y ')}`,
     );
+  }
+
+  // Guarda los datos y deja en el registro de actividad los que cambiaron.
+  private async modificar(
+    tx: Prisma.TransactionClient,
+    {
+      negocioId,
+      actorId,
+      id,
+      accion,
+    }: { negocioId: string; actorId: string; id: string; accion: Accion },
+    data: EditarSucursalDto | { activa: boolean },
+  ) {
+    await bloquearFila(tx, 'sucursales', negocioId, id);
+    const antes = await tx.sucursal.findUniqueOrThrow({
+      where: { id },
+      select: DATOS_SUCURSAL,
+    });
+    const despues = await tx.sucursal.update({
+      where: { id },
+      data,
+      select: DATOS_SUCURSAL,
+    });
+    await registrarActividad(tx, negocioId, {
+      accion,
+      usuarioId: actorId,
+      entidadId: id,
+      entidad: antes.nombre,
+      antes: paraRegistro(antes),
+      despues: paraRegistro(despues),
+    });
+    return despues;
   }
 
   // Si no existe o es de otra empresa, responde "No encontrado".

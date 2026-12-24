@@ -54,8 +54,12 @@ export class EmpresasController {
 
   @RequierePermiso('empresa.editar')
   @Patch('actual')
-  editar(@EmpresaActual() negocioId: string, @Body() dto: EditarEmpresaDto) {
-    return this.empresas.editar(negocioId, dto);
+  editar(
+    @EmpresaActual() negocioId: string,
+    @SesionActual() sesion: SesionActiva,
+    @Body() dto: EditarEmpresaDto,
+  ) {
+    return this.empresas.editar(negocioId, sesion.usuario.id, dto);
   }
 
   // Moneda, zona horaria y reglas de operación (HU-01-19). Para usarlas en las
@@ -70,9 +74,10 @@ export class EmpresasController {
   @Patch('actual/preferencias')
   editarPreferencias(
     @EmpresaActual() negocioId: string,
+    @SesionActual() sesion: SesionActiva,
     @Body() dto: EditarPreferenciasDto,
   ) {
-    return this.empresas.editarPreferencias(negocioId, dto);
+    return this.empresas.editarPreferencias(negocioId, sesion.usuario.id, dto);
   }
 
   // Lo ve todo el personal: aparece en la barra superior.
@@ -91,15 +96,23 @@ export class EmpresasController {
   @UseFilters(LogoMuyGrandeFilter)
   guardarLogo(
     @EmpresaActual() negocioId: string,
+    @SesionActual() sesion: SesionActiva,
     @UploadedFile() archivo: Archivo | undefined,
   ) {
-    return this.empresas.guardarLogo(negocioId, archivo?.buffer);
+    return this.empresas.guardarLogo(
+      negocioId,
+      sesion.usuario.id,
+      archivo?.buffer,
+    );
   }
 
   @RequierePermiso('empresa.editar')
   @Delete('actual/logo')
   @HttpCode(204)
-  borrarLogo(@EmpresaActual() negocioId: string) {
-    return this.empresas.borrarLogo(negocioId);
+  borrarLogo(
+    @EmpresaActual() negocioId: string,
+    @SesionActual() sesion: SesionActiva,
+  ) {
+    return this.empresas.borrarLogo(negocioId, sesion.usuario.id);
   }
 }

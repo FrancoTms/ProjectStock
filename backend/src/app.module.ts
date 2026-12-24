@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { AppController } from './app.controller.js';
+import { AuditoriaModule } from './auditoria/auditoria.module.js';
 import { AvisosModule } from './avisos/avisos.module.js';
 import { AuthModule } from './auth/auth.module.js';
 import { EmpresasModule } from './empresas/empresas.module.js';
@@ -24,6 +25,7 @@ import { ConfigModule } from '@nestjs/config';
     InvitacionesModule,
     SucursalesModule,
     AvisosModule,
+    AuditoriaModule,
     PlataformaModule,
   ],
   controllers: [AppController],

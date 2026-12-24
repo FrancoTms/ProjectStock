@@ -1,0 +1,108 @@
+export const MODULOS = {
+  USUARIOS: 'Usuarios',
+  ROLES: 'Roles y permisos',
+  EMPRESA: 'Empresa',
+  SUCURSALES: 'Sucursales',
+} as const;
+
+export type Modulo = keyof typeof MODULOS;
+
+type DatosAccion = { modulo: Modulo; nombre: string };
+
+// Acciones que quedan en el registro de actividad (HU-01-31). Para sumar una (por
+// ejemplo, un ajuste de stock) agregala acá y guardala con registrarActividad():
+// no hace falta migrar. No cambies el código de una que ya se usó.
+export const ACCIONES = {
+  'usuario.crear': { modulo: 'USUARIOS', nombre: 'Creó un usuario' },
+  'usuario.editar': {
+    modulo: 'USUARIOS',
+    nombre: 'Editó los datos de un usuario',
+  },
+  'usuario.cambiar_password': {
+    modulo: 'USUARIOS',
+    nombre: 'Cambió la contraseña de un usuario',
+  },
+  'usuario.cambiar_rol': {
+    modulo: 'USUARIOS',
+    nombre: 'Cambió el rol de un usuario',
+  },
+  'usuario.cambiar_sucursales': {
+    modulo: 'USUARIOS',
+    nombre: 'Cambió las sucursales de un usuario',
+  },
+  'usuario.desactivar': { modulo: 'USUARIOS', nombre: 'Desactivó un usuario' },
+  'usuario.reactivar': { modulo: 'USUARIOS', nombre: 'Reactivó un usuario' },
+  'invitacion.enviar': { modulo: 'USUARIOS', nombre: 'Envió una invitación' },
+  'invitacion.reenviar': {
+    modulo: 'USUARIOS',
+    nombre: 'Reenvió una invitación',
+  },
+  'invitacion.revocar': { modulo: 'USUARIOS', nombre: 'Revocó una invitación' },
+  'invitacion.aceptar': { modulo: 'USUARIOS', nombre: 'Aceptó una invitación' },
+  'rol.crear': { modulo: 'ROLES', nombre: 'Creó un rol' },
+  'rol.editar': { modulo: 'ROLES', nombre: 'Editó un rol' },
+  'rol.eliminar': { modulo: 'ROLES', nombre: 'Eliminó un rol' },
+  'empresa.crear': { modulo: 'EMPRESA', nombre: 'Creó la empresa' },
+  'empresa.editar': {
+    modulo: 'EMPRESA',
+    nombre: 'Editó los datos de la empresa',
+  },
+  'empresa.cambiar_preferencias': {
+    modulo: 'EMPRESA',
+    nombre: 'Cambió las preferencias de la empresa',
+  },
+  'empresa.cambiar_logo': { modulo: 'EMPRESA', nombre: 'Cambió el logo' },
+  'empresa.quitar_logo': { modulo: 'EMPRESA', nombre: 'Quitó el logo' },
+  'plan.cambiar': { modulo: 'EMPRESA', nombre: 'Cambió el plan' },
+  'sucursal.crear': { modulo: 'SUCURSALES', nombre: 'Creó una sucursal' },
+  'sucursal.editar': { modulo: 'SUCURSALES', nombre: 'Editó una sucursal' },
+  'sucursal.desactivar': {
+    modulo: 'SUCURSALES',
+    nombre: 'Desactivó una sucursal',
+  },
+  'sucursal.reactivar': {
+    modulo: 'SUCURSALES',
+    nombre: 'Reactivó una sucursal',
+  },
+  'sucursal.hacer_principal': {
+    modulo: 'SUCURSALES',
+    nombre: 'Cambió la sucursal principal',
+  },
+} as const satisfies Record<string, DatosAccion>;
+
+export type Accion = keyof typeof ACCIONES;
+
+export const accionesDe = (modulo: Modulo) =>
+  (Object.keys(ACCIONES) as Accion[]).filter(
+    (accion) => ACCIONES[accion].modulo === modulo,
+  );
+
+// Los únicos datos que se guardan en el registro, con el nombre que se muestra.
+// Lo que no está acá se descarta: nunca agregues contraseñas, tokens ni secretos.
+export const CAMPOS = {
+  nombre: 'Nombre',
+  apellido: 'Apellido',
+  descripcion: 'Descripción',
+  razonSocial: 'Razón social',
+  cuit: 'CUIT',
+  condicionIva: 'Condición frente al IVA',
+  email: 'Correo',
+  telefono: 'Teléfono',
+  direccion: 'Dirección',
+  rol: 'Rol',
+  sucursales: 'Sucursales',
+  permisos: 'Permisos',
+  activo: 'Activo',
+  activa: 'Activa',
+  principal: 'Sucursal principal',
+  moneda: 'Moneda',
+  zonaHoraria: 'Zona horaria',
+  stockNegativo: 'Si no hay stock suficiente',
+  plan: 'Plan',
+  cuentasDesactivadas: 'Cuentas desactivadas',
+  cuentasReactivadas: 'Cuentas reactivadas',
+  sucursalesSoloConsulta: 'Sucursales que pasaron a solo consulta',
+  sucursalesRecuperadas: 'Sucursales que volvieron a operar',
+} as const;
+
+export type Campo = keyof typeof CAMPOS;

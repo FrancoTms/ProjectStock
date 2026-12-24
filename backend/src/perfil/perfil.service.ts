@@ -5,6 +5,10 @@ import {
   Injectable,
 } from '@nestjs/common';
 import { compare, hash } from 'bcrypt';
+import {
+  nombreCompleto,
+  registrarActividad,
+} from '../auditoria/registrar-actividad.js';
 import { BCRYPT_ROUNDS } from '../auth/auth.service.js';
 import { VerificacionService } from '../auth/verificacion.service.js';
 import { avisarSeguridad } from '../avisos/publicar-aviso.js';
@@ -46,16 +50,40 @@ export class PerfilService {
       dto.email !== undefined &&
       (await this.esOtroCorreo(usuarioId, dto.email));
     try {
-      const perfil = await this.prisma.usuario.update({
-        where: { id: usuarioId },
-        data: {
-          nombre: dto.nombre,
-          apellido: dto.apellido,
-          email: dto.email,
-          // El correo nuevo hay que verificarlo (HU-01-14).
-          emailVerificado: cambiaCorreo ? false : undefined,
-        },
-        select: DATOS_PERFIL,
+      const perfil = await this.prisma.$transaction(async (tx) => {
+        const { negocioId, ...antes } = await tx.usuario.findUniqueOrThrow({
+          where: { id: usuarioId },
+          select: {
+            nombre: true,
+            apellido: true,
+            email: true,
+            negocioId: true,
+          },
+        });
+        const guardado = await tx.usuario.update({
+          where: { id: usuarioId },
+          data: {
+            nombre: dto.nombre,
+            apellido: dto.apellido,
+            email: dto.email,
+            // El correo nuevo hay que verificarlo (HU-01-14).
+            emailVerificado: cambiaCorreo ? false : undefined,
+          },
+          select: DATOS_PERFIL,
+        });
+        // El registro de actividad es de la empresa: sin una, no hay dónde.
+        if (negocioId) {
+          const { nombre, apellido, email } = guardado;
+          await registrarActividad(tx, negocioId, {
+            accion: 'usuario.editar',
+            usuarioId,
+            entidadId: usuarioId,
+            entidad: nombreCompleto(antes),
+            antes,
+            despues: { nombre, apellido, email },
+          });
+        }
+        return guardado;
       });
       if (cambiaCorreo) this.verificacion.reenviarSinEsperar(usuarioId);
       return perfil;
