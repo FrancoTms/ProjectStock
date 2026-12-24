@@ -1,4 +1,7 @@
+import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { isAxiosError } from 'axios'
+import { useLocation } from 'react-router-dom'
+import { api } from '@/lib/api'
 import type { NuevasVariantes } from '@/lib/variantes'
 
 // Las mismas unidades que el backend (HU-02-08). por: "precio por kg".
@@ -70,4 +73,103 @@ export function campoRepetido(error: unknown) {
   const { codigo = '', combinacion } = error.response?.data ?? {}
   const campo = CAMPO_REPETIDO[codigo]
   return campo && { campo, combinacion }
+}
+
+export type VarianteListada = {
+  id: string
+  variante: string
+  sku: string
+  precioVenta: string
+  activo: boolean
+  stock: string | null
+  // La encontró la búsqueda a ella, no al producto entero.
+  encontrada: boolean
+}
+
+export type ProductoListado = {
+  id: string
+  nombre: string
+  sku: string
+  unidadMedida: UnidadMedida
+  activo: boolean
+  // Con variantes, de la más barata a la más cara.
+  precio: { desde: string; hasta: string }
+  // El de la sucursal elegida, o la suma. null = sin permiso o sin sucursales.
+  stock: string | null
+  variantes: VarianteListada[]
+}
+
+export type ListaProductos = {
+  productos: ProductoListado[]
+  total: number
+  pagina: number
+  paginas: number
+  // false = todavía no se cargó ninguno.
+  hayProductos: boolean
+}
+
+// Los valores que acepta el backend (listar-productos.dto.ts). El primero es el que
+// rige si no se elige otro.
+const OPCIONES = {
+  estado: ['activos', 'inactivos', 'todos'],
+  stock: ['', 'con', 'sin'],
+  orden: ['nombre', 'precio', 'stock'],
+  direccion: ['asc', 'desc'],
+} as const
+
+type Opcion<C extends keyof typeof OPCIONES> = (typeof OPCIONES)[C][number]
+
+export type FiltrosProductos = {
+  buscar: string
+  estado: Opcion<'estado'>
+  stock: Opcion<'stock'>
+  orden: Opcion<'orden'>
+  direccion: Opcion<'direccion'>
+  pagina: number
+}
+
+// Los filtros van en la dirección: se mantienen al recargar y al volver.
+export function leerFiltros(params: URLSearchParams, verStock: boolean): FiltrosProductos {
+  const opcion = <C extends keyof typeof OPCIONES>(campo: C) => {
+    const opciones: readonly Opcion<C>[] = OPCIONES[campo]
+    return opciones.find((o) => o === params.get(campo)) ?? opciones[0]
+  }
+  const pagina = Number(params.get('pagina'))
+  const orden = opcion('orden')
+  return {
+    buscar: (params.get('buscar') ?? '').trim().slice(0, 100),
+    estado: opcion('estado'),
+    stock: verStock ? opcion('stock') : '',
+    orden: orden === 'stock' && !verStock ? 'nombre' : orden,
+    direccion: opcion('direccion'),
+    pagina: Number.isInteger(pagina) && pagina > 0 && pagina <= 1_000_000 ? pagina : 1,
+  }
+}
+
+// Solo lo que se aparta de lo habitual, para que la dirección quede corta.
+export function aDireccion({ buscar, pagina, ...opciones }: FiltrosProductos) {
+  const params = new URLSearchParams()
+  if (buscar) params.set('buscar', buscar)
+  for (const campo of Object.keys(OPCIONES) as (keyof typeof OPCIONES)[]) {
+    if (opciones[campo] !== OPCIONES[campo][0]) params.set(campo, opciones[campo])
+  }
+  if (pagina > 1) params.set('pagina', String(pagina))
+  return params
+}
+
+// Listado del catálogo (HU-02-02).
+export const useProductos = (filtros: FiltrosProductos, habilitado: boolean) =>
+  useQuery({
+    queryKey: ['productos', filtros],
+    queryFn: async () => (await api.get<ListaProductos>('/productos', { params: filtros })).data,
+    enabled: habilitado,
+    // Mientras llega lo nuevo queda lo anterior, sin parpadeos.
+    placeholderData: keepPreviousData,
+  })
+
+// Para volver al listado como estaba. Quien enlaza desde ahí pasa
+// state={{ listado: location.search }}.
+export function useRutaListado() {
+  const { state } = useLocation() as { state: { listado?: string } | null }
+  return `/productos${state?.listado ?? ''}`
 }
