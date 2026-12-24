@@ -5,7 +5,9 @@ import { App } from 'supertest/types.js';
 import { AppModule } from './../src/app.module.js';
 import { cargarPlanes } from './../src/planes/cargar-planes.js';
 import { PrismaService } from './../src/prisma/prisma.service.js';
+import { borrarEmpresas } from './borrar-empresas.js';
 import { borrarUsuarios } from './borrar-usuarios.js';
+import { verificarCorreo } from './verificar-correo.js';
 
 describe('Catálogo de planes (e2e)', () => {
   let app: INestApplication<App>;
@@ -14,6 +16,7 @@ describe('Catálogo de planes (e2e)', () => {
   const DOMINIO = '@planes-e2e.test';
   const email = `ana${DOMINIO}`;
   const password = 'Segura123';
+  const NOMBRE = 'Kiosco planes-e2e';
 
   const servidor = () => request(app.getHttpServer());
   const registrar = (datos: object = {}) =>
@@ -32,8 +35,10 @@ describe('Catálogo de planes (e2e)', () => {
       .put('/api/planes/elegido')
       .set('Authorization', `Bearer ${token}`)
       .send({ plan });
-  const limpiar = () =>
-    borrarUsuarios(prisma, { email: { endsWith: DOMINIO } });
+  const limpiar = async () => {
+    await borrarUsuarios(prisma, { email: { endsWith: DOMINIO } });
+    await borrarEmpresas(prisma, { nombre: NOMBRE });
+  };
 
   beforeAll(async () => {
     const moduleFixture: TestingModule = await Test.createTestingModule({
@@ -63,13 +68,17 @@ describe('Catálogo de planes (e2e)', () => {
 
   it('muestra los tres planes sin iniciar sesión, en orden', async () => {
     const res = await servidor().get('/api/planes').expect(200);
+    // Los tests del panel, que corren en paralelo, ofrecen un plan de prueba.
+    const planes = res.body.filter(
+      (p: { codigo: string }) => !p.codigo.endsWith('_E2E'),
+    );
 
-    expect(res.body.map((p: { codigo: string }) => p.codigo)).toEqual([
+    expect(planes.map((p: { codigo: string }) => p.codigo)).toEqual([
       'BASICO',
       'INTERMEDIO',
       'COMPLETO',
     ]);
-    for (const plan of res.body) {
+    for (const plan of planes) {
       expect(plan).toEqual({
         codigo: expect.any(String),
         nombre: expect.any(String),
@@ -79,12 +88,12 @@ describe('Catálogo de planes (e2e)', () => {
         caracteristicas: expect.arrayContaining([
           { titulo: 'Sucursales', valor: expect.any(String) },
         ]),
+        orden: expect.any(Number),
       });
     }
     // Todas las columnas de la comparación tienen las mismas filas.
-    const titulos = res.body.map(
-      (p: { caracteristicas: { titulo: string }[] }) =>
-        p.caracteristicas.map((c) => c.titulo),
+    const titulos = planes.map((p: { caracteristicas: { titulo: string }[] }) =>
+      p.caracteristicas.map((c) => c.titulo),
     );
     expect(titulos[1]).toEqual(titulos[0]);
     expect(titulos[2]).toEqual(titulos[0]);
@@ -104,6 +113,19 @@ describe('Catálogo de planes (e2e)', () => {
         where: { codigo: 'BASICO' },
       });
       expect(plan.precioMensual?.toString()).toBe('15000');
+
+      // Una empresa nueva empieza pagando el precio de ese momento (HU-01-45).
+      await registrar().expect(201);
+      await verificarCorreo(prisma, email);
+      const empresa = await servidor()
+        .post('/api/empresas')
+        .set('Authorization', `Bearer ${await ingresar()}`)
+        .send({ nombre: NOMBRE, plan: 'BASICO' })
+        .expect(201);
+      const suscripcion = await prisma.suscripcion.findUniqueOrThrow({
+        where: { negocioId: empresa.body.id },
+      });
+      expect(suscripcion.precioMensual?.toString()).toBe('15000');
     } finally {
       await prisma.plan.update({
         where: { codigo: 'BASICO' },

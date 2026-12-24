@@ -13,6 +13,7 @@ import {
 } from '../auditoria/registrar-actividad.js';
 import { Prisma } from '../generated/prisma/client.js';
 import { prepararRolesDeSistema } from '../permisos/roles-de-sistema.js';
+import { PLAN_INICIAL } from '../planes/catalogo.js';
 import { vencimientoDe } from '../planes/vencimiento.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { formatearCuit } from './cuit.js';
@@ -21,9 +22,6 @@ import { EditarEmpresaDto } from './dto/editar-empresa.dto.js';
 import { EditarPreferenciasDto } from './dto/editar-preferencias.dto.js';
 import { MENSAJE_LOGO_GRANDE, tipoDeImagen } from './logo.js';
 
-// Toda empresa arranca con este plan. Uno superior queda solicitado hasta que
-// StockAI lo active (HU-01-36).
-const PLAN_INICIAL = 'BASICO';
 const NOMBRE_SUCURSAL_PRINCIPAL = 'Casa central';
 export const LOGO_MAXIMO = 1024 * 1024;
 
@@ -130,6 +128,7 @@ export class EmpresasService {
           suscripcion: {
             create: {
               planId: inicial.id,
+              precioMensual: inicial.precioMensual,
               planSolicitadoId: solicitaSuperior ? elegido.id : null,
               solicitadoEn: solicitaSuperior ? new Date() : null,
             },

@@ -39,6 +39,8 @@ export class MiPlanService {
           estado: true,
           iniciaEn: true,
           venceEn: true,
+          // Lo que paga hoy. El de plan.precioMensual le toca al renovar (HU-01-45).
+          precioMensual: true,
           solicitadoEn: true,
           plan: { select: PLAN },
           planSolicitado: { select: PLAN },

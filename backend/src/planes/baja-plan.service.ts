@@ -202,6 +202,58 @@ export class BajaPlanService implements OnModuleInit, OnModuleDestroy {
     if (!count) throw new ConflictException('No tenés ninguna baja de plan');
   }
 
+  // Al subir el límite de sucursales de un plan (HU-01-45): vuelven a operar las
+  // que habían quedado solo para consulta, porque la empresa no puede reactivarlas.
+  // Las cuentas desactivadas no: esas las reactiva el Dueño si las necesita.
+  async recuperarSucursalesDelPlan(planId: string) {
+    const empresas = await this.prisma.suscripcion.findMany({
+      where: {
+        planId,
+        negocio: { sucursales: { some: { soloConsulta: true } } },
+      },
+      select: { negocioId: true },
+    });
+    for (const { negocioId } of empresas) {
+      try {
+        await this.recuperarSucursales(negocioId);
+      } catch (error) {
+        // Que una empresa falle no deja afuera a las demás.
+        this.logger.error(
+          `No se pudieron recuperar las sucursales de la empresa ${negocioId}`,
+          error,
+        );
+      }
+    }
+  }
+
+  private recuperarSucursales(negocioId: string) {
+    return this.prisma.$transaction(async (tx) => {
+      // Mismo bloqueo que conCupo(): no se cruza con un alta de sucursal.
+      await tx.$queryRaw`SELECT id FROM suscripciones WHERE negocio_id = ${negocioId} FOR UPDATE`;
+      const { plan } = await tx.suscripcion.findUniqueOrThrow({
+        where: { negocioId },
+        select: { plan: { select: { maxSucursales: true } } },
+      });
+      const operables = await tx.sucursal.count({
+        where: { negocioId, activa: true, soloConsulta: false },
+      });
+      const vuelven = await tx.sucursal.findMany({
+        where: { negocioId, soloConsulta: true },
+        orderBy: { creadoEn: 'asc' },
+        // undefined = todas.
+        take:
+          plan.maxSucursales === null
+            ? undefined
+            : Math.max(0, plan.maxSucursales - operables),
+        select: { id: true },
+      });
+      await tx.sucursal.updateMany({
+        where: { id: { in: vuelven.map((s) => s.id) } },
+        data: { soloConsulta: false },
+      });
+    });
+  }
+
   // Aplica las bajas cuyo período ya terminó. La llama el temporizador.
   async aplicarVencidas(ahora = new Date()) {
     const pendientes = await this.prisma.suscripcion.findMany({
@@ -344,7 +396,11 @@ export class BajaPlanService implements OnModuleInit, OnModuleDestroy {
 
       await tx.suscripcion.update({
         where: { negocioId },
-        data: { planId: destino.id, ...SIN_BAJA },
+        data: {
+          planId: destino.id,
+          precioMensual: destino.precioMensual,
+          ...SIN_BAJA,
+        },
       });
       await tx.eventoEmpresa.create({
         data: {
