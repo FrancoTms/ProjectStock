@@ -9,6 +9,7 @@ import { PerfilModule } from './perfil/perfil.module.js';
 import { PlanesModule } from './planes/planes.module.js';
 import { PlataformaModule } from './plataforma/plataforma.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
+import { ProductosModule } from './productos/productos.module.js';
 import { SucursalesModule } from './sucursales/sucursales.module.js';
 import { UsuariosModule } from './usuarios/usuarios.module.js';
 import { ConfigModule } from '@nestjs/config';
@@ -24,6 +25,7 @@ import { ConfigModule } from '@nestjs/config';
     UsuariosModule,
     InvitacionesModule,
     SucursalesModule,
+    ProductosModule,
     AvisosModule,
     AuditoriaModule,
     PlataformaModule,

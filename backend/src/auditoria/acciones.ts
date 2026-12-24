@@ -3,6 +3,7 @@ export const MODULOS = {
   ROLES: 'Roles y permisos',
   EMPRESA: 'Empresa',
   SUCURSALES: 'Sucursales',
+  PRODUCTOS: 'Productos',
 } as const;
 
 export type Modulo = keyof typeof MODULOS;
@@ -72,6 +73,7 @@ export const ACCIONES = {
     modulo: 'SUCURSALES',
     nombre: 'Cambió la sucursal principal',
   },
+  'producto.crear': { modulo: 'PRODUCTOS', nombre: 'Creó un producto' },
 } as const satisfies Record<string, DatosAccion>;
 
 export type Accion = keyof typeof ACCIONES;
@@ -102,6 +104,12 @@ export const CAMPOS = {
   moneda: 'Moneda',
   zonaHoraria: 'Zona horaria',
   stockNegativo: 'Si no hay stock suficiente',
+  sku: 'SKU',
+  codigoBarras: 'Código de barras',
+  unidadMedida: 'Unidad de medida',
+  // El costo no va: el registro lo puede leer quien no tiene permiso para verlo.
+  precioVenta: 'Precio de venta',
+  alicuotaIva: 'Alícuota de IVA',
   titular: 'Dueño',
   plan: 'Plan',
   cuentasDesactivadas: 'Cuentas desactivadas',

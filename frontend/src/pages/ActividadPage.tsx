@@ -126,6 +126,7 @@ function Filtros({
 }
 
 function ValorCambiado({ cambio }: { cambio: Cambio }) {
+  const formato = useFormato()
   const { campo, antes, despues } = cambio
   const listas = diferenciaDeListas(cambio)
   if (listas) {
@@ -138,19 +139,19 @@ function ValorCambiado({ cambio }: { cambio: Cambio }) {
     )
   }
   // En un alta no hay valor anterior.
-  if (antes === null) return textoDeValor(campo, despues)
+  if (antes === null) return textoDeValor(campo, despues, formato.importe)
   return (
     <>
       <span className="text-muted-foreground line-through">
         <span className="sr-only">antes </span>
-        {textoDeValor(campo, antes)}
+        {textoDeValor(campo, antes, formato.importe)}
       </span>
       {/* Al borrar el dato no queda valor nuevo. */}
       {despues !== null && (
         <>
           {' '}
           <span aria-hidden>→</span>
-          <span className="sr-only">, ahora</span> {textoDeValor(campo, despues)}
+          <span className="sr-only">, ahora</span> {textoDeValor(campo, despues, formato.importe)}
         </>
       )}
     </>
@@ -255,7 +256,7 @@ export function ActividadPage() {
         <CardHeader>
           <CardTitle>Quién hizo cada cambio</CardTitle>
           <CardDescription>
-            Los cambios en usuarios, roles, empresa y sucursales, del más nuevo al más viejo. No se
+            Los cambios en usuarios, roles, empresa, sucursales y productos, del más nuevo al más viejo. No se
             pueden editar ni borrar.
           </CardDescription>
         </CardHeader>

@@ -46,7 +46,6 @@ export const MENU: SeccionMenu[] = [
         ruta: '/productos',
         icono: Package,
         permisos: ['productos.ver'],
-        proximamente: true,
       },
       {
         titulo: 'Inventario',

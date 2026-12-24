@@ -78,7 +78,14 @@ Cada empresa elige su moneda y su zona horaria (Empresa → Preferencias):
 
 ## Sucursales desactivadas
 - Para operar y consultar por sucursal, el acceso sale de `AccesoSucursalesService`, que deja afuera las desactivadas. Su historial no se borra
-- Una sucursal con stock o transferencias pendientes no se puede desactivar. Al crear esas tablas, sumalas a `SucursalesService.pendientes()`
+- Una sucursal con stock o transferencias pendientes no se puede desactivar. Al crear la tabla de transferencias, sumala a `SucursalesService.pendientes()`
+
+## Productos y stock
+El catálogo y los precios son de la empresa; las cantidades, de cada sucursal (tabla `stock`):
+- Cada producto tiene su fila de `stock` en todas las sucursales, aunque esté en 0. Las crean el alta de productos y la de sucursales. Todo lo que cree productos o sucursales en una empresa que ya opera tiene que hacerlo dentro de `conCupo()` y llamar a `abrirStockDeProducto()` o `abrirStockDeSucursal()` (`backend/src/productos/stock-inicial.ts`)
+- La unidad de medida define qué cantidades se aceptan: por unidad, enteras; las demás, hasta 3 decimales. En el backend controlalas con `errorDeCantidad()` (`backend/src/productos/unidades.ts`), y en el frontend mostralas con `formatearCantidad()` (`lib/productos.ts`)
+- El costo se ve y se carga solo con el permiso `costos.ver`. No lo incluyas en una respuesta ni en el registro de actividad sin controlarlo
+- Los importes que se escriben a mano se leen con `leerImporte()` (`frontend/src/lib/importes.ts`), que acepta la coma decimal
 
 ## Avisos
 La campana de la barra superior muestra los avisos del sistema. Para avisar algo desde un módulo:
@@ -125,7 +132,7 @@ El Dueño la transfiere desde Empresa → Transferir titularidad (plan Completo)
 El ícono de ayuda de la barra superior muestra los primeros pasos, las preguntas frecuentes y el contacto de soporte:
 - El contacto se configura en `frontend/.env` (copiá `frontend/.env.example`) con `VITE_CONTACTO_STOCKAI` (correo) y `VITE_WHATSAPP_STOCKAI`: uno, el otro o los dos. Vale también para los avisos de plan vencido y de empresa suspendida. Vite lo lee al arrancar o al compilar: si lo cambiás, reiniciá `npm run dev` o volvé a hacer el build
 - Las preguntas están en `frontend/src/lib/ayuda.ts`. Al terminar un módulo, sumá las suyas, con el permiso que hace falta para verlas
-- Los primeros pasos se completan solos, según lo que la empresa ya hizo (`EmpresasService.primerosPasos()`). Al crear la tabla de productos, sumala ahí
+- Los primeros pasos se completan solos, según lo que la empresa ya hizo (`EmpresasService.primerosPasos()`)
 
 ## Problemas comunes
 - **No aparecen planes para elegir**: las migraciones crean las tablas vacías. Corré `npx prisma db seed` desde `backend/`.

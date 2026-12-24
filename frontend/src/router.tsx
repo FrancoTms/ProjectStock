@@ -12,6 +12,7 @@ import { EmpresaPage } from '@/pages/EmpresaPage'
 import { InicioPage } from '@/pages/InicioPage'
 import { LoginPage } from '@/pages/LoginPage'
 import { MiPlanPage } from '@/pages/MiPlanPage'
+import { NuevoProductoPage } from '@/pages/NuevoProductoPage'
 import { PanelPage } from '@/pages/PanelPage'
 import { PerfilPage } from '@/pages/PerfilPage'
 import { PlanesPage } from '@/pages/PlanesPage'
@@ -23,6 +24,7 @@ import { PlanesPlataformaPage } from '@/pages/plataforma/PlanesPlataformaPage'
 import { PlataformaLoginPage } from '@/pages/plataforma/PlataformaLoginPage'
 import { PlataformaPage } from '@/pages/plataforma/PlataformaPage'
 import { PreferenciasAvisosPage } from '@/pages/PreferenciasAvisosPage'
+import { ProductosPage } from '@/pages/ProductosPage'
 import { ProximamentePage } from '@/pages/ProximamentePage'
 import { RecuperarPage } from '@/pages/RecuperarPage'
 import { RegistroPage } from '@/pages/RegistroPage'
@@ -35,6 +37,7 @@ import { VerificarCorreoPage } from '@/pages/VerificarCorreoPage'
 // Pantallas del menú ya programadas; las demás muestran "Próximamente".
 const PANTALLAS: Record<string, ReactNode> = {
   '/panel': <PanelPage />,
+  '/productos': <ProductosPage />,
   '/usuarios': <UsuariosPage />,
   '/empresa': <EmpresaPage />,
   '/sucursales': <SucursalesPage />,
@@ -75,6 +78,14 @@ export const router = createBrowserRouter([
           { path: '/perfil', element: <PerfilPage /> },
           { path: '/perfil/avisos', element: <PreferenciasAvisosPage /> },
           { path: '/sesiones', element: <SesionesPage /> },
+          {
+            path: '/productos/nuevo',
+            element: (
+              <RutaConPermiso permisos={['productos.ver', 'productos.editar']}>
+                <NuevoProductoPage />
+              </RutaConPermiso>
+            ),
+          },
           // Cada pantalla del menú controla el permiso y el plan, también si se
           // entra escribiendo la dirección (HU-01-25).
           ...ITEMS_MENU.map((item) => ({

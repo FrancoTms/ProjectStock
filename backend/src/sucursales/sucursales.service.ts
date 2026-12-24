@@ -10,6 +10,7 @@ import {
   type Recurso,
 } from '../planes/control-plan.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { abrirStockDeSucursal } from '../productos/stock-inicial.js';
 import {
   CrearSucursalDto,
   EditarSucursalDto,
@@ -102,6 +103,7 @@ export class SucursalesService {
             data: { negocioId, nombre, direccion, telefono },
             select: DATOS_SUCURSAL,
           });
+          await abrirStockDeSucursal(tx, negocioId, creada.id);
           await registrarActividad(tx, negocioId, {
             accion: 'sucursal.crear',
             usuarioId: actorId,
@@ -231,15 +233,19 @@ export class SucursalesService {
   }
 
   // Lo que impide desactivar una sucursal.
-  // PENDIENTE: todavía no hay tablas de stock ni de transferencias. Las
-  // historias que las creen (MOD-02) tienen que consultarlas acá, con el `tx`;
-  // lo recuerda un test.
+  // PENDIENTE: todavía no hay tabla de transferencias. La historia que la cree
+  // (HU-02-31) tiene que consultarla acá, con el `tx`; lo recuerda un test.
   async pendientes(
-    _tx: Prisma.TransactionClient,
-    _negocioId: string,
-    _id: string,
+    tx: Prisma.TransactionClient,
+    negocioId: string,
+    id: string,
   ): Promise<{ stock: boolean; transferencias: boolean }> {
-    return { stock: false, transferencias: false };
+    // Un stock negativo también es algo por resolver.
+    const conStock = await tx.stock.findFirst({
+      where: { negocioId, sucursalId: id, cantidad: { not: 0 } },
+      select: { productoId: true },
+    });
+    return { stock: conStock !== null, transferencias: false };
   }
 
   private async exigirSinPendientes(

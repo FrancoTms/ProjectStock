@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Label } from '@/components/ui/label'
 import { api } from '@/lib/api'
+import { ESTILO_SELECT } from '@/lib/estilos'
 import { crearFormato } from '@/lib/formato'
 import { mensajeDeError } from '@/lib/permisos'
 import {
@@ -23,9 +24,6 @@ const aFormulario = ({ moneda, zonaHoraria, stockNegativo }: Preferencias): Pref
   zonaHoraria,
   stockNegativo,
 })
-
-const ESTILO_SELECT =
-  'h-8 rounded-lg border border-input bg-background px-2 text-sm disabled:opacity-50'
 
 const opciones = (textos: Record<string, string>) =>
   Object.entries(textos).map(([valor, texto]) => (

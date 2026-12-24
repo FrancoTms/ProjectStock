@@ -1,4 +1,4 @@
-import { Circle, CircleCheck, Clock, Lock } from 'lucide-react'
+import { Circle, CircleCheck, Lock } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
@@ -9,7 +9,6 @@ const ICONOS = {
   PENDIENTE: Circle,
   COMPLETADO: CircleCheck,
   NO_INCLUIDO: Lock,
-  PROXIMAMENTE: Clock,
 } satisfies Record<EstadoPaso, unknown>
 
 type Pasos = ReturnType<typeof usePrimerosPasos>['pasos']
@@ -39,9 +38,6 @@ export function ListaPasos({ pasos, onNavegar }: { pasos: Pasos; onNavegar?: () 
               )}
               {estado === 'PENDIENTE' && (
                 <span className="text-muted-foreground">{descripcion}</span>
-              )}
-              {estado === 'PROXIMAMENTE' && (
-                <span className="text-muted-foreground">Próximamente.</span>
               )}
               {estado === 'NO_INCLUIDO' && (
                 <span className="text-muted-foreground">

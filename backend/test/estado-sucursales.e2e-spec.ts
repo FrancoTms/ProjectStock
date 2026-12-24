@@ -288,9 +288,31 @@ describe('Desactivar sucursales y cambiar la principal (e2e)', () => {
     });
   });
 
-  // Todavía no hay tablas de stock ni de transferencias: se simula.
+  it('con stock no se desactiva; en 0, sí', async () => {
+    await como(dueno)
+      .post('/productos')
+      .send({ nombre: 'Yerba', unidadMedida: 'KG', precioVenta: 100 })
+      .expect(201);
+    const guardar = (cantidad: number) =>
+      prisma.stock.updateMany({
+        where: { sucursalId: suc.norte },
+        data: { cantidad },
+      });
+    for (const cantidad of [0.5, -1]) {
+      await guardar(cantidad);
+      const res = await estado(suc.norte, false).expect(409);
+      expect(res.body.message).toBe(
+        'No se puede desactivar la sucursal: todavía tiene stock',
+      );
+    }
+    // El stock de una sucursal no traba a las demás.
+    await estado(suc.sur, false).expect(200);
+    await guardar(0);
+    await estado(suc.norte, false).expect(200);
+  });
+
+  // Todavía no hay tabla de transferencias: se simula.
   it.each([
-    [{ stock: true, transferencias: false }, 'stock'],
     [{ stock: false, transferencias: true }, 'transferencias pendientes'],
     [
       { stock: true, transferencias: true },
@@ -310,12 +332,12 @@ describe('Desactivar sucursales y cambiar la principal (e2e)', () => {
     expect(norte.activa).toBe(true);
   });
 
-  // Si falla: ya hay una tabla de stock o de transferencias. Sumala a
+  // Si falla: ya hay una tabla de transferencias. Sumala a
   // SucursalesService.pendientes(), probá el bloqueo con datos reales y sacá
   // este test.
-  it('todavía no hay tablas de stock ni de transferencias', () => {
+  it('todavía no hay tablas de transferencias', () => {
     const tablas = Object.keys(Prisma.ModelName).filter((modelo) =>
-      /stock|transferencia/i.test(modelo),
+      /transferencia/i.test(modelo),
     );
     expect(tablas).toEqual([]);
   });
