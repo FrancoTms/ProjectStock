@@ -116,6 +116,11 @@ StockAI crea una empresa ya configurada desde su panel (`/plataforma/empresas/nu
 - Si el correo no salió, venció o estaba mal, la invitación se reenvía desde el detalle de la empresa
 - Sin `SMTP_URL`, el enlace de la invitación aparece en la consola del backend
 
+## Titularidad de la empresa
+El Dueño la transfiere desde Empresa → Transferir titularidad (plan Completo) y queda como Administrador:
+- Es la única forma de cambiar al Dueño: cada empresa tiene siempre exactamente uno, y no se puede desactivar ni cambiarle el rol
+- Un proceso que desactive cuentas o cambie roles tiene que dejar afuera al Dueño y controlarlo con la fila bloqueada, como `UsuariosService.bloquear()`
+
 ## Problemas comunes
 - **No aparecen planes para elegir**: las migraciones crean las tablas vacías. Corré `npx prisma db seed` desde `backend/`.
 - **`npm --version` da 12.x**: bajá a 11 con `npm install -g npm@11`. npm 12 puede reescribir el `package-lock.json` con otro formato.

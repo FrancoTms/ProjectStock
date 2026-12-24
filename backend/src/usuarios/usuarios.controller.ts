@@ -13,12 +13,15 @@ import { EmpresaActual } from '../auth/empresa-actual.decorator.js';
 import { SesionActual } from '../auth/sesion-actual.decorator.js';
 import type { SesionActiva } from '../auth/sesiones.service.js';
 import { RequierePermiso } from '../permisos/requiere-permiso.decorator.js';
+import { RequiereFuncion } from '../planes/requiere-funcion.decorator.js';
 import { AsignarRolDto } from './dto/asignar-rol.dto.js';
 import { AsignarSucursalesDto } from './dto/asignar-sucursales.dto.js';
 import { CambiarEstadoDto } from './dto/cambiar-estado.dto.js';
 import { CambiarPasswordUsuarioDto } from './dto/cambiar-password-usuario.dto.js';
 import { CrearUsuarioDto } from './dto/crear-usuario.dto.js';
 import { EditarUsuarioDto } from './dto/editar-usuario.dto.js';
+import { TransferirTitularidadDto } from './dto/transferir-titularidad.dto.js';
+import { TitularidadService } from './titularidad.service.js';
 import { UsuariosService } from './usuarios.service.js';
 
 // Un id que no es UUID responde igual que uno que no existe.
@@ -26,7 +29,10 @@ const idUsuario = new ParseUUIDPipe({ errorHttpStatusCode: 404 });
 
 @Controller('usuarios')
 export class UsuariosController {
-  constructor(private readonly usuarios: UsuariosService) {}
+  constructor(
+    private readonly usuarios: UsuariosService,
+    private readonly titularidad: TitularidadService,
+  ) {}
 
   @RequierePermiso('usuarios.ver')
   @Get()
@@ -112,6 +118,26 @@ export class UsuariosController {
       sesion.usuario.id,
       id,
       sucursalIds,
+    );
+  }
+
+  // Le pasa la empresa a otro usuario (HU-01-32). Solo el Dueño: lo controla el
+  // servicio. Hacen falta cuentas propias, así que depende del plan.
+  @RequierePermiso('usuarios.gestionar')
+  @RequiereFuncion('CUENTAS_INDIVIDUALES')
+  @Post(':id/titularidad')
+  @HttpCode(204)
+  transferirTitularidad(
+    @EmpresaActual() negocioId: string,
+    @SesionActual() sesion: SesionActiva,
+    @Param('id', idUsuario) id: string,
+    @Body() { password }: TransferirTitularidadDto,
+  ) {
+    return this.titularidad.transferir(
+      negocioId,
+      sesion.usuario.id,
+      id,
+      password,
     );
   }
 }

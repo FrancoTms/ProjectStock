@@ -48,7 +48,7 @@ export const TIPOS_DE_AVISO = {
   SEGURIDAD_CUENTA: {
     nombre: 'Seguridad de tu cuenta',
     descripcion:
-      'Cuando cambia tu contraseña o se activa o desactiva la verificación en dos pasos.',
+      'Cuando cambia tu contraseña, se activa o desactiva la verificación en dos pasos o se transfiere la titularidad de la empresa.',
     permiso: null,
     ruta: '/perfil',
     canales: LOS_DOS,

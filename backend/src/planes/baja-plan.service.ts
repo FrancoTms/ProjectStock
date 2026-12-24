@@ -338,6 +338,9 @@ export class BajaPlanService implements OnModuleInit, OnModuleDestroy {
 
   private async aplicar(negocioId: string) {
     await this.prisma.$transaction(async (tx) => {
+      // Mismo bloqueo que conCupo(): si a la vez se transfiere la titularidad, no se
+      // desactiva al Dueño nuevo (HU-01-32).
+      await tx.$queryRaw`SELECT id FROM suscripciones WHERE negocio_id = ${negocioId} FOR UPDATE`;
       const suscripcion = await tx.suscripcion.findUnique({
         where: { negocioId },
         select: {
