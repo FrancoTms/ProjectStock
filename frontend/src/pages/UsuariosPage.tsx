@@ -442,7 +442,8 @@ function TablaUsuarios({ yo, roles }: { yo?: string; roles: Rol[] }) {
   const gestiona = puede('usuarios.gestionar')
   // Los roles, y los usuarios que los tienen, sin más permisos que los propios.
   const gestionables = roles.filter(noSuperaA(mios?.permisos ?? []))
-  // Con una sola sucursal no hay nada que asignar.
+  // Con una sola sucursal no hay nada que asignar, salvo a quien quedó sin
+  // ninguna porque se desactivó la suya (HU-01-21).
   const sucursales = useMisSucursales(gestiona)
   const variasSucursales = (sucursales.data?.length ?? 0) > 1
   const esAdministrador = (usuario: UsuarioDeEmpresa) =>
@@ -556,15 +557,19 @@ function TablaUsuarios({ yo, roles }: { yo?: string; roles: Rol[] }) {
                               >
                                 Contraseña
                               </Button>
-                              {variasSucursales && usuario.activo && !esAdministrador(usuario) && (
-                                <Button
-                                  size="sm"
-                                  variant="ghost"
-                                  onClick={() => setAbierto({ id: usuario.id, que: 'sucursales' })}
-                                >
-                                  Sucursales
-                                </Button>
-                              )}
+                              {(variasSucursales || usuario.sucursales.length === 0) &&
+                                usuario.activo &&
+                                !esAdministrador(usuario) && (
+                                  <Button
+                                    size="sm"
+                                    variant="ghost"
+                                    onClick={() =>
+                                      setAbierto({ id: usuario.id, que: 'sucursales' })
+                                    }
+                                  >
+                                    Sucursales
+                                  </Button>
+                                )}
                               <BotonEstado usuario={usuario} onAviso={setAviso} />
                             </div>
                           )}
