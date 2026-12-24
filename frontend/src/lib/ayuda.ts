@@ -63,6 +63,13 @@ export const PREGUNTAS: Pregunta[] = [
     permisos: ['productos.ver'],
   },
   {
+    pregunta: '¿Cómo veo cuánto stock tengo?',
+    respuesta:
+      'Desde Inventario ves el stock de cada producto y su estado. Es crítico cuando queda la mitad del mínimo o menos, y bajo cuando llega al mínimo. Si tenés varias sucursales, arriba elegís una o, si administrás la empresa, todas juntas.',
+    enlace: { texto: 'Ir a Inventario', ruta: '/stock' },
+    permisos: ['stock.ver'],
+  },
+  {
     pregunta: '¿Cómo agrupo los productos por categoría?',
     respuesta:
       'Creá las categorías desde Categorías; cada una puede tener subcategorías, como Remeras dentro de Ropa. Después elegí la de cada producto al cargarlo. Para eliminar una que tiene productos, primero elegís a cuál pasan.',

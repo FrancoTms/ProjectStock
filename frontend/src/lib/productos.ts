@@ -134,22 +134,29 @@ export type FiltrosProductos = {
   pagina: number
 }
 
+// Los que también tiene el inventario. Lo que no es válido se ignora.
+export function leerFiltrosComunes(params: URLSearchParams) {
+  const pagina = Number(params.get('pagina'))
+  return {
+    buscar: (params.get('buscar') ?? '').trim().slice(0, 100),
+    categoria: /^[\da-f-]{36}$/i.exec(params.get('categoria') ?? '')?.[0] ?? '',
+    pagina: Number.isInteger(pagina) && pagina > 0 && pagina <= 1_000_000 ? pagina : 1,
+  }
+}
+
 // Los filtros van en la dirección: se mantienen al recargar y al volver.
 export function leerFiltros(params: URLSearchParams, verStock: boolean): FiltrosProductos {
   const opcion = <C extends keyof typeof OPCIONES>(campo: C) => {
     const opciones: readonly Opcion<C>[] = OPCIONES[campo]
     return opciones.find((o) => o === params.get(campo)) ?? opciones[0]
   }
-  const pagina = Number(params.get('pagina'))
   const orden = opcion('orden')
   return {
-    buscar: (params.get('buscar') ?? '').trim().slice(0, 100),
-    categoria: /^[\da-f-]{36}$/i.exec(params.get('categoria') ?? '')?.[0] ?? '',
+    ...leerFiltrosComunes(params),
     estado: opcion('estado'),
     stock: verStock ? opcion('stock') : '',
     orden: orden === 'stock' && !verStock ? 'nombre' : orden,
     direccion: opcion('direccion'),
-    pagina: Number.isInteger(pagina) && pagina > 0 && pagina <= 1_000_000 ? pagina : 1,
   }
 }
 

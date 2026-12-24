@@ -59,7 +59,6 @@ export const MENU: SeccionMenu[] = [
         ruta: '/stock',
         icono: Boxes,
         permisos: ['stock.ver'],
-        proximamente: true,
       },
       {
         titulo: 'Transferencias',
