@@ -1,11 +1,11 @@
 import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, Plus } from 'lucide-react'
-import { type ReactNode, useEffect, useEffectEvent, useRef, useState } from 'react'
+import { type ReactNode, useState } from 'react'
 import { Link, useLocation, useSearchParams } from 'react-router-dom'
+import { Buscador, FiltroCategoria, Paginas } from '@/components/Listado'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
-import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { nombreCompleto, opcionesDe, useCategorias } from '@/lib/categorias'
+import { nombreCompleto } from '@/lib/categorias'
 import { ESTILO_SELECT } from '@/lib/estilos'
 import { mensajeDeError, usePermisos } from '@/lib/permisos'
 import { useFormato } from '@/lib/preferencias'
@@ -14,7 +14,6 @@ import {
   type FiltrosProductos,
   formatearCantidad,
   leerFiltros,
-  type ListaProductos,
   type ProductoListado,
   type UnidadMedida,
   useProductos,
@@ -25,52 +24,6 @@ const SIN_FILTROS = { buscar: '', categoria: '', estado: 'activos', stock: '', p
 
 type Cambiar = (cambio: Partial<FiltrosProductos>) => void
 
-// Busca al dejar de escribir o con Enter, que es como termina un lector de códigos.
-function Buscador({ buscar, onBuscar }: { buscar: string; onBuscar: (texto: string) => void }) {
-  const [texto, setTexto] = useState(buscar)
-  const enviado = useRef(buscar)
-  const enviar = () => {
-    const limpio = texto.trim()
-    if (limpio === enviado.current) return
-    enviado.current = limpio
-    onBuscar(limpio)
-  }
-  const enviarUltimo = useEffectEvent(enviar)
-
-  useEffect(() => {
-    const espera = setTimeout(() => enviarUltimo(), 300)
-    return () => clearTimeout(espera)
-  }, [texto])
-  // Cambió por fuera: "Quitar filtros" o el botón Atrás.
-  useEffect(() => {
-    if (buscar === enviado.current) return
-    enviado.current = buscar
-    setTexto(buscar)
-  }, [buscar])
-
-  return (
-    <form
-      role="search"
-      className="grid min-w-56 flex-1 gap-2"
-      onSubmit={(e) => {
-        e.preventDefault()
-        enviar()
-      }}
-    >
-      <Label htmlFor="buscar">Buscar</Label>
-      <Input
-        id="buscar"
-        type="search"
-        autoComplete="off"
-        maxLength={100}
-        placeholder="Nombre, SKU o código de barras"
-        value={texto}
-        onChange={(e) => setTexto(e.target.value)}
-      />
-    </form>
-  )
-}
-
 function Filtros({
   filtros,
   verStock,
@@ -80,34 +33,13 @@ function Filtros({
   verStock: boolean
   onCambiar: Cambiar
 }) {
-  const { data: categorias } = useCategorias()
-  const opciones = opcionesDe(categorias)
-  const elegida = opciones.some(({ id }) => id === filtros.categoria)
   return (
     <div className="flex flex-wrap items-end gap-3">
       <Buscador buscar={filtros.buscar} onBuscar={(buscar) => onCambiar({ buscar })} />
-      {(opciones.length > 0 || filtros.categoria) && (
-        <div className="grid gap-2">
-          <Label htmlFor="categoria">Categoría</Label>
-          <select
-            id="categoria"
-            className={`${ESTILO_SELECT} max-w-56`}
-            value={filtros.categoria}
-            onChange={(e) => onCambiar({ categoria: e.target.value })}
-          >
-            <option value="">Todas</option>
-            {/* La dirección puede traer una que ya se eliminó. */}
-            {filtros.categoria && !elegida && (
-              <option value={filtros.categoria}>{categorias ? 'Ya no existe' : 'Cargando…'}</option>
-            )}
-            {opciones.map(({ id, texto }) => (
-              <option key={id} value={id}>
-                {texto}
-              </option>
-            ))}
-          </select>
-        </div>
-      )}
+      <FiltroCategoria
+        categoria={filtros.categoria}
+        onElegir={(categoria) => onCambiar({ categoria })}
+      />
       <div className="grid gap-2">
         <Label htmlFor="estado">Estado</Label>
         <select
@@ -287,37 +219,6 @@ function BotonNuevo() {
   )
 }
 
-function Paginas({
-  lista: { pagina, paginas, total },
-  onCambiar,
-}: {
-  lista: ListaProductos
-  onCambiar: Cambiar
-}) {
-  const ir = (nueva: number) => {
-    onCambiar({ pagina: nueva })
-    window.scrollTo({ top: 0 })
-  }
-  return (
-    <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
-      <p role="status" className="text-muted-foreground">
-        {total} {total === 1 ? 'producto' : 'productos'}
-        {paginas > 1 && ` · Página ${pagina} de ${paginas}`}
-      </p>
-      {paginas > 1 && (
-        <nav aria-label="Páginas" className="flex gap-2">
-          <Button variant="outline" disabled={pagina === 1} onClick={() => ir(pagina - 1)}>
-            Anterior
-          </Button>
-          <Button variant="outline" disabled={pagina === paginas} onClick={() => ir(pagina + 1)}>
-            Siguiente
-          </Button>
-        </nav>
-      )}
-    </div>
-  )
-}
-
 // Listado y búsqueda de productos (HU-02-02). Faltan la marca (HU-02-07) y los
 // niveles de stock bajo y crítico (HU-02-35).
 export function ProductosPage() {
@@ -434,7 +335,7 @@ export function ProductosPage() {
                     ))}
                   </tbody>
                 </table>
-                <Paginas lista={lista} onCambiar={cambiar} />
+                <Paginas lista={lista} onIr={(pagina) => cambiar({ pagina })} />
               </>
             )}
           </CardContent>

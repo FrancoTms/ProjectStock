@@ -1,0 +1,120 @@
+import { useEffect, useEffectEvent, useRef, useState } from 'react'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { opcionesDe, useCategorias } from '@/lib/categorias'
+import { ESTILO_SELECT } from '@/lib/estilos'
+
+// Lo que comparten el listado de productos y el inventario.
+
+// Busca al dejar de escribir o con Enter, que es como termina un lector de códigos.
+export function Buscador({ buscar, onBuscar }: { buscar: string; onBuscar: (texto: string) => void }) {
+  const [texto, setTexto] = useState(buscar)
+  const enviado = useRef(buscar)
+  const enviar = () => {
+    const limpio = texto.trim()
+    if (limpio === enviado.current) return
+    enviado.current = limpio
+    onBuscar(limpio)
+  }
+  const enviarUltimo = useEffectEvent(enviar)
+
+  useEffect(() => {
+    const espera = setTimeout(() => enviarUltimo(), 300)
+    return () => clearTimeout(espera)
+  }, [texto])
+  // Cambió por fuera: "Quitar filtros" o el botón Atrás.
+  useEffect(() => {
+    if (buscar === enviado.current) return
+    enviado.current = buscar
+    setTexto(buscar)
+  }, [buscar])
+
+  return (
+    <form
+      role="search"
+      className="grid min-w-56 flex-1 gap-2"
+      onSubmit={(e) => {
+        e.preventDefault()
+        enviar()
+      }}
+    >
+      <Label htmlFor="buscar">Buscar</Label>
+      <Input
+        id="buscar"
+        type="search"
+        autoComplete="off"
+        maxLength={100}
+        placeholder="Nombre, SKU o código de barras"
+        value={texto}
+        onChange={(e) => setTexto(e.target.value)}
+      />
+    </form>
+  )
+}
+
+export function FiltroCategoria({
+  categoria,
+  onElegir,
+}: {
+  // El id; "" = todas.
+  categoria: string
+  onElegir: (categoria: string) => void
+}) {
+  const { data: categorias } = useCategorias()
+  const opciones = opcionesDe(categorias)
+  if (!opciones.length && !categoria) return null
+  return (
+    <div className="grid gap-2">
+      <Label htmlFor="categoria">Categoría</Label>
+      <select
+        id="categoria"
+        className={`${ESTILO_SELECT} max-w-56`}
+        value={categoria}
+        onChange={(e) => onElegir(e.target.value)}
+      >
+        <option value="">Todas</option>
+        {/* La dirección puede traer una que ya se eliminó. */}
+        {categoria && !opciones.some(({ id }) => id === categoria) && (
+          <option value={categoria}>{categorias ? 'Ya no existe' : 'Cargando…'}</option>
+        )}
+        {opciones.map(({ id, texto }) => (
+          <option key={id} value={id}>
+            {texto}
+          </option>
+        ))}
+      </select>
+    </div>
+  )
+}
+
+export function Paginas({
+  lista: { pagina, paginas, total },
+  onIr,
+}: {
+  lista: { pagina: number; paginas: number; total: number }
+  onIr: (pagina: number) => void
+}) {
+  const ir = (nueva: number) => {
+    onIr(nueva)
+    window.scrollTo({ top: 0 })
+  }
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
+      <p role="status" className="text-muted-foreground">
+        {total} {total === 1 ? 'producto' : 'productos'}
+        {paginas > 1 && ` · Página ${pagina} de ${paginas}`}
+      </p>
+      {paginas > 1 && (
+        <nav aria-label="Páginas" className="flex gap-2">
+          <Button variant="outline" disabled={pagina === 1} onClick={() => ir(pagina - 1)}>
+            Anterior
+          </Button>
+          <Button variant="outline" disabled={pagina === paginas} onClick={() => ir(pagina + 1)}>
+            Siguiente
+          </Button>
+        </nav>
+      )}
+    </div>
+  )
+}

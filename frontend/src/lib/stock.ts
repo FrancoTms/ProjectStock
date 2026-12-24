@@ -1,0 +1,79 @@
+import { keepPreviousData, useQuery } from '@tanstack/react-query'
+import { api } from '@/lib/api'
+import type { CategoriaDeProducto } from '@/lib/categorias'
+import { leerFiltrosComunes, type UnidadMedida } from '@/lib/productos'
+
+// Los mismos que el backend (src/stock/niveles.ts), del más urgente al normal.
+export const NIVELES = {
+  sin: { nombre: 'Sin stock', estilo: 'bg-red-50 text-red-800' },
+  critico: { nombre: 'Crítico', estilo: 'bg-orange-100 text-orange-900' },
+  bajo: { nombre: 'Bajo', estilo: 'bg-amber-50 text-amber-900' },
+  normal: { nombre: 'Normal', estilo: 'bg-muted text-muted-foreground' },
+} as const
+
+export type Nivel = keyof typeof NIVELES
+
+export const CODIGOS_NIVEL = Object.keys(NIVELES) as Nivel[]
+
+type Cantidades = {
+  cantidad: string
+  // null = sin definir.
+  minimo: string | null
+  nivel: Nivel
+}
+
+export type StockDeSucursal = Cantidades & { id: string; nombre: string }
+
+// Cada variante es uno más: tiene su stock y su mínimo.
+export type ProductoEnStock = Cantidades & {
+  id: string
+  sku: string
+  nombre: string
+  variante: string | null
+  unidadMedida: UnidadMedida
+  categoria: CategoriaDeProducto | null
+  // Solo si se ven varias sucursales juntas: lo de arriba es el total.
+  sucursales: StockDeSucursal[]
+}
+
+export type Inventario = {
+  productos: ProductoEnStock[]
+  total: number
+  pagina: number
+  paginas: number
+  // false = no hay ningún producto activo.
+  hayProductos: boolean
+}
+
+export type FiltrosStock = {
+  buscar: string
+  // El id. Una principal incluye sus subcategorías.
+  categoria: string
+  // "" = todos.
+  estado: Nivel | ''
+  pagina: number
+}
+
+// Los filtros van en la dirección, como en el listado de productos.
+export const leerFiltrosStock = (params: URLSearchParams): FiltrosStock => ({
+  ...leerFiltrosComunes(params),
+  estado: CODIGOS_NIVEL.find((nivel) => nivel === params.get('estado')) ?? '',
+})
+
+export function aDireccionStock({ pagina, ...filtros }: FiltrosStock) {
+  const params = new URLSearchParams()
+  for (const [campo, valor] of Object.entries(filtros)) {
+    if (valor) params.set(campo, valor)
+  }
+  if (pagina > 1) params.set('pagina', String(pagina))
+  return params
+}
+
+// Stock de la sucursal elegida en la barra superior o de todas (HU-02-23).
+export const useStock = (filtros: FiltrosStock) =>
+  useQuery({
+    queryKey: ['stock', filtros],
+    queryFn: async () => (await api.get<Inventario>('/stock', { params: filtros })).data,
+    // Mientras llega lo nuevo queda lo anterior, sin parpadeos.
+    placeholderData: keepPreviousData,
+  })

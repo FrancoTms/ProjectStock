@@ -1,16 +1,5 @@
-import { applyDecorators } from '@nestjs/common';
-import { Transform, Type } from 'class-transformer';
-import {
-  IsIn,
-  IsInt,
-  IsOptional,
-  IsString,
-  IsUUID,
-  Max,
-  MaxLength,
-  Min,
-} from 'class-validator';
-import { vacioANull } from '../../auth/dto/opcionales.js';
+import { IsIn } from 'class-validator';
+import { Filtro, FiltrosDeListadoDto } from './filtros-de-listado.dto.js';
 
 const ESTADOS = ['activos', 'inactivos', 'todos'] as const;
 // Los demás niveles (bajo y crítico) necesitan el stock mínimo (HU-02-35).
@@ -20,23 +9,7 @@ const DIRECCIONES = ['asc', 'desc'] as const;
 
 export type Orden = (typeof ORDENES)[number];
 
-// Un filtro vacío es lo mismo que no filtrar.
-const Filtro = () => applyDecorators(Transform(vacioANull), IsOptional());
-
-export class ListarProductosDto {
-  // Nombre, SKU o código de barras.
-  @Filtro()
-  @IsString({ message: 'La búsqueda no es válida' })
-  @MaxLength(100, {
-    message: 'La búsqueda no puede superar los 100 caracteres',
-  })
-  buscar?: string | null;
-
-  // Una principal incluye los productos de sus subcategorías.
-  @Filtro()
-  @IsUUID(undefined, { message: 'La categoría no es válida' })
-  categoria?: string | null;
-
+export class ListarProductosDto extends FiltrosDeListadoDto {
   // Sin indicar, solo los activos.
   @Filtro()
   @IsIn(ESTADOS, { message: 'El estado no es válido' })
@@ -53,11 +26,4 @@ export class ListarProductosDto {
   @Filtro()
   @IsIn(DIRECCIONES, { message: 'La dirección del orden no es válida' })
   direccion?: (typeof DIRECCIONES)[number] | null;
-
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt({ message: 'La página no es válida' })
-  @Min(1, { message: 'La página no es válida' })
-  @Max(1_000_000, { message: 'La página no es válida' })
-  pagina?: number;
 }
