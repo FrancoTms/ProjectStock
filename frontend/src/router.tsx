@@ -18,6 +18,7 @@ import { EmpresaClientePage } from '@/pages/plataforma/EmpresaClientePage'
 import { EmpresasClientesPage } from '@/pages/plataforma/EmpresasClientesPage'
 import { PlataformaLoginPage } from '@/pages/plataforma/PlataformaLoginPage'
 import { PlataformaPage } from '@/pages/plataforma/PlataformaPage'
+import { PreferenciasAvisosPage } from '@/pages/PreferenciasAvisosPage'
 import { ProximamentePage } from '@/pages/ProximamentePage'
 import { RecuperarPage } from '@/pages/RecuperarPage'
 import { RegistroPage } from '@/pages/RegistroPage'
@@ -64,6 +65,7 @@ export const router = createBrowserRouter([
         element: <Layout />,
         children: [
           { path: '/perfil', element: <PerfilPage /> },
+          { path: '/perfil/avisos', element: <PreferenciasAvisosPage /> },
           { path: '/sesiones', element: <SesionesPage /> },
           // Cada pantalla del menú controla el permiso y el plan, también si se
           // entra escribiendo la dirección (HU-01-25).

@@ -8,6 +8,7 @@ import { ConfigService } from '@nestjs/config';
 import { compare } from 'bcrypt';
 import { randomBytes } from 'node:crypto';
 import { generateSecret, generateURI, verify } from 'otplib';
+import { avisarSeguridad } from '../avisos/publicar-aviso.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { crearCifrador } from './cifrado.js';
 
@@ -133,6 +134,11 @@ export class DosPasosService {
           codigoHash: this.cifrador.hash(normalizar(valor)),
         })),
       });
+      await avisarSeguridad(tx, usuarioId, {
+        titulo: 'Activaste la verificación en dos pasos',
+        mensaje:
+          'Al iniciar sesión se va a pedir un código de tu celular. Si no fuiste vos, cambiá tu contraseña y avisale a un administrador.',
+      });
     });
     // Es la única vez que se muestran.
     return { codigosRecuperacion: codigos };
@@ -146,17 +152,22 @@ export class DosPasosService {
     if (!(await compare(password, passwordHash))) {
       throw new BadRequestException('La contraseña actual no es correcta');
     }
-    await this.prisma.$transaction([
-      this.prisma.usuario.update({
+    await this.prisma.$transaction(async (tx) => {
+      await tx.usuario.update({
         where: { id: usuarioId },
         data: {
           dosPasosSecreto: null,
           dosPasosDesde: null,
           dosPasosUltimo: null,
         },
-      }),
-      this.prisma.codigoRecuperacion.deleteMany({ where: { usuarioId } }),
-    ]);
+      });
+      await tx.codigoRecuperacion.deleteMany({ where: { usuarioId } });
+      await avisarSeguridad(tx, usuarioId, {
+        titulo: 'Desactivaste la verificación en dos pasos',
+        mensaje:
+          'Para iniciar sesión ahora alcanza con tu contraseña. Si no fuiste vos, cambiala y volvé a activar la verificación.',
+      });
+    });
   }
 
   // Segundo paso del ingreso. Cada código sirve una sola vez, también si llegan

@@ -82,8 +82,11 @@ Cada empresa elige su moneda y su zona horaria (Empresa → Preferencias):
 
 ## Avisos
 La campana de la barra superior muestra los avisos del sistema. Para avisar algo desde un módulo:
-- Agregá el tipo en `backend/src/avisos/tipos.ts`, con el permiso que hace falta para recibirlo y la pantalla que abre. No lleva migración
+- Agregá el tipo en `backend/src/avisos/tipos.ts`, con el nombre y la descripción que se ven en las preferencias, el permiso que hace falta para recibirlo y la pantalla que abre. No lleva migración
 - Emitilo con `publicarAviso(tx, negocioId, { ... })`, con el mismo `tx` de la operación. Si es de una sucursal, pasá `sucursalId` y solo lo recibe quien trabaja en ella
+- Cada usuario elige qué tipos recibe y por qué canal (Mi perfil → Avisos). `publicarAviso()` ya lo respeta. Si no eligió nada, le llega dentro del sistema y no por correo
+- El correo sale solo, hasta 30 segundos después de guardada la operación. No lo mandes aparte
+- Lo que afecta la seguridad de una cuenta va con `avisarSeguridad(tx, usuarioId, { ... })`: llega siempre, por los dos canales
 - Una consulta que el frontend repite sola lleva `@NoRenuevaSesion()`: si no, la sesión nunca vence por inactividad
 
 ## Problemas comunes

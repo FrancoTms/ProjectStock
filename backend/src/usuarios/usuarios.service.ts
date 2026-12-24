@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import { hash } from 'bcrypt';
 import { BCRYPT_ROUNDS } from '../auth/auth.service.js';
+import { avisarSeguridad } from '../avisos/publicar-aviso.js';
 import { Prisma } from '../generated/prisma/client.js';
 import { ROLES_DE_SISTEMA } from '../permisos/catalogo.js';
 import { PermisosService } from '../permisos/permisos.service.js';
@@ -190,6 +191,11 @@ export class UsuariosService {
       });
       await tx.sesion.deleteMany({ where: { usuarioId } });
       await tx.recuperacionPassword.deleteMany({ where: { usuarioId } });
+      await avisarSeguridad(tx, usuarioId, {
+        titulo: 'Cambió la contraseña de tu cuenta',
+        mensaje:
+          'La cambió un administrador de tu empresa. Si no la tenés, pedísela.',
+      });
     });
   }
 

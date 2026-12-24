@@ -36,6 +36,35 @@ export const useAvisos = () =>
     getNextPageParam: ({ avisos, hayMas }) => (hayMas ? avisos.at(-1)?.id : undefined),
   })
 
+export type PreferenciaAviso = {
+  tipo: string
+  nombre: string
+  descripcion: string
+  // Los de seguridad de la cuenta: llegan siempre.
+  obligatorio: boolean
+  sistema: boolean
+  correo: boolean
+}
+
+const CLAVE_PREFERENCIAS = ['preferencias-avisos']
+
+// Qué avisos recibe el usuario y por qué canal (HU-01-30).
+export const usePreferenciasAvisos = () =>
+  useQuery({
+    queryKey: CLAVE_PREFERENCIAS,
+    queryFn: async () => (await api.get<PreferenciaAviso[]>('/avisos/preferencias')).data,
+  })
+
+export function useGuardarPreferenciaAviso() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ tipo, sistema, correo }: PreferenciaAviso) =>
+      api.put(`/avisos/preferencias/${tipo}`, { sistema, correo }),
+    // Se espera a la lista nueva: hasta entonces la casilla muestra lo elegido.
+    onSettled: () => queryClient.invalidateQueries({ queryKey: CLAVE_PREFERENCIAS }),
+  })
+}
+
 // Sin id, los marca todos.
 export function useMarcarLeido() {
   const queryClient = useQueryClient()

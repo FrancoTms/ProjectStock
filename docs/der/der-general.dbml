@@ -115,7 +115,7 @@ Table avisos {
   id varchar [pk]
   negocio_id varchar [not null, ref: > negocios.id]
   sucursal_id varchar [ref: > sucursales.id, note: 'null = no es de una sucursal en particular']
-  tipo varchar(40) [not null, note: 'INVITACION_ACEPTADA, PLAN_CAMBIADO… Define el permiso y la pantalla']
+  tipo varchar(40) [not null, note: 'INVITACION_ACEPTADA, PLAN_CAMBIADO, SEGURIDAD_CUENTA… Define el permiso y la pantalla']
   titulo varchar(150) [not null]
   mensaje varchar(500) [not null]
   creado_en datetime
@@ -128,9 +128,23 @@ Table avisos_usuarios {
   negocio_id varchar [not null, ref: > negocios.id]
   recibido_en datetime [not null]
   leido_en datetime [note: 'null = sin leer; la lectura es de cada usuario']
+  en_sistema boolean [not null, default: true, note: 'false = solo por correo: no aparece en la campana']
+  enviar_correo_en datetime [note: 'cuándo mandarlo por correo; null = no va o ya se mandó']
   indexes {
     (aviso_id, usuario_id) [pk]
   }
+}
+
+Table preferencias_avisos {
+  usuario_id varchar [not null, ref: > usuarios.id]
+  negocio_id varchar [not null, ref: > negocios.id]
+  tipo varchar(40) [not null, note: 'el mismo código que avisos.tipo']
+  sistema boolean [not null]
+  correo boolean [not null]
+  indexes {
+    (usuario_id, tipo) [pk]
+  }
+  Note: 'Canales que eligió cada usuario (HU-01-30). Sin fila: dentro del sistema sí, por correo no'
 }
 
 Table planes {
@@ -557,6 +571,7 @@ TableGroup administracion [color: #2563EB] {
   invitaciones_sucursales
   avisos
   avisos_usuarios
+  preferencias_avisos
   auditoria
 }
 

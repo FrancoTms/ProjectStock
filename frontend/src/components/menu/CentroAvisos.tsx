@@ -1,4 +1,4 @@
-import { Bell } from 'lucide-react'
+import { Bell, Settings } from 'lucide-react'
 import { Popover } from 'radix-ui'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
@@ -115,16 +115,28 @@ export function CentroAvisos() {
         >
           <div className="flex min-h-12 items-center justify-between gap-2 border-b px-4 py-2">
             <h2 className="text-sm font-medium">Avisos</h2>
-            {sinLeer > 0 && (
-              <Button
-                variant="ghost"
-                size="sm"
-                disabled={marcar.isPending}
-                onClick={() => marcar.mutate(undefined)}
-              >
-                Marcar todos como leídos
+            <div className="flex items-center gap-1">
+              {sinLeer > 0 && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  disabled={marcar.isPending}
+                  onClick={() => marcar.mutate(undefined)}
+                >
+                  Marcar todos como leídos
+                </Button>
+              )}
+              <Button asChild variant="ghost" size="icon-sm">
+                <Link
+                  to="/perfil/avisos"
+                  aria-label="Preferencias de avisos"
+                  title="Preferencias de avisos"
+                  onClick={() => setAbierto(false)}
+                >
+                  <Settings />
+                </Link>
               </Button>
-            )}
+            </div>
           </div>
           {marcar.isError && (
             <p role="alert" className="border-b px-4 py-2 text-sm text-destructive">

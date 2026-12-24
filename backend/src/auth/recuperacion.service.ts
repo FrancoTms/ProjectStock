@@ -1,6 +1,7 @@
 import { GoneException, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { hash } from 'bcrypt';
+import { avisarSeguridad } from '../avisos/publicar-aviso.js';
 import { CorreoService } from '../correo/correo.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { BCRYPT_ROUNDS } from './auth.service.js';
@@ -64,6 +65,11 @@ export class RecuperacionService {
 
       await tx.recuperacionPassword.deleteMany({ where: { usuarioId } });
       await tx.sesion.deleteMany({ where: { usuarioId } });
+      await avisarSeguridad(tx, usuarioId, {
+        titulo: 'Cambió la contraseña de tu cuenta',
+        mensaje:
+          'Se cambió con un enlace de recuperación. Si no fuiste vos, pedí otro enlace desde el inicio de sesión y cambiá también la contraseña de tu correo.',
+      });
     });
   }
 
