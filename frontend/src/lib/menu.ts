@@ -13,6 +13,7 @@ import {
   Receipt,
   ShoppingCart,
   Store,
+  Tags,
   Truck,
   Users,
   Wallet,
@@ -46,6 +47,12 @@ export const MENU: SeccionMenu[] = [
         ruta: '/productos',
         icono: Package,
         permisos: ['productos.ver'],
+      },
+      {
+        titulo: 'Categorías',
+        ruta: '/productos/categorias',
+        icono: Tags,
+        permisos: ['productos.ver', 'categorias.gestionar'],
       },
       {
         titulo: 'Inventario',

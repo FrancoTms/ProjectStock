@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { nombreCompleto, opcionesDe, useCategorias } from '@/lib/categorias'
 import { ESTILO_SELECT } from '@/lib/estilos'
 import { mensajeDeError, usePermisos } from '@/lib/permisos'
 import { useFormato } from '@/lib/preferencias'
@@ -20,7 +21,7 @@ import {
 } from '@/lib/productos'
 import { useSucursalActiva } from '@/lib/sucursales'
 
-const SIN_FILTROS = { buscar: '', estado: 'activos', stock: '', pagina: 1 } as const
+const SIN_FILTROS = { buscar: '', categoria: '', estado: 'activos', stock: '', pagina: 1 } as const
 
 type Cambiar = (cambio: Partial<FiltrosProductos>) => void
 
@@ -79,9 +80,34 @@ function Filtros({
   verStock: boolean
   onCambiar: Cambiar
 }) {
+  const { data: categorias } = useCategorias()
+  const opciones = opcionesDe(categorias)
+  const elegida = opciones.some(({ id }) => id === filtros.categoria)
   return (
     <div className="flex flex-wrap items-end gap-3">
       <Buscador buscar={filtros.buscar} onBuscar={(buscar) => onCambiar({ buscar })} />
+      {(opciones.length > 0 || filtros.categoria) && (
+        <div className="grid gap-2">
+          <Label htmlFor="categoria">Categoría</Label>
+          <select
+            id="categoria"
+            className={`${ESTILO_SELECT} max-w-56`}
+            value={filtros.categoria}
+            onChange={(e) => onCambiar({ categoria: e.target.value })}
+          >
+            <option value="">Todas</option>
+            {/* La dirección puede traer una que ya se eliminó. */}
+            {filtros.categoria && !elegida && (
+              <option value={filtros.categoria}>{categorias ? 'Ya no existe' : 'Cargando…'}</option>
+            )}
+            {opciones.map(({ id, texto }) => (
+              <option key={id} value={id}>
+                {texto}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
       <div className="grid gap-2">
         <Label htmlFor="estado">Estado</Label>
         <select
@@ -176,6 +202,11 @@ function Fila({ producto, verStock }: { producto: ProductoListado; verStock: boo
             {producto.sku}
             {!producto.activo && ' · Inactivo'}
           </span>
+          {producto.categoria && (
+            <span className="block text-xs wrap-anywhere text-muted-foreground md:hidden">
+              {nombreCompleto(producto.categoria)}
+            </span>
+          )}
           {variantes.length > 0 && (
             <button
               type="button"
@@ -190,6 +221,9 @@ function Fila({ producto, verStock }: { producto: ProductoListado; verStock: boo
           )}
         </td>
         <td className="hidden py-3 pr-4 wrap-anywhere sm:table-cell">{producto.sku}</td>
+        <td className="hidden py-3 pr-4 wrap-anywhere md:table-cell">
+          {producto.categoria ? nombreCompleto(producto.categoria) : '—'}
+        </td>
         <td className="py-3 pr-4 text-right tabular-nums">
           {precio.desde === precio.hasta ? (
             formato.importe(precio.desde)
@@ -224,6 +258,7 @@ function Fila({ producto, verStock }: { producto: ProductoListado; verStock: boo
               </span>
             </td>
             <td className="hidden py-2 pr-4 wrap-anywhere sm:table-cell">{variante.sku}</td>
+            <td className="hidden md:table-cell" />
             <td className="py-2 pr-4 text-right tabular-nums">
               {formato.importe(variante.precioVenta)}
             </td>
@@ -283,8 +318,8 @@ function Paginas({
   )
 }
 
-// Listado y búsqueda de productos (HU-02-02). Faltan la categoría (HU-02-06), la marca
-// (HU-02-07) y los niveles de stock bajo y crítico (HU-02-35).
+// Listado y búsqueda de productos (HU-02-02). Faltan la marca (HU-02-07) y los
+// niveles de stock bajo y crítico (HU-02-35).
 export function ProductosPage() {
   const permisos = usePermisos()
   const verStock = permisos.puede('stock.ver')
@@ -366,6 +401,7 @@ export function ProductosPage() {
                         Producto
                       </ColumnaOrdenable>
                       <th className="hidden py-2 font-normal sm:table-cell">SKU</th>
+                      <th className="hidden py-2 font-normal md:table-cell">Categoría</th>
                       <ColumnaOrdenable
                         orden="precio"
                         filtros={filtros}

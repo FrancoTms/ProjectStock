@@ -7,6 +7,7 @@ import { ITEMS_MENU } from '@/lib/menu'
 import { AceptarInvitacionPage } from '@/pages/AceptarInvitacionPage'
 import { ActividadPage } from '@/pages/ActividadPage'
 import { CambiarPasswordInicialPage } from '@/pages/CambiarPasswordInicialPage'
+import { CategoriasPage } from '@/pages/CategoriasPage'
 import { CrearEmpresaPage } from '@/pages/CrearEmpresaPage'
 import { EmpresaPage } from '@/pages/EmpresaPage'
 import { InicioPage } from '@/pages/InicioPage'
@@ -38,6 +39,7 @@ import { VerificarCorreoPage } from '@/pages/VerificarCorreoPage'
 const PANTALLAS: Record<string, ReactNode> = {
   '/panel': <PanelPage />,
   '/productos': <ProductosPage />,
+  '/productos/categorias': <CategoriasPage />,
   '/usuarios': <UsuariosPage />,
   '/empresa': <EmpresaPage />,
   '/sucursales': <SucursalesPage />,

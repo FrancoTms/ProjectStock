@@ -12,6 +12,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { api } from '@/lib/api'
+import { opcionesDe, useCategorias } from '@/lib/categorias'
 import { ESTILO_SELECT } from '@/lib/estilos'
 import { leerImporte } from '@/lib/importes'
 import { mensajeDeError, usePermisos } from '@/lib/permisos'
@@ -61,6 +62,8 @@ const productoSchema = z.object({
     .max(50, 'El código de barras no puede superar los 50 caracteres')
     .regex(/^\S*$/, 'El código de barras no puede tener espacios'),
   descripcion: z.string().trim().max(1000, 'La descripción no puede superar los 1000 caracteres'),
+  // "" = sin categoría.
+  categoriaId: z.string(),
   precioCosto: z
     .string()
     .trim()
@@ -78,6 +81,7 @@ const VACIO: ProductoForm = {
   sku: '',
   codigoBarras: '',
   descripcion: '',
+  categoriaId: '',
   precioCosto: '',
   alicuotaIva: '21',
 }
@@ -106,6 +110,7 @@ export function NuevoProductoPage() {
   const formato = useFormato()
   const listado = useRutaListado()
   const { puede } = usePermisos()
+  const categorias = useCategorias()
   const {
     control,
     register,
@@ -132,11 +137,12 @@ export function NuevoProductoPage() {
   const crear = useMutation({
     mutationFn: async (datos: NuevoProducto) =>
       (await api.post<ProductoCreado>('/productos', datos)).data,
-    onSuccess: (_, { unidadMedida, alicuotaIva }) => {
-      // La unidad y el IVA suelen repetirse de un producto al siguiente.
+    onSuccess: (_, { unidadMedida, categoriaId, alicuotaIva }) => {
+      // La unidad, la categoría y el IVA suelen repetirse de un producto al siguiente.
       reset({
         ...VACIO,
         unidadMedida,
+        categoriaId,
         alicuotaIva: ALICUOTAS_IVA.find((alicuota) => Number(alicuota) === alicuotaIva) ?? '',
       })
       // Los atributos también; los valores se vuelven a elegir.
@@ -151,6 +157,8 @@ export function NuevoProductoPage() {
       void queryClient.invalidateQueries({ queryKey: ['empresa'] })
     },
     onError: (error) => {
+      // Puede que la categoría elegida se haya eliminado mientras tanto.
+      void queryClient.invalidateQueries({ queryKey: ['categorias'] })
       const repetido = campoRepetido(error)
       if (!repetido) return
       const { campo, combinacion } = repetido
@@ -176,7 +184,10 @@ export function NuevoProductoPage() {
   }
 
   const campo = (
-    nombre: Exclude<keyof ProductoForm, 'unidadMedida' | 'alicuotaIva' | 'descripcion'>,
+    nombre: Exclude<
+      keyof ProductoForm,
+      'unidadMedida' | 'categoriaId' | 'alicuotaIva' | 'descripcion'
+    >,
     label: string,
     { ayuda, ...props }: ComponentProps<'input'> & { ayuda?: string } = {},
   ) => (
@@ -263,6 +274,27 @@ export function NuevoProductoPage() {
                 Datos opcionales
               </p>
               <div className="grid gap-4 sm:grid-cols-2">
+                <div className="grid content-start gap-2">
+                  <Label htmlFor="categoriaId">Categoría</Label>
+                  <select id="categoriaId" className={ESTILO_SELECT} {...register('categoriaId')}>
+                    <option value="">Sin categoría</option>
+                    {opcionesDe(categorias.data).map(({ id, texto }) => (
+                      <option key={id} value={id}>
+                        {texto}
+                      </option>
+                    ))}
+                  </select>
+                  <MensajeCampo
+                    error={categorias.isError ? 'No pudimos cargar las categorías.' : undefined}
+                    ayuda={
+                      categorias.data?.length === 0
+                        ? puede('categorias.gestionar')
+                          ? 'Todavía no hay ninguna: se crean desde Stock → Categorías.'
+                          : 'Todavía no hay ninguna: las crea un administrador.'
+                        : undefined
+                    }
+                  />
+                </div>
                 {campo('sku', 'SKU', {
                   ayuda: 'Tu código interno. Si lo dejás vacío, generamos uno.',
                 })}
