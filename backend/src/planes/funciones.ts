@@ -11,7 +11,8 @@ export const FUNCIONES = {
   GRAFICOS_PANEL: 'los gráficos del panel general',
   REGISTRO_ACTIVIDAD: 'el registro de actividad',
   // Stock
-  PRODUCTOS_AVANZADOS: 'precios masivos, etiquetas, bultos, variantes y combos',
+  PRODUCTOS_AVANZADOS:
+    'historial de precios, precios masivos, etiquetas, bultos, variantes y combos',
   CONTROL_INVENTARIO: 'recuentos, mermas, lotes y vencimientos',
   REPOSICION: 'reposición, productos por llegar y reservas',
   REPORTE_VALORIZACION: 'el reporte de valorización del inventario',

@@ -6,6 +6,7 @@ import { SucursalesModule } from '../sucursales/sucursales.module.js';
 import { DetalleProductosService } from './detalle-productos.service.js';
 import { EdicionProductosService } from './edicion-productos.service.js';
 import { EstadoProductosService } from './estado-productos.service.js';
+import { HistorialPreciosService } from './historial-precios.service.js';
 import { ImagenProductosService } from './imagen-productos.service.js';
 import { ImportacionProductosController } from './importacion/importacion.controller.js';
 import { ImportacionProductosService } from './importacion/importacion.service.js';
@@ -20,6 +21,7 @@ import { ProductosService } from './productos.service.js';
     DetalleProductosService,
     EdicionProductosService,
     EstadoProductosService,
+    HistorialPreciosService,
     ImagenProductosService,
     ImportacionProductosService,
     ProductosService,

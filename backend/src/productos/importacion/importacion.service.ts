@@ -18,6 +18,7 @@ import { PrismaService } from '../../prisma/prisma.service.js';
 import { registrarMovimientos } from '../../stock/registrar-movimientos.js';
 import { AccesoSucursalesService } from '../../sucursales/acceso-sucursales.service.js';
 import { skuNumero, ultimoNumeroSku } from '../identificadores.js';
+import { registrarPrecios } from '../registrar-precios.js';
 import { abrirStockDeProductos } from '../stock-inicial.js';
 import { clave } from '../variantes.js';
 import { COLUMNAS } from './columnas.js';
@@ -366,6 +367,19 @@ export class ImportacionProductosService {
           ...registro,
         })),
       );
+      await registrarPrecios(tx, negocioId, {
+        origen: 'IMPORTACION',
+        usuarioId: actorId,
+        cambios: tanda.map(({ productoId, final, existente }) => ({
+          productoId,
+          antes: existente!,
+          despues: {
+            // Sin costo en el archivo, queda el que tenía.
+            precioCosto: final.precioCosto ?? existente!.precioCosto,
+            precioVenta: final.precioVenta,
+          },
+        })),
+      });
       return [];
     });
   }

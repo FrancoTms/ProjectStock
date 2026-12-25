@@ -56,6 +56,7 @@ const RUTAS: Record<string, CodigoPermiso[]> = {
   'GET productos/:id': VER,
   'GET productos/:id/detalle': VER,
   'GET productos/:id/movimientos': ['productos.ver', 'stock.ver'],
+  'GET productos/:id/precios': ['productos.ver', 'costos.ver'],
   'PATCH productos/:id': EDITAR,
   'GET productos/:id/stock-restante': DESACTIVAR,
   'PATCH productos/:id/estado': DESACTIVAR,

@@ -2,7 +2,7 @@ import { ConflictException } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client.js';
 import { conVariante } from './variantes.js';
 
-type Importe = Prisma.Decimal | number;
+export type Importe = Prisma.Decimal | number;
 
 // Costo, margen y precio de venta (HU-02-11). El costo y el precio se cargan los dos con
 // IVA incluido, así que se comparan directo. Si el costo pasara a cargarse sin IVA, el
@@ -23,7 +23,7 @@ export function margenDe(precio: Importe, costo: Importe | null) {
 export const quedaBajoCosto = (precio: Importe, costo: Importe | null) =>
   costo !== null && new Prisma.Decimal(precio).lt(costo);
 
-type Precios = { precioVenta: Importe; precioCosto: Importe | null };
+export type Precios = { precioVenta: Importe; precioCosto: Importe | null };
 
 export type EnVenta = Precios & {
   variante: string | null;
@@ -31,7 +31,7 @@ export type EnVenta = Precios & {
   antes?: Precios;
 };
 
-const iguales = (a: Importe | null, b: Importe | null) =>
+export const iguales = (a: Importe | null, b: Importe | null) =>
   a === null || b === null ? a === b : new Prisma.Decimal(a).eq(b);
 
 // Rechaza lo que pasa a venderse por debajo del costo hasta que se confirme. Lo que ya

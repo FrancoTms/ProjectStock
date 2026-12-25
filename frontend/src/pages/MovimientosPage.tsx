@@ -1,12 +1,10 @@
 import { Download, X } from 'lucide-react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { AvisoError } from '@/components/AvisosFormulario'
-import { Buscador, FiltroLista, Paginas, Vacio } from '@/components/Listado'
+import { Buscador, FiltroLista, Paginas, RangoFechas, Vacio } from '@/components/Listado'
 import { QueMovimiento } from '@/components/QueMovimiento'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
 import {
   aDireccionMovimientos,
   CODIGOS_TIPO,
@@ -86,26 +84,7 @@ function Filtros({
         opciones={usuarios?.map(({ id, nombre }) => ({ id, texto: nombre }))}
         onElegir={(usuario) => onCambiar({ usuario })}
       />
-      <div className="grid gap-2">
-        <Label htmlFor="desde">Desde</Label>
-        <Input
-          id="desde"
-          type="date"
-          max={filtros.hasta || undefined}
-          value={filtros.desde}
-          onChange={(e) => onCambiar({ desde: e.target.value })}
-        />
-      </div>
-      <div className="grid gap-2">
-        <Label htmlFor="hasta">Hasta</Label>
-        <Input
-          id="hasta"
-          type="date"
-          min={filtros.desde || undefined}
-          value={filtros.hasta}
-          onChange={(e) => onCambiar({ hasta: e.target.value })}
-        />
-      </div>
+      <RangoFechas desde={filtros.desde} hasta={filtros.hasta} onCambiar={onCambiar} />
       {hayFiltros && (
         <Button variant="outline" onClick={() => onCambiar(SIN_FILTROS)}>
           Quitar filtros

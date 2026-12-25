@@ -14,6 +14,9 @@ const redondear = (valor: number) => Math.sign(valor) * Math.round(Math.abs(valo
 export const margenDe = (precio: number, costo: number | null) =>
   costo ? redondear(((aEntero(precio) - aEntero(costo)) * 1000) / aEntero(costo)) / 10 : null
 
+// Cuánto subió o bajó un importe, en porcentaje. null = antes no tenía, o era 0.
+export const variacion = (antes: number | null, despues: number) => margenDe(despues, antes)
+
 export const precioConMargen = (costo: number, margen: number) =>
   Math.round((aEntero(costo) * (10_000 + aEntero(margen))) / 10_000) / 100
 

@@ -70,6 +70,13 @@ export const PREGUNTAS: Pregunta[] = [
     permisos: ['productos.ver', 'productos.editar'],
   },
   {
+    pregunta: '¿Cómo veo cuánto aumentó un producto?',
+    respuesta:
+      'Con los planes Intermedio y Completo, abrí el producto y tocá Ver historial de precios. Ves cada cambio del costo y del precio, cuánto subió o bajó, qué margen quedó, cuándo fue y quién lo hizo. Podés elegir un rango de fechas. No se puede editar ni eliminar.',
+    enlace: { texto: 'Ir a Productos', ruta: '/productos' },
+    permisos: ['productos.ver', 'costos.ver'],
+  },
+  {
     pregunta: 'Vendo ropa o calzado, ¿cómo cargo los talles y colores?',
     respuesta:
       'Con los planes Intermedio y Completo, al crear el producto marcá "Viene en talles, colores u otras variantes", definí los atributos y elegí qué combinaciones vendés. Cada una tiene su propio stock, SKU y códigos de barras, y puede tener otro precio.',
