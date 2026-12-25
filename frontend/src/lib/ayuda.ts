@@ -65,7 +65,7 @@ export const PREGUNTAS: Pregunta[] = [
   {
     pregunta: '¿Cómo cargo las cantidades con las que arranco?',
     respuesta:
-      'Desde Inventario → Cargar stock inicial. Contá lo que hay en el local, escribí la cantidad de cada producto y guardá todo junto. Se carga una sola vez por producto en cada sucursal: después, el stock cambia con sus movimientos.',
+      'Desde Inventario → Cargar stock inicial. Contá lo que hay en el local, escribí la cantidad de cada producto y guardá todo junto. Se carga una sola vez por producto en cada sucursal: después, se corrige con un ajuste.',
     enlace: { texto: 'Cargar stock inicial', ruta: '/stock/inicial' },
     permisos: ['stock.ver', 'stock.ajustar'],
   },
@@ -75,6 +75,13 @@ export const PREGUNTAS: Pregunta[] = [
       'Desde Inventario ves el stock de cada producto y su estado. Es crítico cuando queda la mitad del mínimo o menos, y bajo cuando llega al mínimo. Si tenés varias sucursales, arriba elegís una o, si administrás la empresa, todas juntas.',
     enlace: { texto: 'Ir a Inventario', ruta: '/stock' },
     permisos: ['stock.ver'],
+  },
+  {
+    pregunta: '¿Cómo corrijo el stock de un producto?',
+    respuesta:
+      'Desde Inventario, con el botón ± de cada producto. Podés sumar, restar o fijar la cantidad que contaste, y ves cómo queda antes de confirmar. Siempre se pide el motivo. Si sale más de lo que hay, se rechaza o se registra con un aviso, según las preferencias de la empresa.',
+    enlace: { texto: 'Ir a Inventario', ruta: '/stock' },
+    permisos: ['stock.ver', 'stock.ajustar'],
   },
   {
     pregunta: '¿Cómo defino el stock mínimo y máximo?',

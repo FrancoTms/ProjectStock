@@ -115,9 +115,8 @@ function Formulario({ preferencias }: { preferencias: Preferencias }) {
         </select>
         <p id="stockNegativo-texto" className="text-muted-foreground">
           {stockNegativo === 'NO_PERMITIR'
-            ? 'Una salida mayor al stock disponible se va a rechazar.'
-            : 'La salida se va a registrar con un aviso y el producto va a quedar marcado.'}{' '}
-          Se va a aplicar cuando estén disponibles las ventas y los movimientos de stock.
+            ? 'Una salida mayor al stock disponible se rechaza.'
+            : 'La salida se registra con un aviso y el producto queda marcado en Inventario.'}
         </p>
       </div>
       {guardar.isError && (

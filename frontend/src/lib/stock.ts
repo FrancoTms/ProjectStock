@@ -13,6 +13,19 @@ export const NIVELES = {
 
 export type Nivel = keyof typeof NIVELES
 
+// Un stock negativo también es "sin stock", pero se marca aparte (HU-02-28).
+export const EN_NEGATIVO = { nombre: 'Negativo', estilo: 'bg-red-700 text-white' }
+
+// Por qué se ajusta a mano (HU-02-25). Los mismos que el backend (MotivoMovimiento).
+export const MOTIVOS = {
+  ERROR_DE_CARGA: 'Error de carga',
+  DIFERENCIA_DE_RECUENTO: 'Diferencia de recuento',
+  DEVOLUCION: 'Devolución',
+  OTRO: 'Otro',
+} as const
+
+export type Motivo = keyof typeof MOTIVOS
+
 export const CODIGOS_NIVEL = Object.keys(NIVELES) as Nivel[]
 
 type Cantidades = {

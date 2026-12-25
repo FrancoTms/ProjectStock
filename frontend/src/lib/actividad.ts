@@ -3,6 +3,7 @@ import { api } from '@/lib/api'
 import { CONDICIONES_IVA } from '@/lib/empresa'
 import { MONEDAS, REGLAS_STOCK, ZONAS_HORARIAS } from '@/lib/preferencias'
 import { CODIGOS_UNIDAD, UNIDADES } from '@/lib/productos'
+import { MOTIVOS } from '@/lib/stock'
 
 type Valor = string | number | boolean | null | string[]
 
@@ -67,6 +68,7 @@ const TEXTOS: Record<string, Record<string, string>> = {
   moneda: MONEDAS,
   zonaHoraria: ZONAS_HORARIAS,
   stockNegativo: REGLAS_STOCK,
+  motivo: MOTIVOS,
   unidadMedida: Object.fromEntries(CODIGOS_UNIDAD.map((c) => [c, UNIDADES[c].nombre])),
 }
 

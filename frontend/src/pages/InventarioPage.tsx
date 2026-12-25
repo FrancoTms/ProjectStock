@@ -1,6 +1,7 @@
-import { ChevronDown, ChevronRight, ClipboardList, Pencil, Plus } from 'lucide-react'
+import { ChevronDown, ChevronRight, ClipboardList, Diff, Pencil, Plus } from 'lucide-react'
 import { Fragment, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
+import { AjusteStock } from '@/components/AjusteStock'
 import { ConPermiso } from '@/components/ConPermiso'
 import { LimitesStock, type ProductoElegido } from '@/components/LimitesStock'
 import { Buscador, FiltroCategoria, Paginas, Vacio } from '@/components/Listado'
@@ -15,6 +16,7 @@ import {
   aDireccionStock,
   CODIGOS_NIVEL,
   conVariante,
+  EN_NEGATIVO,
   type FiltrosStock,
   leerFiltrosStock,
   type Nivel,
@@ -31,15 +33,20 @@ const SIN_FILTROS: FiltrosStock = { buscar: '', categoria: '', estado: '', pagin
 const COLUMNAS = 9
 
 type Sucursal = { id: string; nombre: string }
-type Limites = Pick<ProductoEnStock, 'minimo' | 'maximo'>
+type Actuales = Pick<ProductoEnStock, 'cantidad' | 'minimo' | 'maximo'>
+// advertencia: se guardó, pero hay algo para revisar.
+type Aviso = { texto: string; advertencia?: boolean }
 
-const EstadoStock = ({ nivel }: { nivel: Nivel }) => (
-  <span
-    className={`inline-block rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap ${NIVELES[nivel].estilo}`}
-  >
-    {NIVELES[nivel].nombre}
-  </span>
-)
+function EstadoStock({ cantidad, nivel }: { cantidad: string; nivel: Nivel }) {
+  const { nombre, estilo } = Number(cantidad) < 0 ? EN_NEGATIVO : NIVELES[nivel]
+  return (
+    <span
+      className={`inline-block rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap ${estilo}`}
+    >
+      {nombre}
+    </span>
+  )
+}
 
 // Cantidad, mínimo, máximo y estado. En pantallas chicas los límites van debajo de la
 // cantidad.
@@ -84,7 +91,7 @@ function CeldasStock({
         </td>
       ))}
       <td className={alto}>
-        <EstadoStock nivel={nivel} />
+        <EstadoStock cantidad={cantidad} nivel={nivel} />
         {conReponer && reponer !== null && (
           <span className="mt-0.5 block text-xs text-muted-foreground">
             Reponer {formatearCantidad(reponer, unidad)}
@@ -95,7 +102,7 @@ function CeldasStock({
   )
 }
 
-// Para cambiar el mínimo y el máximo de un producto en una sucursal.
+// Para ajustar el stock de un producto en una sucursal, o su mínimo y su máximo.
 type Edicion = {
   // La que se ve, si es una sola. null = se ven varias: cada una va en su fila.
   sucursalActiva: Sucursal | null
@@ -103,7 +110,7 @@ type Edicion = {
   operables: Sucursal[]
   elegido: boolean
   onElegir: () => void
-  onGuardado: (texto: string) => void
+  onGuardado: (aviso: Aviso) => void
 }
 
 function Fila({
@@ -122,44 +129,79 @@ function Fila({
   const abierta = elegida ?? (estado !== '' && producto.nivel !== estado)
   const paraReponer = sucursales.filter((s) => s.nivel !== 'normal').length
   const Flecha = abierta ? ChevronDown : ChevronRight
-  // El id de la sucursal con el formulario abierto.
-  const [editando, setEditando] = useState<string | null>(null)
+  // El formulario abierto y en qué sucursal.
+  const [editando, setEditando] = useState<{
+    sucursalId: string
+    que: 'ajuste' | 'limites'
+  } | null>(null)
   const puedeEditar = operables.length > 0
+  // Si se ve una sola sucursal, no hace falta aclarar cuál es.
+  const conLugar = (sucursal: Sucursal) =>
+    conVariante(producto) + (sucursalActiva ? '' : ` en ${sucursal.nombre}`)
 
   const celdaEditar = (sucursal: Sucursal | null, alto: string) =>
     puedeEditar && (
       <td className={`${alto} text-right`}>
         {sucursal && operables.some((s) => s.id === sucursal.id) && (
-          <Button
-            size="icon-xs"
-            variant="ghost"
-            title="Definir mínimo y máximo"
-            aria-label={`Definir mínimo y máximo de ${conVariante(producto)} en ${sucursal.nombre}`}
-            aria-expanded={editando === sucursal.id}
-            onClick={() => setEditando(editando === sucursal.id ? null : sucursal.id)}
-          >
-            <Pencil aria-hidden />
-          </Button>
+          <div className="flex flex-col items-end gap-1 sm:flex-row sm:justify-end">
+            {(
+              [
+                { que: 'ajuste', titulo: 'Ajustar stock', Icono: Diff },
+                { que: 'limites', titulo: 'Definir mínimo y máximo', Icono: Pencil },
+              ] as const
+            ).map(({ que, titulo, Icono }) => {
+              const abierto = editando?.sucursalId === sucursal.id && editando.que === que
+              return (
+                <Button
+                  key={que}
+                  size="icon-xs"
+                  variant="ghost"
+                  title={titulo}
+                  aria-label={`${titulo} de ${conVariante(producto)} en ${sucursal.nombre}`}
+                  aria-expanded={abierto}
+                  onClick={() => setEditando(abierto ? null : { sucursalId: sucursal.id, que })}
+                >
+                  <Icono aria-hidden />
+                </Button>
+              )
+            })}
+          </div>
         )}
       </td>
     )
-  const filaFormulario = (sucursal: Sucursal | null, actuales: Limites) =>
+  const filaFormulario = (sucursal: Sucursal | null, actuales: Actuales) =>
     sucursal &&
-    editando === sucursal.id && (
+    editando?.sucursalId === sucursal.id && (
       <tr className="bg-muted/40">
         <td colSpan={COLUMNAS} className="p-3">
-          <LimitesStock
-            productos={[producto]}
-            sucursales={[sucursal]}
-            actuales={actuales}
-            onGuardado={() => {
-              setEditando(null)
-              onGuardado(
-                `Guardamos el mínimo y el máximo de ${conVariante(producto)}${sucursalActiva ? '' : ` en ${sucursal.nombre}`}.`,
-              )
-            }}
-            onCancelar={() => setEditando(null)}
-          />
+          {editando.que === 'ajuste' ? (
+            <AjusteStock
+              producto={producto}
+              sucursal={sucursal}
+              cantidad={actuales.cantidad}
+              onGuardado={({ stock, enNegativo }) => {
+                setEditando(null)
+                onGuardado({
+                  texto: `Ajustamos el stock de ${conLugar(sucursal)}: ahora hay ${formatearCantidad(stock, unidadMedida)}.${enNegativo ? ' Quedó en negativo: revisalo cuando puedas.' : ''}`,
+                  advertencia: enNegativo,
+                })
+              }}
+              onCancelar={() => setEditando(null)}
+            />
+          ) : (
+            <LimitesStock
+              productos={[producto]}
+              sucursales={[sucursal]}
+              actuales={actuales}
+              onGuardado={() => {
+                setEditando(null)
+                onGuardado({
+                  texto: `Guardamos el mínimo y el máximo de ${conLugar(sucursal)}.`,
+                })
+              }}
+              onCancelar={() => setEditando(null)}
+            />
+          )}
         </td>
       </tr>
     )
@@ -240,7 +282,8 @@ function Fila({
   )
 }
 
-// Consulta de stock por sucursal (HU-02-23), con su mínimo y su máximo (HU-02-35).
+// Consulta de stock por sucursal (HU-02-23), con su mínimo y su máximo (HU-02-35)
+// y los ajustes (HU-02-25).
 export function InventarioPage() {
   const [params, setParams] = useSearchParams()
   const filtros = leerFiltrosStock(params)
@@ -253,9 +296,9 @@ export function InventarioPage() {
   // Se mantienen al cambiar de página o de filtro, para juntar de varias búsquedas.
   const [elegidos, setElegidos] = useState<ProductoElegido[]>([])
   const [aplicando, setAplicando] = useState(false)
-  const [aviso, setAviso] = useState('')
+  const [aviso, setAviso] = useState<Aviso | null>(null)
   const elegir = (productos: ProductoElegido[], si: boolean) => {
-    setAviso('')
+    setAviso(null)
     const ids = new Set(productos.map((p) => p.id))
     const demas = elegidos.filter((p) => !ids.has(p.id))
     setElegidos(si ? [...demas, ...productos] : demas)
@@ -353,8 +396,11 @@ export function InventarioPage() {
               </div>
             </div>
             {aviso && (
-              <p role="status" className="text-sm text-muted-foreground">
-                {aviso}
+              <p
+                role="status"
+                className={`text-sm ${aviso.advertencia ? 'rounded-lg bg-amber-50 p-3 text-amber-900' : 'text-muted-foreground'}`}
+              >
+                {aviso.texto}
               </p>
             )}
             {elegidos.length > 0 && operables.length > 0 && (
@@ -385,11 +431,12 @@ export function InventarioPage() {
                       .map((s) => s.id)}
                     onGuardado={() => {
                       elegir(elegidos, false)
-                      setAviso(
-                        elegidos.length === 1
-                          ? `Guardamos los cambios de ${conVariante(elegidos[0])}.`
-                          : `Guardamos los cambios de ${elegidos.length} productos.`,
-                      )
+                      setAviso({
+                        texto:
+                          elegidos.length === 1
+                            ? `Guardamos los cambios de ${conVariante(elegidos[0])}.`
+                            : `Guardamos los cambios de ${elegidos.length} productos.`,
+                      })
                     }}
                     onCancelar={() => setAplicando(false)}
                   />
