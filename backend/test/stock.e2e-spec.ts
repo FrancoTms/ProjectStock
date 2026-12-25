@@ -614,6 +614,179 @@ describe('Consulta de stock (e2e)', () => {
     });
   });
 
+  describe('stock crítico', () => {
+    const pedirCritico = (filtros: object = {}, token = dueno) =>
+      servidor()
+        .get('/api/stock/critico')
+        .query(filtros)
+        .set('Authorization', `Bearer ${token}`);
+    const critico = async (filtros: object = {}, token = dueno) =>
+      (await pedirCritico(filtros, token).expect(200)).body as Inventario;
+    const faltan = async (filtros: object = {}, token = dueno) =>
+      (await critico(filtros, token)).productos.map((p) => p.nombre);
+    const crearCon = async (
+      nombre: string,
+      cantidad: number,
+      minimo: number | null,
+      datos: object = {},
+    ) => {
+      const { id } = await crear(nombre, { unidadMedida: 'KG', ...datos });
+      await poner(id, cantidad, minimo);
+      return id;
+    };
+
+    it('trae lo que falta, primero lo más urgente', async () => {
+      await crearCon('Al límite', 10, 10);
+      await crearCon('Alcanza', 10.001, 10);
+      await crearCon('Agotado sin mínimo', 0, null);
+      await crearCon('Bajo', 6, 10);
+      await crearCon('Casi nada', 0.001, 900_000_000);
+      await crearCon('Crítico', 50, 100);
+      await crearCon('Negativo', -2, 10);
+      await crearCon('Sin mínimo', 1, null);
+      await crearCon('Agotado', 0, 10);
+      await crearCon('Zócalo agotado', 0, 5);
+      const { productos, total, hayProductos } = await critico();
+      expect(productos.map((p) => [p.nombre, p.nivel])).toEqual([
+        ['Negativo', 'sin'],
+        ['Agotado', 'sin'],
+        ['Zócalo agotado', 'sin'],
+        ['Agotado sin mínimo', 'sin'],
+        ['Casi nada', 'critico'],
+        ['Crítico', 'critico'],
+        ['Bajo', 'bajo'],
+        ['Al límite', 'bajo'],
+      ]);
+      expect({ total, hayProductos }).toEqual({ total: 8, hayProductos: true });
+      expect(productos[5]).toMatchObject({ cantidad: '50', minimo: '100' });
+    });
+
+    it('filtra por categoría, con sus subcategorías, y por texto', async () => {
+      const almacen = await crearCategoria('Almacén');
+      const infusiones = await crearCategoria('Infusiones', almacen);
+      await crearCon('Yerba', 1, 10, { categoriaId: infusiones });
+      await crearCon('Fideos', 0, 10, { categoriaId: almacen });
+      await crearCon('Té', 50, 10, { categoriaId: infusiones });
+      await crearCon('Jabón', 0, 10);
+      expect(await faltan({ categoria: almacen })).toEqual(['Fideos', 'Yerba']);
+      expect(await faltan({ categoria: infusiones })).toEqual(['Yerba']);
+      expect(await faltan({ buscar: 'jab' })).toEqual(['Jabón']);
+    });
+
+    it('no incluye los inactivos ni, si no falta nada, ninguno', async () => {
+      const id = await crearCon('Viejo', 0, 10);
+      await crearCon('Yerba', 50, 10);
+      await prisma.producto.update({ where: { id }, data: { activo: false } });
+      expect(await critico()).toMatchObject({
+        productos: [],
+        total: 0,
+        hayProductos: true,
+      });
+    });
+
+    it('cuenta cada variante por separado', async () => {
+      const remera = await crear('Remera', {
+        variantes: {
+          atributos: ['Talle'],
+          combinaciones: [{ valores: ['M'] }, { valores: ['L'] }],
+        },
+      });
+      await poner(remera.variantes[0].id, 9, 3);
+      await poner(remera.variantes[1].id, 1, 3);
+      const { productos, total } = await critico();
+      expect(total).toBe(1);
+      expect(productos).toMatchObject([{ nombre: 'Remera', variante: 'L' }]);
+    });
+
+    it('con "todas", cuenta el producto una vez y dice en cuáles falta', async () => {
+      const yerba = await crearCon('Yerba', 30, 10);
+      const te = await crearCon('Té', 4, 10);
+      const cafe = await crearCon('Café', 30, 10);
+      const norte = await crearSucursal('Norte');
+      await poner(yerba, 1, 10, norte);
+      await poner(te, 8, 10, norte);
+      await poner(cafe, 30, 10, norte);
+      await elegirSucursal(null).expect(200);
+      const { productos, total } = await critico();
+      expect(total).toBe(2);
+      // La yerba alcanza en total, pero en Norte es lo que peor está.
+      expect(
+        productos.map((p) => [
+          p.nombre,
+          p.sucursales.map((s) => [s.nombre, s.cantidad, s.minimo, s.nivel]),
+        ]),
+      ).toEqual([
+        ['Yerba', [['Norte', '1', '10', 'critico']]],
+        [
+          'Té',
+          [
+            [expect.any(String), '4', '10', 'critico'],
+            ['Norte', '8', '10', 'bajo'],
+          ],
+        ],
+      ]);
+
+      await elegirSucursal(central).expect(200);
+      expect(await critico()).toMatchObject({
+        total: 1,
+        productos: [{ nombre: 'Té', cantidad: '4', sucursales: [] }],
+      });
+      const encargado = await conRol('ENCARGADO', [norte]);
+      expect(await faltan({}, encargado)).toEqual(['Yerba', 'Té']);
+    });
+
+    it('pagina de a 20 sin perder el orden', async () => {
+      const datos = Array.from({ length: 25 }, (_, i) => ({
+        id: `critico-e2e-${i}`,
+        cantidad: 25 - i,
+      }));
+      await prisma.producto.createMany({
+        data: datos.map(({ id }) => ({
+          id,
+          negocioId,
+          sku: id,
+          nombre: 'Igual',
+          unidadMedida: 'UNIDAD' as const,
+          precioVenta: 10,
+        })),
+      });
+      await prisma.stock.createMany({
+        data: datos.map(({ id, cantidad }) => ({
+          productoId: id,
+          sucursalId: central,
+          negocioId,
+          cantidad,
+          minimo: 100,
+        })),
+      });
+      const [una, dos] = [await critico(), await critico({ pagina: 2 })];
+      expect(una).toMatchObject({ total: 25, paginas: 2 });
+      expect(
+        [...una.productos, ...dos.productos].map((p) => Number(p.cantidad)),
+      ).toEqual(datos.map((_, i) => i + 1));
+    });
+
+    it('no muestra lo de otra empresa y exige el permiso', async () => {
+      await crearCon('Yerba', 0, 10);
+      const otro = await registrar('otro');
+      await crearEmpresa(otro, 'Kiosco');
+      expect(await critico({}, otro)).toMatchObject({
+        total: 0,
+        hayProductos: false,
+      });
+      const empleado = await conRol('EMPLEADO', [central]);
+      await prisma.rolPermiso.deleteMany({
+        where: {
+          negocioId,
+          rol: { clave: 'EMPLEADO' },
+          permiso: { codigo: 'stock.ver' },
+        },
+      });
+      const res = await pedirCritico({}, empleado).expect(403);
+      expect(res.body.permiso).toBe('stock.ver');
+    });
+  });
+
   it('sin permiso para ver el stock, se rechaza', async () => {
     const empleado = await conRol('EMPLEADO', [central]);
     await pedir({}, empleado).expect(200);

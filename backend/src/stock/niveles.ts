@@ -24,3 +24,12 @@ export const A_REPONER = Prisma.sql`
       AND s.stock_maximo > s.cantidad
     THEN s.stock_maximo - s.cantidad
   END`;
+
+// Qué tan urgente es reponer en una sucursal (HU-02-37): qué parte del mínimo queda.
+// De menor a mayor deja primero lo que no tiene stock, después lo crítico y lo bajo.
+// null = sin mínimo y con stock. s: la tabla stock.
+export const URGENCIA = Prisma.sql`
+  CASE
+    WHEN s.stock_minimo > 0 THEN s.cantidad * 1E0 / s.stock_minimo
+    WHEN s.cantidad <= 0 THEN 0
+  END`;

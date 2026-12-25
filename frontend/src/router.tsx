@@ -33,6 +33,7 @@ import { RecuperarPage } from '@/pages/RecuperarPage'
 import { RegistroPage } from '@/pages/RegistroPage'
 import { RestablecerPage } from '@/pages/RestablecerPage'
 import { SesionesPage } from '@/pages/SesionesPage'
+import { StockCriticoPage } from '@/pages/StockCriticoPage'
 import { SucursalesPage } from '@/pages/SucursalesPage'
 import { UsuariosPage } from '@/pages/UsuariosPage'
 import { VerificarCorreoPage } from '@/pages/VerificarCorreoPage'
@@ -43,6 +44,7 @@ const PANTALLAS: Record<string, ReactNode> = {
   '/productos': <ProductosPage />,
   '/productos/categorias': <CategoriasPage />,
   '/stock': <InventarioPage />,
+  '/stock/critico': <StockCriticoPage />,
   '/usuarios': <UsuariosPage />,
   '/empresa': <EmpresaPage />,
   '/sucursales': <SucursalesPage />,

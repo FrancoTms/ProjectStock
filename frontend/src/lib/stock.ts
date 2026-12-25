@@ -80,7 +80,7 @@ export const leerFiltrosStock = (params: URLSearchParams): FiltrosStock => ({
   estado: CODIGOS_NIVEL.find((nivel) => nivel === params.get('estado')) ?? '',
 })
 
-export function aDireccionStock({ pagina, ...filtros }: FiltrosStock) {
+export function aDireccionStock({ pagina, ...filtros }: FiltrosCritico & Partial<FiltrosStock>) {
   const params = new URLSearchParams()
   for (const [campo, valor] of Object.entries(filtros)) {
     if (valor) params.set(campo, valor)
@@ -95,6 +95,18 @@ export const useStock = (filtros: FiltrosStock) =>
     queryKey: ['stock', filtros],
     queryFn: async () => (await api.get<Inventario>('/stock', { params: filtros })).data,
     // Mientras llega lo nuevo queda lo anterior, sin parpadeos.
+    placeholderData: keepPreviousData,
+  })
+
+// Los de la dirección, sin el estado.
+export type FiltrosCritico = Omit<FiltrosStock, 'estado'>
+
+// Lo que hay que reponer en esas mismas sucursales, primero lo más urgente (HU-02-37).
+// En cada producto vienen solo las sucursales donde falta.
+export const useStockCritico = (filtros: FiltrosCritico) =>
+  useQuery({
+    queryKey: ['stock', 'critico', filtros],
+    queryFn: async () => (await api.get<Inventario>('/stock/critico', { params: filtros })).data,
     placeholderData: keepPreviousData,
   })
 
