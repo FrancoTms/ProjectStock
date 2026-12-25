@@ -131,6 +131,8 @@ export class DetalleProductosService {
         observacion: true,
         transferenciaId: true,
         recuentoId: true,
+        anula: { select: { tipo: true, motivo: true, creadoEn: true } },
+        anulacion: { select: { autor: true, creadoEn: true } },
         autor: true,
         creadoEn: true,
         producto: { select: { variante: true } },

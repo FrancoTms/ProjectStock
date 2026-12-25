@@ -3,6 +3,7 @@ import {
   Controller,
   Get,
   HttpCode,
+  Param,
   Post,
   Put,
   Query,
@@ -16,6 +17,7 @@ import { RequierePermiso } from '../permisos/requiere-permiso.decorator.js';
 import { FiltrosDeListadoDto } from '../productos/dto/filtros-de-listado.dto.js';
 import { AjusteStockService } from './ajuste-stock.service.js';
 import { AlertasStockService } from './alertas-stock.service.js';
+import { AnulacionMovimientosService } from './anulacion-movimientos.service.js';
 import { CargaInicialService } from './carga-inicial.service.js';
 import { ConsultaStockService } from './consulta-stock.service.js';
 import {
@@ -23,6 +25,7 @@ import {
   AjustarVariosDto,
   ProductoPorCodigoDto,
 } from './dto/ajustar-stock.dto.js';
+import { AnularMovimientoDto } from './dto/anular-movimiento.dto.js';
 import {
   CargarStockInicialDto,
   ListarCargaInicialDto,
@@ -43,6 +46,7 @@ export class StockController {
     private readonly ajustes: AjusteStockService,
     private readonly historial: HistorialStockService,
     private readonly alertas: AlertasStockService,
+    private readonly anulaciones: AnulacionMovimientosService,
   ) {}
 
   // El de la sucursal elegida en la barra superior o, con "todas", el total y el
@@ -112,6 +116,19 @@ export class StockController {
       type: TIPO_EXCEL,
       disposition: 'attachment; filename="movimientos.xlsx"',
     });
+  }
+
+  // Revierte un ajuste o una merma cargados por error (HU-02-30). Devuelve cuánto quedó.
+  @RequierePermiso('stock.ajustar')
+  @HttpCode(200)
+  @Post('movimientos/:id/anulacion')
+  anularMovimiento(
+    @EmpresaActual() negocioId: string,
+    @SesionActual() sesion: SesionActiva,
+    @Param('id') id: string,
+    @Body() { motivo }: AnularMovimientoDto,
+  ) {
+    return this.anulaciones.anular(negocioId, sesion.usuario.id, id, motivo);
   }
 
   // Mínimo y máximo, en uno o varios productos y sucursales (HU-02-35).

@@ -20,6 +20,8 @@ type NuevosMovimientos = {
   // La operación que los originó, para abrirla desde el historial.
   transferenciaId?: string;
   recuentoId?: string;
+  // El movimiento que se anula (HU-02-30): va con uno solo.
+  anulaId?: string;
   // true = no puede salir más de lo que hay, aunque la empresa permita el stock negativo.
   exigirDisponible?: boolean;
   // + entra, - sale. costoUnitario: el de ese momento, solo en las mermas.
@@ -117,6 +119,7 @@ export async function registrarMovimientos(
     observacion,
     transferenciaId,
     recuentoId,
+    anulaId,
     exigirDisponible = false,
     movimientos,
   }: NuevosMovimientos,
@@ -149,6 +152,7 @@ export async function registrarMovimientos(
       costoUnitario,
       transferenciaId,
       recuentoId,
+      anulaId,
     };
   });
   // Una entrada siempre se acepta, aunque no alcance a salir del negativo.

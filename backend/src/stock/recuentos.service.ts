@@ -27,6 +27,7 @@ import { buscarPorCodigo } from '../productos/por-codigo.js';
 import { errorDeCantidad, textoConUnidad } from '../productos/unidades.js';
 import { conVariante } from '../productos/variantes.js';
 import { AccesoSucursalesService } from '../sucursales/acceso-sucursales.service.js';
+import { ESTA_ANULADO } from './anulaciones.js';
 import { STOCK_MAXIMO } from './dto/ajustar-stock.dto.js';
 import type {
   BuscarParaContarDto,
@@ -808,6 +809,8 @@ const costoDe = ({ estado }: RecuentoBuscado) =>
 
 // Si después de contarlo se corrigió con un ajuste o una merma, puede haber sido por esta
 // misma diferencia: al aprobarlo se ajustaría dos veces. Una devolución es mercadería que entró.
+// Si esa corrección se anuló, es como si no se hubiera hecho; pero anular una anterior al
+// conteo también corrige el stock.
 export const ajustadoDespues = (
   negocioId: string,
   recuento: Pick<RecuentoBuscado, 'estado' | 'sucursal'>,
@@ -817,8 +820,13 @@ export const ajustadoDespues = (
         SELECT 1 FROM movimientos_stock m
         WHERE m.negocio_id = ${negocioId} AND m.producto_id = i.producto_id
           AND m.sucursal_id = ${recuento.sucursal.id}
-          AND m.tipo IN ('AJUSTE', 'MERMA')
-          AND m.motivo <> 'DEVOLUCION' AND m.creado_en > i.contado_en)`
+          AND m.creado_en > i.contado_en
+          AND (
+            (m.tipo IN ('AJUSTE', 'MERMA') AND m.motivo <> 'DEVOLUCION'
+              AND NOT ${ESTA_ANULADO})
+            OR EXISTS (
+              SELECT 1 FROM movimientos_stock o
+              WHERE o.id = m.anula_id AND o.creado_en <= i.contado_en)))`
     : Prisma.sql`FALSE`;
 
 const stockOculto = () =>

@@ -94,6 +94,11 @@ El catálogo y los precios son de la empresa; las cantidades, de cada sucursal (
 - La regla de stock negativo de la empresa la aplica `registrarMovimientos()` para todos los módulos: si una salida no alcanza, rechaza la operación entera con un 409 `STOCK_INSUFICIENTE` (con cuánto hay de cada uno) o, si la empresa lo permite, la guarda y devuelve en `enNegativo` los productos que hay que advertir. No la controles aparte
 - Si antes de mover hay que controlar algo (que alcance, que no tenga movimientos), empezá la transacción con `bloquearStock()`: devuelve cuánto hay y hace esperar a las demás operaciones sobre esos productos
 - Los movimientos no se editan ni se borran: `deEmpresa()` lo rechaza. Un error se corrige con otro movimiento
+- Un ajuste o una merma cargados por error se anulan desde Movimientos (`POST /stock/movimientos/:id/anulacion`, `AnulacionMovimientosService`, HU-02-30), con el permiso `stock.ajustar` y en todos los planes:
+  - Se guarda el movimiento inverso, de tipo `ANULACION`, con el `anulaId` del original y el motivo en `observacion`. Cada uno se anula una sola vez: lo controla también la base
+  - Respeta la regla de stock negativo: si lo que entró por error ya salió, se rechaza o se avisa
+  - Una anulación no se anula. Los movimientos de transferencias, ventas y compras se anulan desde su operación, y los de un recuento aprobado o la carga inicial se corrigen con un ajuste
+  - Donde se sumen movimientos por tipo, dejá afuera los anulados con `ESTA_ANULADO` (`backend/src/stock/anulaciones.ts`), como en los totales de mermas
 - El historial (`GET /stock/movimientos`, `HistorialStockService`, HU-02-29) muestra los de la sucursal elegida arriba o, con "todas", los de cada una. Al sumar un tipo o un motivo, agregá su texto ahí y en `frontend/src/lib/stock.ts`. Los de una transferencia guardan su `transferenciaId`, y los de un recuento, su `recuentoId`: se abren con `<QueMovimiento>`; cuando existan ventas y compras, falta hacer lo mismo
 - Para exportar a Excel, `crearExcel()` (`backend/src/archivos/excel.ts`): recibe las columnas y las filas, y escribe las fechas con la hora de la empresa. Se arma en memoria: poné un tope de filas, como el historial
 - La carga inicial (`CargaInicialService`) es una sola por producto y sucursal: con movimientos ahí, se rechaza
@@ -173,7 +178,7 @@ Contar lo que hay en una sucursal para compararlo con el sistema (HU-02-33). Dep
 - Quiénes contaron cada producto queda en `recuento_contadores`. La cuenta compartida figura como "Empleado"
 - Uno finalizado lo revisa quien tiene además `recuentos.aprobar` y `stock.ver` (`RevisionRecuentosService`, HU-02-34). El valor de las diferencias es a costo y sale solo con `costos.ver`
 - Al aprobarlo se ajustan todas las diferencias o ninguna, con movimientos `AJUSTE` que guardan su `recuentoId`. Se suma o se resta la diferencia: no se fija lo contado, así vale lo que se movió después. El costo de ese momento queda en `recuento_items`
-- Si a un producto se le ajustó el stock o se le registró una merma después de contarlo (salvo un ajuste por devolución), la diferencia puede estar ya corregida: se rechaza con un 409 `PRODUCTOS_AJUSTADOS` hasta que se confirme con `aunqueAjustados`
+- Si a un producto se le ajustó el stock o se le registró una merma después de contarlo (salvo un ajuste por devolución), y no se anuló, o si se anuló uno anterior al conteo, la diferencia puede estar ya corregida: se rechaza con un 409 `PRODUCTOS_AJUSTADOS` hasta que se confirme con `aunqueAjustados`
 - El pedido lleva el `finalizadoEn` que se vio: si mientras tanto se volvió a contar, se rechaza con un 409 `RECUENTO_CAMBIO`
 - Al pedir que se vuelvan a contar productos, el recuento vuelve a quedar en curso y se borra lo contado solo de esos (`recontar`). Descartarlo no cambia el stock
 - No se borran: `deEmpresa()` lo rechaza, porque se irían sus movimientos
