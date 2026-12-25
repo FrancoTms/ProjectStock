@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { leerImporte } from '@/lib/importes'
+import { aTextoMargen, leerMargen, margenDe } from '@/lib/precios'
 import { ALICUOTAS_IVA, CODIGOS_UNIDAD, type ProductoEditable } from '@/lib/productos'
 
 // El formulario del alta y de la edición: los mismos datos y las mismas validaciones.
@@ -33,6 +34,14 @@ export const productoSchema = z.object({
     .string()
     .trim()
     .refine((texto) => !texto || esImporte(texto), IMPORTE_INVALIDO),
+  // No se guarda: sale del costo y del precio, o sirve para calcular el precio.
+  margen: z
+    .string()
+    .trim()
+    .refine(
+      (texto) => !texto || leerMargen(texto) !== null,
+      'Ingresá un porcentaje desde -100, por ejemplo 50 o 33,5',
+    ),
   // "" = sin indicar.
   alicuotaIva: z.enum(['', ...ALICUOTAS_IVA]),
 })
@@ -48,6 +57,7 @@ export const PRODUCTO_VACIO: ProductoForm = {
   descripcion: '',
   categoriaId: '',
   precioCosto: '',
+  margen: '',
   alicuotaIva: '21',
 }
 
@@ -86,5 +96,8 @@ export const aFormulario = (producto: ProductoEditable): ProductoForm => ({
   descripcion: producto.descripcion ?? '',
   categoriaId: producto.categoria?.id ?? '',
   precioCosto: aTextoImporte(producto.precioCosto),
+  margen: aTextoMargen(
+    margenDe(Number(producto.precioVenta), Number(producto.precioCosto ?? 0)),
+  ),
   alicuotaIva: aAlicuota(producto.alicuotaIva),
 })

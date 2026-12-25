@@ -68,6 +68,8 @@ export type NuevoProducto = {
   alicuotaIva: number | null
   // null = producto simple.
   variantes: NuevasVariantes | null
+  // Ya se confirmó que se vende por debajo del costo (HU-02-11).
+  aunqueBajoCosto?: boolean
 }
 
 export type ProductoCreado = {
@@ -126,6 +128,14 @@ export function campoRepetido(error: unknown) {
   const { codigo = '', combinacion } = error.response?.data ?? {}
   const campo = CAMPO_REPETIDO[codigo]
   return campo && { campo, combinacion }
+}
+
+// Si el backend rechazó un precio por debajo del costo (HU-02-11), en qué variantes. En
+// un producto simple, ninguna.
+export function precioBajoCosto(error: unknown) {
+  if (!isAxiosError<{ codigo?: string; variantes?: string[] }>(error)) return undefined
+  const { codigo, variantes = [] } = error.response?.data ?? {}
+  return codigo === 'PRECIO_BAJO_COSTO' ? { variantes } : undefined
 }
 
 export type VarianteListada = {

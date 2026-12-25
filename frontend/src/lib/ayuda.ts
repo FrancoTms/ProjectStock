@@ -42,6 +42,13 @@ export const PREGUNTAS: Pregunta[] = [
     permisos: ['productos.ver', 'productos.editar'],
   },
   {
+    pregunta: '¿Cómo calculo el precio con mi margen?',
+    respuesta:
+      'Al cargar o editar un producto, escribí el costo y el margen, y calculamos el precio de venta. Si escribís el precio, calculamos el margen. El margen es sobre el costo: con un costo de $ 100 y un margen de 50 %, el precio es $ 150. Los dos importes van con IVA incluido. Si el precio queda por debajo del costo, te avisamos antes de guardar.',
+    enlace: { texto: 'Ir a Productos', ruta: '/productos' },
+    permisos: ['productos.ver', 'productos.editar', 'costos.ver'],
+  },
+  {
     pregunta: '¿Cómo cambio el precio u otro dato de un producto?',
     respuesta:
       'Desde Productos, con el lápiz de cada uno. El precio nuevo vale para todas las sucursales. El stock no se cambia ahí, sino con un ajuste desde Inventario, y la unidad de medida queda fija cuando el producto ya tiene movimientos.',

@@ -8,6 +8,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { AvisoError } from '@/components/AvisosFormulario'
 import { CamposProducto } from '@/components/CamposProducto'
 import { EdicionVariantes } from '@/components/EditorVariantes'
+import { PrecioBajoCosto } from '@/components/PrecioBajoCosto'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { api } from '@/lib/api'
@@ -20,12 +21,13 @@ import {
   productoSchema,
 } from '@/lib/formulario-producto'
 import { leerImporte } from '@/lib/importes'
-import { mensajeDeError } from '@/lib/permisos'
+import { mensajeDeError, usePermisos } from '@/lib/permisos'
 import { useFormato } from '@/lib/preferencias'
 import {
   buscarProducto,
   campoRepetido,
   type EstadoListado,
+  precioBajoCosto,
   type ProductoEditable,
   UNIDADES,
   useVueltaDeEdicion,
@@ -140,15 +142,25 @@ function Formulario({
     resolver: zodResolver(productoSchema),
     defaultValues: aFormulario(producto),
   })
-  const { control, handleSubmit, setError } = form
-  const importe = leerImporte(useWatch({ control, name: 'precioVenta' }))
+  const { control, handleSubmit, setError, setFocus } = form
+  const { puede } = usePermisos()
+  const [importe, costo] = useWatch({ control, name: ['precioVenta', 'precioCosto'] }).map(
+    leerImporte,
+  )
   const [variantes, setVariantes] = useState(() => aDatosVariantes(producto))
   const [erroresVariantes, setErroresVariantes] = useState<ErroresVariantes>(SIN_ERRORES)
   // Cómo quedó después de que lo cambió otra persona.
   const [actual, setActual] = useState<ProductoEditable | null>(null)
 
   const guardar = useMutation({
-    mutationFn: async (datos: ProductoForm) =>
+    mutationFn: async ({
+      datos,
+      aunqueBajoCosto,
+    }: {
+      datos: ProductoForm
+      // Ya se confirmó (HU-02-11).
+      aunqueBajoCosto?: boolean
+    }) =>
       (
         await api.patch<ProductoEditable>(`/productos/${producto.id}`, {
           ...aDatos(datos),
@@ -166,6 +178,7 @@ function Formulario({
               }
             : { codigoBarras: datos.codigoBarras }),
           actualizadoEn: (actual ?? producto).actualizadoEn,
+          aunqueBajoCosto,
         })
       ).data,
     onSuccess: ({ nombre }) => {
@@ -213,12 +226,18 @@ function Formulario({
       }),
     )
     setErroresVariantes({ filas })
-    if (!Object.keys(filas).length) guardar.mutate(datos)
+    if (!Object.keys(filas).length) guardar.mutate({ datos })
   })
   const codigoError = codigoDe(guardar.error)
+  const bajoCosto = precioBajoCosto(guardar.error)
+  // La confirmación vale para lo que se advirtió: si cambia algo, se controla de nuevo.
+  const descartarAviso = () => {
+    if (bajoCosto) guardar.reset()
+  }
   // Los que ya se muestran en su campo o con lo que cambió la otra persona.
   const yaSeMuestra =
     campoRepetido(guardar.error) ||
+    bajoCosto ||
     codigoError?.startsWith('UNIDAD_') ||
     (codigoError === 'PRODUCTO_CAMBIO' && actual)
 
@@ -232,7 +251,12 @@ function Formulario({
         </CardDescription>
       </CardHeader>
       <CardContent>
-        <form noValidate className="grid gap-6" onSubmit={enviar}>
+        <form
+          noValidate
+          className="grid gap-6"
+          onSubmit={enviar}
+          onChange={descartarAviso}
+        >
           <CamposProducto
             form={form}
             conVariantes={producto.conVariantes}
@@ -241,6 +265,9 @@ function Formulario({
               producto.tieneMovimientos
                 ? 'No se puede cambiar: el producto ya tiene movimientos de stock.'
                 : undefined
+            }
+            precioFijo={
+              puede('precios.editar') ? undefined : 'No tenés permiso para cambiar precios.'
             }
             categoriaActual={
               producto.categoria
@@ -254,6 +281,8 @@ function Formulario({
                 datos={variantes}
                 errores={erroresVariantes}
                 precio={importe === null ? undefined : formato.importe(importe)}
+                costo={costo}
+                precioFijo={!puede('precios.editar')}
                 onChange={(datos) => {
                   setVariantes(datos)
                   setErroresVariantes(SIN_ERRORES)
@@ -268,7 +297,19 @@ function Formulario({
               generico="No pudimos guardar los cambios. Probá de nuevo en unos minutos."
             />
           )}
-          {actual ? (
+          {bajoCosto ? (
+            <PrecioBajoCosto
+              variantes={bajoCosto.variantes}
+              guardando={guardar.isPending}
+              onGuardar={() =>
+                guardar.variables && guardar.mutate({ ...guardar.variables, aunqueBajoCosto: true })
+              }
+              onRevisar={() => {
+                guardar.reset()
+                setFocus('precioVenta')
+              }}
+            />
+          ) : actual ? (
             <CambioDeOtro
               abierto={producto}
               actual={actual}

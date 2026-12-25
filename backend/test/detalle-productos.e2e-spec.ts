@@ -221,7 +221,7 @@ describe('Detalle de producto (e2e)', () => {
     });
     const gratis = await alta({ precioCosto: 0 });
     expect((await detalle(gratis.id)).margen).toBeNull();
-    const pierde = await alta({ precioCosto: 150 });
+    const pierde = await alta({ precioCosto: 150, aunqueBajoCosto: true });
     expect((await detalle(pierde.id)).margen).toBe('-33.3');
   });
 

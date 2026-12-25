@@ -7,6 +7,7 @@ import { Link } from 'react-router-dom'
 import { AvisoError } from '@/components/AvisosFormulario'
 import { CamposProducto } from '@/components/CamposProducto'
 import { EditorVariantes } from '@/components/EditorVariantes'
+import { PrecioBajoCosto } from '@/components/PrecioBajoCosto'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { api } from '@/lib/api'
@@ -24,6 +25,7 @@ import {
   campoRepetido,
   formatearCantidad,
   type NuevoProducto,
+  precioBajoCosto,
   type ProductoCreado,
   useRutaListado,
 } from '@/lib/productos'
@@ -50,7 +52,8 @@ const aPedido = (datos: ProductoForm, variantes: Variantes | null): NuevoProduct
 const textoVariantes = ({ variantes: { length } }: ProductoCreado) =>
   length ? `, con ${length} ${length === 1 ? 'variante' : 'variantes'}` : ''
 
-// Alta de productos (HU-02-01, HU-02-08, HU-02-17). Al guardar queda lista para cargar otro.
+// Alta de productos (HU-02-01, HU-02-08, HU-02-11, HU-02-17). Al guardar queda lista para
+// cargar otro.
 export function NuevoProductoPage() {
   const queryClient = useQueryClient()
   const formato = useFormato()
@@ -60,7 +63,9 @@ export function NuevoProductoPage() {
     defaultValues: PRODUCTO_VACIO,
   })
   const { control, handleSubmit, reset, resetField, setError, setFocus } = form
-  const importe = leerImporte(useWatch({ control, name: 'precioVenta' }))
+  const [importe, costo] = useWatch({ control, name: ['precioVenta', 'precioCosto'] }).map(
+    leerImporte,
+  )
   // null = producto simple.
   const [variantes, setVariantes] = useState<Variantes | null>(null)
   const [erroresVariantes, setErroresVariantes] = useState<ErroresVariantes>(SIN_ERRORES)
@@ -109,6 +114,11 @@ export function NuevoProductoPage() {
     },
   })
   const creado = crear.data
+  const bajoCosto = precioBajoCosto(crear.error)
+  // La confirmación vale para lo que se advirtió: si cambia algo, se controla de nuevo.
+  const descartarAviso = () => {
+    if (bajoCosto) crear.reset()
+  }
   // Después de reset(), los campos se vuelven a registrar recién al dibujarse.
   useEffect(() => {
     if (creado) setFocus('nombre')
@@ -142,7 +152,12 @@ export function NuevoProductoPage() {
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <form noValidate className="grid gap-6" onSubmit={handleSubmit(guardar)}>
+          <form
+            noValidate
+            className="grid gap-6"
+            onSubmit={handleSubmit(guardar)}
+            onChange={descartarAviso}
+          >
             <CamposProducto
               form={form}
               conVariantes={!!variantes}
@@ -152,24 +167,42 @@ export function NuevoProductoPage() {
                 variantes={variantes}
                 errores={erroresVariantes}
                 precio={importe === null ? undefined : formato.importe(importe)}
-                onChange={cambiarVariantes}
+                costo={costo}
+                onChange={(nuevas) => {
+                  cambiarVariantes(nuevas)
+                  descartarAviso()
+                }}
               />
             </CamposProducto>
 
-            {crear.isError && !campoRepetido(crear.error) && (
+            {crear.isError && !campoRepetido(crear.error) && !bajoCosto && (
               <AvisoError
                 error={crear.error}
                 generico="No pudimos crear el producto. Probá de nuevo en unos minutos."
               />
             )}
-            <div className="flex gap-2">
-              <Button type="submit" size="lg" disabled={crear.isPending}>
-                {crear.isPending ? 'Creando…' : 'Crear producto'}
-              </Button>
-              <Button variant="ghost" size="lg" asChild>
-                <Link to={listado}>Cancelar</Link>
-              </Button>
-            </div>
+            {bajoCosto ? (
+              <PrecioBajoCosto
+                variantes={bajoCosto.variantes}
+                guardando={crear.isPending}
+                onGuardar={() =>
+                  crear.variables && crear.mutate({ ...crear.variables, aunqueBajoCosto: true })
+                }
+                onRevisar={() => {
+                  crear.reset()
+                  setFocus('precioVenta')
+                }}
+              />
+            ) : (
+              <div className="flex gap-2">
+                <Button type="submit" size="lg" disabled={crear.isPending}>
+                  {crear.isPending ? 'Creando…' : 'Crear producto'}
+                </Button>
+                <Button variant="ghost" size="lg" asChild>
+                  <Link to={listado}>Cancelar</Link>
+                </Button>
+              </div>
+            )}
           </form>
         </CardContent>
       </Card>

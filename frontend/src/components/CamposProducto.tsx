@@ -1,13 +1,20 @@
-import type { ComponentProps, ReactNode } from 'react'
+import { type ComponentProps, type ReactNode, useState } from 'react'
 import { type UseFormReturn, useWatch } from 'react-hook-form'
 import { MensajeCampo } from '@/components/AvisosFormulario'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { opcionesDe, useCategorias } from '@/lib/categorias'
 import { ESTILO_SELECT } from '@/lib/estilos'
-import type { ProductoForm } from '@/lib/formulario-producto'
+import { aTextoImporte, type ProductoForm } from '@/lib/formulario-producto'
 import { leerImporte } from '@/lib/importes'
 import { usePermisos } from '@/lib/permisos'
+import {
+  aTextoMargen,
+  leerMargen,
+  margenDe,
+  porcentaje,
+  precioConMargen,
+} from '@/lib/precios'
 import { useFormato } from '@/lib/preferencias'
 import { ALICUOTAS_IVA, CODIGOS_UNIDAD, UNIDADES } from '@/lib/productos'
 
@@ -20,31 +27,61 @@ type Props = {
   ayudaSku: string
   // Por qué no se puede cambiar la unidad de medida, si no se puede.
   unidadFija?: string
+  // Por qué no se puede cambiar el precio, si no se puede.
+  precioFijo?: string
   // La que ya tenía: se muestra aunque no esté en la lista.
   categoriaActual?: { id: string; texto: string }
   // El editor de variantes va entre lo obligatorio y lo opcional.
   children?: ReactNode
 }
 
-// Los datos de un producto, en el alta y en la edición (HU-02-01, HU-02-04, HU-02-08).
+// Los datos de un producto, en el alta y en la edición (HU-02-01, HU-02-04, HU-02-08,
+// HU-02-11).
 export function CamposProducto({
   form: {
     control,
     register,
-    formState: { errors },
+    getValues,
+    setValue,
+    formState: { errors, isSubmitted },
   },
   conVariantes,
   ayudaSku,
   unidadFija,
+  precioFijo,
   categoriaActual,
   children,
 }: Props) {
   const formato = useFormato()
   const { puede } = usePermisos()
   const categorias = useCategorias()
-  const [unidad, precio] = useWatch({ control, name: ['unidadMedida', 'precioVenta'] })
+  const [unidad, precio, textoCosto, alicuota] = useWatch({
+    control,
+    name: ['unidadMedida', 'precioVenta', 'precioCosto', 'alicuotaIva'],
+  })
   const { por } = UNIDADES[unidad]
   const importe = leerImporte(precio)
+  const costo = leerImporte(textoCosto)
+  const verCostos = puede('costos.ver')
+  const conIva = `con IVA incluido${alicuota && ` (${porcentaje(alicuota)})`}`
+
+  // Lo último que se escribió manda: al cambiar el costo, se recalcula lo otro.
+  const [mandaElMargen, setMandaElMargen] = useState(false)
+  const recalcular = (cambio: 'precioCosto' | 'margen' | 'precioVenta') => {
+    if (cambio !== 'precioCosto') setMandaElMargen(cambio === 'margen')
+    const actual = getValues()
+    const base = leerImporte(actual.precioCosto)
+    const margen = leerMargen(actual.margen)
+    const calculado = { shouldDirty: true, shouldValidate: isSubmitted }
+    if (cambio === 'margen' || (cambio === 'precioCosto' && mandaElMargen && margen !== null)) {
+      // Mientras falte uno de los dos, queda el precio que estaba.
+      if (!base || margen === null) return
+      setValue('precioVenta', aTextoImporte(String(precioConMargen(base, margen))), calculado)
+      return
+    }
+    const venta = leerImporte(actual.precioVenta)
+    setValue('margen', aTextoMargen(venta === null ? null : margenDe(venta, base)), calculado)
+  }
   const opciones = opcionesDe(categorias.data)
   if (categoriaActual && !opciones.some(({ id }) => id === categoriaActual.id)) {
     opciones.push(categoriaActual)
@@ -56,7 +93,11 @@ export function CamposProducto({
       'unidadMedida' | 'categoriaId' | 'alicuotaIva' | 'descripcion'
     >,
     label: string,
-    { ayuda, ...props }: ComponentProps<'input'> & { ayuda?: string } = {},
+    {
+      ayuda,
+      alCambiar,
+      ...props
+    }: ComponentProps<'input'> & { ayuda?: string; alCambiar?: () => void } = {},
   ) => (
     <div className="grid content-start gap-2">
       <Label htmlFor={nombre}>{label}</Label>
@@ -65,7 +106,7 @@ export function CamposProducto({
         autoComplete="off"
         aria-invalid={!!errors[nombre]}
         {...props}
-        {...register(nombre)}
+        {...register(nombre, { onChange: alCambiar })}
       />
       <MensajeCampo error={errors[nombre]?.message} ayuda={ayuda} />
     </div>
@@ -114,14 +155,68 @@ export function CamposProducto({
             }
           />
         </div>
-        {campo('precioVenta', `Precio de venta por ${por}`, {
-          inputMode: 'decimal',
-          ayuda:
-            importe === null
-              ? 'Precio final, con IVA incluido.'
-              : `${formato.importe(importe)} por ${por}, con IVA incluido.`,
-        })}
       </div>
+
+      <fieldset className="grid gap-4 border-t pt-4">
+        <legend className="sr-only">Precio</legend>
+        <p aria-hidden className="font-medium">
+          Precio por {por}
+        </p>
+        <div className="grid gap-4 sm:grid-cols-2">
+          {verCostos && (
+            <>
+              {campo('precioCosto', 'Costo (opcional)', {
+                inputMode: 'decimal',
+                alCambiar: () => recalcular('precioCosto'),
+                ayuda: 'Lo que pagás, con IVA incluido. Solo lo ve quien tiene permiso.',
+              })}
+              {campo('margen', 'Margen sobre el costo (%)', {
+                inputMode: 'text',
+                readOnly: !!precioFijo,
+                className: precioFijo && 'bg-muted',
+                alCambiar: () => recalcular('margen'),
+                ayuda: costo
+                  ? precioFijo
+                    ? undefined
+                    : 'Si lo cambiás, calculamos el precio de venta.'
+                  : 'Se calcula cuando cargás el costo.',
+              })}
+            </>
+          )}
+          <div className="grid content-start gap-2">
+            {campo('precioVenta', 'Precio de venta', {
+              inputMode: 'decimal',
+              readOnly: !!precioFijo,
+              className: precioFijo && 'bg-muted',
+              alCambiar: () => recalcular('precioVenta'),
+              ayuda: [
+                importe === null
+                  ? `Precio final, ${conIva}.`
+                  : `${formato.importe(importe)} por ${por}, ${conIva}.`,
+                precioFijo,
+              ]
+                .filter(Boolean)
+                .join(' '),
+            })}
+            {verCostos && importe !== null && costo !== null && importe < costo && (
+              <p role="status" className="text-sm text-amber-900">
+                Queda por debajo del costo.
+              </p>
+            )}
+          </div>
+          <div className="grid content-start gap-2">
+            <Label htmlFor="alicuotaIva">Alícuota de IVA</Label>
+            <select id="alicuotaIva" className={ESTILO_SELECT} {...register('alicuotaIva')}>
+              <option value="">Sin indicar</option>
+              {ALICUOTAS_IVA.map((alicuota) => (
+                <option key={alicuota} value={alicuota}>
+                  {alicuota.replace('.', ',')} %
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+      </fieldset>
 
       {children}
 
@@ -163,22 +258,6 @@ export function CamposProducto({
                 if (e.key === 'Enter') e.preventDefault()
               },
             })}
-          {puede('costos.ver') &&
-            campo('precioCosto', `Costo por ${por}`, {
-              inputMode: 'decimal',
-              ayuda: 'Solo lo ve quien tiene permiso para ver costos.',
-            })}
-          <div className="grid content-start gap-2">
-            <Label htmlFor="alicuotaIva">Alícuota de IVA</Label>
-            <select id="alicuotaIva" className={ESTILO_SELECT} {...register('alicuotaIva')}>
-              <option value="">Sin indicar</option>
-              {ALICUOTAS_IVA.map((alicuota) => (
-                <option key={alicuota} value={alicuota}>
-                  {alicuota.replace('.', ',')} %
-                </option>
-              ))}
-            </select>
-          </div>
         </div>
         <div className="grid gap-2">
           <Label htmlFor="descripcion">Descripción</Label>

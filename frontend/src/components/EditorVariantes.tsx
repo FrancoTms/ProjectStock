@@ -5,7 +5,9 @@ import { MensajeCampo } from '@/components/AvisosFormulario'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { leerImporte } from '@/lib/importes'
 import { usePermisos } from '@/lib/permisos'
+import { margenDe, porcentaje } from '@/lib/precios'
 import {
   type Atributo,
   ATRIBUTOS_SUGERIDOS,
@@ -30,12 +32,14 @@ type Props = {
   errores: ErroresVariantes
   // El del producto, para mostrarlo en las que no tienen uno propio.
   precio?: string
+  // El del producto, para mostrar el margen de las que tienen un precio propio.
+  costo: number | null
   onChange: (variantes: Variantes | null) => void
 }
 
 // Talles, colores u otras variantes de un producto (HU-02-17). Sin marcar la casilla,
 // el alta es la de siempre.
-export function EditorVariantes({ variantes, errores, precio, onChange }: Props) {
+export function EditorVariantes({ variantes, errores, precio, costo, onChange }: Props) {
   const { data: mios } = usePermisos()
   const contenedor = useMostrarErrores(errores)
   if (!mios) return null
@@ -77,6 +81,7 @@ export function EditorVariantes({ variantes, errores, precio, onChange }: Props)
             variantes={variantes}
             errores={errores}
             precio={precio}
+            costo={costo}
             onChange={onChange}
           />
           {errores.general && (
@@ -246,6 +251,8 @@ function CamposVariante({
   datos,
   errores,
   precio,
+  costo,
+  precioFijo = false,
   onCambiar,
 }: {
   nombre: string
@@ -253,12 +260,19 @@ function CamposVariante({
   errores?: Partial<Record<CampoVariante, string>>
   // El del producto.
   precio?: string
+  costo: number | null
+  precioFijo?: boolean
   onCambiar: (cambio: Partial<Record<CampoVariante, string>>) => void
 }) {
   const placeholder: Record<CampoVariante, string> = {
     precioVenta: precio ?? 'El del producto',
     sku: 'Automático',
     codigoBarras: '',
+  }
+  const propio = leerImporte(datos.precioVenta)
+  const margen = propio === null ? null : margenDe(propio, costo)
+  const ayuda: Partial<Record<CampoVariante, string>> = {
+    precioVenta: margen === null ? undefined : `Margen: ${porcentaje(margen)}`,
   }
   return COLUMNAS.map(({ campo, titulo }) => (
     <label key={campo} className="grid gap-1">
@@ -273,11 +287,13 @@ function CamposVariante({
         autoComplete="off"
         placeholder={placeholder[campo]}
         value={datos[campo]}
+        readOnly={campo === 'precioVenta' && precioFijo}
+        className={campo === 'precioVenta' && precioFijo ? 'bg-muted' : undefined}
         aria-invalid={!!errores?.[campo]}
         onChange={(e) => onCambiar({ [campo]: e.target.value })}
         onKeyDown={pasarAlSiguiente}
       />
-      <MensajeCampo error={errores?.[campo]} />
+      <MensajeCampo error={errores?.[campo]} ayuda={ayuda[campo]} />
     </label>
   ))
 }
@@ -302,6 +318,8 @@ export function EdicionVariantes({
   datos,
   errores,
   precio,
+  costo,
+  precioFijo,
   onChange,
 }: {
   variantes: { id: string; variante: string }[]
@@ -309,6 +327,9 @@ export function EdicionVariantes({
   datos: Record<string, Record<CampoVariante, string>>
   errores: ErroresVariantes
   precio?: string
+  costo: number | null
+  // No tiene permiso para cambiar precios.
+  precioFijo: boolean
   onChange: (datos: Record<string, Record<CampoVariante, string>>) => void
 }) {
   const contenedor = useMostrarErrores(errores)
@@ -332,6 +353,8 @@ export function EdicionVariantes({
               datos={datos[id]}
               errores={errores.filas[id]}
               precio={precio}
+              costo={costo}
+              precioFijo={precioFijo}
               onCambiar={(cambio) => onChange({ ...datos, [id]: { ...datos[id], ...cambio } })}
             />
           </li>
@@ -345,8 +368,9 @@ function Combinaciones({
   variantes,
   errores,
   precio,
+  costo,
   onChange,
-}: PropsVariantes & Pick<Props, 'errores' | 'precio'>) {
+}: PropsVariantes & Pick<Props, 'errores' | 'precio' | 'costo'>) {
   const cuantas = cuantasCombinaciones(variantes)
   if (cuantas > MAX_VARIANTES) {
     return (
@@ -410,6 +434,7 @@ function Combinaciones({
                   datos={datos}
                   errores={errores.filas[nombre]}
                   precio={precio}
+                  costo={costo}
                   onCambiar={(cambio) => guardar([valores], cambio)}
                 />
               )}

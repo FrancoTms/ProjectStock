@@ -15,6 +15,7 @@ import {
   useMovimientos,
 } from '@/lib/detalle-producto'
 import { mensajeDeError, usePermisos } from '@/lib/permisos'
+import { porcentaje } from '@/lib/precios'
 import { useFormato } from '@/lib/preferencias'
 import {
   type EstadoListado,
@@ -32,9 +33,6 @@ const ULTIMOS = 5
 
 // Más que las columnas que haya: ocupa todo el ancho.
 const TODO_EL_ANCHO = 9
-
-const porcentajes = new Intl.NumberFormat('es-AR', { maximumFractionDigits: 2 })
-const porcentaje = (valor: string) => `${porcentajes.format(Number(valor))} %`
 
 function Margen({ margen }: { margen: string | null | undefined }) {
   if (margen == null) return '—'
@@ -104,7 +102,14 @@ function Precios({ producto }: { producto: ProductoDetallado }) {
           {verCostos && (
             <>
               <Dato nombre="Costo">
-                {precioCosto === null ? 'Sin cargar' : formato.importe(precioCosto)}
+                {precioCosto === null ? (
+                  'Sin cargar'
+                ) : (
+                  <>
+                    {formato.importe(precioCosto)}
+                    <span className="block text-xs text-muted-foreground">IVA incluido</span>
+                  </>
+                )}
               </Dato>
               {!variantes.length && (
                 <Dato nombre="Margen sobre el costo">
