@@ -66,9 +66,7 @@ function CampoContado({ recuentoId, producto }: { recuentoId: string; producto: 
 
   const error =
     invalida ??
-    (guardar.isError
-      ? mensajeDeError(guardar.error, 'No se guardó: probá de nuevo')
-      : undefined)
+    (guardar.isError ? mensajeDeError(guardar.error, 'No se guardó: probá de nuevo') : undefined)
   return (
     <>
       <div className="flex items-center gap-2">
@@ -98,17 +96,13 @@ function CampoContado({ recuentoId, producto }: { recuentoId: string; producto: 
             }
             if (e.key !== 'Enter') return
             // Al pasar al siguiente sale del campo, y ahí se guarda.
-            const campos = [
-              ...document.querySelectorAll<HTMLInputElement>('input[data-conteo]'),
-            ]
+            const campos = [...document.querySelectorAll<HTMLInputElement>('input[data-conteo]')]
             const siguiente = campos[campos.indexOf(e.currentTarget) + 1]
             if (siguiente) siguiente.focus()
             else e.currentTarget.blur()
           }}
         />
-        <span className="hidden text-muted-foreground sm:inline">
-          {UNIDADES[unidadMedida].por}
-        </span>
+        <span className="hidden text-muted-foreground sm:inline">{UNIDADES[unidadMedida].por}</span>
       </div>
       {guardar.isPending && <p className="text-xs text-muted-foreground">Guardando…</p>}
       <MensajeCampo error={error} />
@@ -131,7 +125,8 @@ export function FilaConteo({
   // El último que se escaneó.
   reciente: boolean
 }) {
-  const { sku, nombre, variante, unidadMedida, contado, contadores, agregado, stock } = producto
+  const { sku, nombre, variante, unidadMedida, contado, contadores, agregado, stock, recontar } =
+    producto
   const diferencia = diferenciaDe(producto)
   return (
     <tr className={`border-t align-top ${reciente ? 'bg-muted/40' : ''}`}>
@@ -141,6 +136,8 @@ export function FilaConteo({
         <span className="block text-xs wrap-anywhere text-muted-foreground">
           {sku}
           {agregado && ' · No estaba en la lista'}
+          {recontar &&
+            (contado === null ? ' · Hay que volver a contarlo' : ' · Se volvió a contar')}
           {veStock && stock != null && (
             <span className="sm:hidden"> · Sistema: {formatearCantidad(stock, unidadMedida)}</span>
           )}

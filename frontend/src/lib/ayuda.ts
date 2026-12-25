@@ -163,9 +163,16 @@ export const PREGUNTAS: Pregunta[] = [
   {
     pregunta: '¿Cómo hago un recuento de inventario?',
     respuesta:
-      'Con los planes Intermedio y Completo, desde Recuentos → Nuevo recuento. Elegí si contás todo, una categoría o algunos productos, y escaneá cada uno o escribí la cantidad. Se guarda solo: podés seguir después y contar entre varias personas. Si querés que se cuente sin saber cuánto debería haber, ocultá la cantidad del sistema. Finalizarlo no cambia el stock.',
+      'Con los planes Intermedio y Completo, desde Recuentos → Nuevo recuento. Elegí si contás todo, una categoría o algunos productos, y escaneá cada uno o escribí la cantidad. Se guarda solo: podés seguir después y contar entre varias personas. Si querés que se cuente sin saber cuánto debería haber, ocultá la cantidad del sistema. Finalizarlo no cambia el stock: falta aprobarlo.',
     enlace: { texto: 'Ir a Recuentos', ruta: '/stock/recuentos' },
     permisos: ['recuentos.hacer'],
+  },
+  {
+    pregunta: '¿Cómo ajusto el stock con lo que se contó?',
+    respuesta:
+      'Abrí el recuento finalizado desde Recuentos: ves lo contado, lo que decía el sistema, la diferencia y cuánto vale a costo. Al aprobarlo se ajustan todas las diferencias juntas, y se tiene en cuenta lo que se movió después de contar. Si algo no te cierra, elegí los productos que haya que volver a contar, o descartá el recuento: el stock queda como estaba.',
+    enlace: { texto: 'Ir a Recuentos', ruta: '/stock/recuentos' },
+    permisos: ['recuentos.hacer', 'recuentos.aprobar'],
   },
   {
     pregunta: '¿Cómo sé por qué un producto tiene esa cantidad?',

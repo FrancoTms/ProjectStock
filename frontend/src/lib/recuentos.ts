@@ -5,7 +5,10 @@ import { leerFiltrosComunes, type UnidadMedida } from '@/lib/productos'
 // Los mismos que el backend (EstadoRecuento).
 export const ESTADOS_RECUENTO = {
   EN_CURSO: { nombre: 'En curso', estilo: 'bg-amber-50 text-amber-900' },
-  FINALIZADO: { nombre: 'Finalizado', estilo: 'bg-green-50 text-green-800' },
+  // Ya se contó: falta revisar las diferencias (HU-02-34).
+  FINALIZADO: { nombre: 'Por aprobar', estilo: 'bg-blue-50 text-blue-900' },
+  APROBADO: { nombre: 'Aprobado', estilo: 'bg-green-50 text-green-800' },
+  DESCARTADO: { nombre: 'Descartado', estilo: 'bg-muted text-muted-foreground' },
   CANCELADO: { nombre: 'Cancelado', estilo: 'bg-muted text-muted-foreground' },
 } as const
 
@@ -31,6 +34,9 @@ type Recuento = {
   // Quién lo finalizó o lo canceló. null = sigue en curso.
   cerradoPor: string | null
   cerradoEn: string | null
+  // Quién lo aprobó o lo descartó. null = no se resolvió.
+  resueltoPor: string | null
+  resueltoEn: string | null
   // Cuántos hay en la lista y cuántos ya se contaron.
   productos: number
   contados: number
@@ -38,11 +44,28 @@ type Recuento = {
 
 export type RecuentoListado = Recuento
 
+// Productos en los que lo contado no coincide con el sistema.
+export type Diferencias = {
+  faltan: number
+  sobran: number
+  // A cuántos se les ajustó el stock después de contarlos.
+  ajustados: number
+  // A costo. No vienen sin permiso para verlo.
+  valorFaltante?: string
+  valorSobrante?: string
+  // Los que no suman, porque no tienen costo cargado.
+  sinCosto?: number
+}
+
 export type RecuentoDetallado = Recuento & {
   observacion: string | null
   // false = la cantidad del sistema está oculta para quien lo mira.
   veStock: boolean
   puedeContar: boolean
+  // null = no se terminó de contar, o no las puede ver.
+  diferencias: Diferencias | null
+  // Aprobarlo, volver a contar o descartarlo.
+  puedeResolver: boolean
 }
 
 export type ProductoAContar = {
@@ -58,9 +81,16 @@ export type ProductoAContar = {
   contadores: string[]
   // No estaba en la lista: se sumó al escanearlo.
   agregado: boolean
+  // Al revisarlo se pidió volver a contarlo.
+  recontar: boolean
   // Lo que decía el sistema al contarlo o, si falta, lo que hay ahora. No viene si está
   // oculta.
   stock?: string | null
+  // Lo que hay ahora y si se le ajustó el stock después de contarlo. Solo por aprobar.
+  hay?: string
+  ajustado?: boolean
+  // null = sin costo cargado. No viene sin permiso para verlo.
+  costo?: string | null
 }
 
 export type ProductoElegible = Pick<
@@ -81,6 +111,13 @@ export function diferenciaDe({ contado, stock }: ProductoAContar) {
   if (contado === null || stock == null) return null
   // Sin los errores de redondeo de 0,3 - 0,1.
   return Number((Number(contado) - Number(stock)).toFixed(3))
+}
+
+// Lo que vale la diferencia, a costo. null = falta alguno de los datos.
+export function valorDe(producto: ProductoAContar) {
+  const diferencia = diferenciaDe(producto)
+  if (diferencia === null || producto.costo == null) return null
+  return Number((diferencia * Number(producto.costo)).toFixed(2))
 }
 
 type Pagina = { total: number; pagina: number; paginas: number }
@@ -151,7 +188,7 @@ export const useRecuento = (id: string) =>
     refetchInterval: ({ state }) => (state.data?.estado === 'EN_CURSO' ? INTERVALO : false),
   })
 
-export type Avance = '' | 'SIN_CONTAR' | 'CONTADOS'
+export type Avance = '' | 'SIN_CONTAR' | 'CONTADOS' | 'CON_DIFERENCIA' | 'AJUSTADOS'
 
 export type FiltrosAContar = { buscar: string; avance: Avance; pagina: number }
 
