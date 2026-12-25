@@ -442,6 +442,13 @@ Enum tipo_movimiento {
   DEVOLUCION
 }
 
+Enum motivo_movimiento {
+  ERROR_DE_CARGA
+  DIFERENCIA_DE_RECUENTO
+  DEVOLUCION
+  OTRO
+}
+
 Table movimientos_stock {
   id varchar [pk]
   negocio_id varchar [not null, ref: > negocios.id]
@@ -452,7 +459,8 @@ Table movimientos_stock {
   tipo tipo_movimiento [not null]
   cantidad decimal(12,3) [not null, note: '+ entra / - sale']
   stock_resultante decimal(12,3) [not null, note: 'lo que quedó en esa sucursal']
-  motivo varchar
+  motivo motivo_movimiento [note: 'solo en los que se cargan a mano']
+  observacion varchar(300)
   compra_id varchar [ref: > compras.id]
   venta_id varchar [ref: > ventas.id]
   creado_en datetime

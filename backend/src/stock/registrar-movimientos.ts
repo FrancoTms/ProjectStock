@@ -1,12 +1,20 @@
-import { NotFoundException } from '@nestjs/common';
+import { ConflictException, NotFoundException } from '@nestjs/common';
 import { autorDe } from '../auditoria/registrar-actividad.js';
-import { Prisma, type TipoMovimiento } from '../generated/prisma/client.js';
+import {
+  type MotivoMovimiento,
+  Prisma,
+  type TipoMovimiento,
+} from '../generated/prisma/client.js';
+import { conVariante } from '../productos/variantes.js';
 
 type NuevosMovimientos = {
   tipo: TipoMovimiento;
   sucursalId: string;
   // Quién lo hizo; null = el sistema.
   usuarioId: string | null;
+  // Solo en los que se cargan a mano.
+  motivo?: MotivoMovimiento;
+  observacion?: string | null;
   // + entra, - sale.
   movimientos: { productoId: string; cantidad: Prisma.Decimal | number }[];
 };
@@ -42,21 +50,72 @@ export const productoNoDisponible = () =>
     'Alguno de los productos elegidos ya no está disponible',
   );
 
+export const textoCantidad = (cantidad: Prisma.Decimal | number) =>
+  Number(cantidad).toLocaleString('es-AR', { maximumFractionDigits: 3 });
+
+// Regla de stock negativo de la empresa (HU-02-28): si no lo permite, rechaza la
+// operación e informa cuánto hay.
+async function exigirAlcance(
+  tx: Prisma.TransactionClient,
+  negocioId: string,
+  sucursalId: string,
+  // De los que no alcanzan, cuánto había.
+  faltantes: Map<string, Prisma.Decimal>,
+) {
+  const { stockNegativo } = await tx.negocio.findUniqueOrThrow({
+    where: { id: negocioId },
+    select: { stockNegativo: true },
+  });
+  if (stockNegativo === 'PERMITIR_CON_AVISO') return;
+  const sucursal = await tx.sucursal.findUniqueOrThrow({
+    where: { id: sucursalId },
+    select: { nombre: true },
+  });
+  const productos = await tx.producto.findMany({
+    where: { id: { in: [...faltantes.keys()] } },
+    orderBy: [{ nombre: 'asc' }, { ordenVariante: 'asc' }],
+    select: { id: true, nombre: true, variante: true },
+  });
+  const detalle = productos.map(
+    (p) => `${conVariante(p)} (hay ${textoCantidad(faltantes.get(p.id)!)})`,
+  );
+  throw new ConflictException({
+    statusCode: 409,
+    error: 'Conflict',
+    codigo: 'STOCK_INSUFICIENTE',
+    faltantes: productos.map((p) => ({
+      productoId: p.id,
+      disponible: faltantes.get(p.id)!,
+    })),
+    message: `No hay stock suficiente en ${sucursal.nombre}: ${detalle.join(', ')}`,
+  });
+}
+
 // Única forma de cambiar el stock (HU-02-24): guarda los movimientos y la cantidad
 // que dejan. Va con el `tx` de la operación (venta, ajuste…): si esa se deshace, el
-// stock también. No controla permisos, unidades de medida ni si alcanza el stock.
+// stock también. No controla permisos ni unidades de medida.
+// Aplica la regla de stock negativo: si no alcanza, rechaza la operación o, si la
+// empresa lo permite, devuelve los productos que quedaron en negativo para avisarlo.
 export async function registrarMovimientos(
   tx: Prisma.TransactionClient,
   negocioId: string,
-  { tipo, sucursalId, usuarioId, movimientos }: NuevosMovimientos,
-) {
-  if (!movimientos.length) return;
+  {
+    tipo,
+    sucursalId,
+    usuarioId,
+    motivo,
+    observacion,
+    movimientos,
+  }: NuevosMovimientos,
+): Promise<{ enNegativo: string[] }> {
+  if (!movimientos.length) return { enNegativo: [] };
   const stock = await bloquearStock(
     tx,
     negocioId,
     sucursalId,
     movimientos.map((m) => m.productoId),
   );
+  const habia = new Map(stock);
   const autor = await autorDe(tx, negocioId, usuarioId);
 
   const filas = movimientos.map(({ productoId, cantidad }) => {
@@ -72,8 +131,22 @@ export async function registrarMovimientos(
       tipo,
       cantidad,
       stockResultante,
+      motivo,
+      observacion,
     };
   });
+  // Una entrada siempre se acepta, aunque no alcance a salir del negativo.
+  const enNegativo = [...stock]
+    .filter(([id, queda]) => queda.lt(0) && queda.lt(habia.get(id)!))
+    .map(([id]) => id);
+  if (enNegativo.length) {
+    await exigirAlcance(
+      tx,
+      negocioId,
+      sucursalId,
+      new Map(enNegativo.map((id) => [id, habia.get(id)!])),
+    );
+  }
   await tx.movimientoStock.createMany({ data: filas });
 
   const cantidades = [...stock].map(
@@ -84,4 +157,5 @@ export async function registrarMovimientos(
     SET cantidad = CASE producto_id ${Prisma.join(cantidades, ' ')} END
     WHERE negocio_id = ${negocioId} AND sucursal_id = ${sucursalId}
       AND producto_id IN (${Prisma.join([...stock.keys()])})`);
+  return { enNegativo };
 }
