@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { isAxiosError } from 'axios'
 import { api } from '@/lib/api'
+import { comoDataUrl } from '@/lib/imagenes'
 
 type ResumenPlan = { codigo: string; nombre: string }
 
@@ -60,14 +61,6 @@ export const useDatosEmpresa = () =>
   useQuery({
     queryKey: ['empresa', 'datos'],
     queryFn: async () => (await api.get<DatosEmpresa>('/empresas/actual/datos')).data,
-  })
-
-const comoDataUrl = (imagen: Blob) =>
-  new Promise<string>((resolver, rechazar) => {
-    const lector = new FileReader()
-    lector.onload = () => resolver(lector.result as string)
-    lector.onerror = () => rechazar(lector.error)
-    lector.readAsDataURL(imagen)
   })
 
 // El logo pide la sesión, así que no alcanza con un <img src="/api/...">.

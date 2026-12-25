@@ -376,6 +376,7 @@ Table productos {
   categoria_id varchar [ref: > categorias.id, note: 'null = sin categoría. En las variantes va siempre null. FK compuesta con negocio_id']
   marca_id varchar [ref: > marcas.id, note: 'null = sin marca. En las variantes va siempre null. FK compuesta con negocio_id']
   proveedor_principal_id varchar [ref: > proveedores.id, note: 'se agrega con MOD-03']
+  imagen varchar(255) [note: 'ruta en el almacén de archivos; null = sin imagen. En las variantes va siempre null (HU-02-10)']
   sku varchar(50) [not null, note: 'si queda vacío en el alta se genera: P-00001']
   nombre varchar(150) [not null]
   descripcion varchar(1000)

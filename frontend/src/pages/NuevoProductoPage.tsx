@@ -7,6 +7,7 @@ import { Link, useLocation, useSearchParams } from 'react-router-dom'
 import { AvisoError } from '@/components/AvisosFormulario'
 import { CamposProducto } from '@/components/CamposProducto'
 import { EditorVariantes } from '@/components/EditorVariantes'
+import { ImagenNueva } from '@/components/ImagenProducto'
 import { PrecioBajoCosto } from '@/components/PrecioBajoCosto'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -20,6 +21,7 @@ import {
   productoSchema,
 } from '@/lib/formulario-producto'
 import { leerImporte } from '@/lib/importes'
+import { subirImagen } from '@/lib/imagenes'
 import { mensajeDeError } from '@/lib/permisos'
 import { useFormato } from '@/lib/preferencias'
 import {
@@ -83,9 +85,21 @@ export function NuevoProductoPage() {
     if (nuevas) resetField('codigosBarras', { defaultValue: SIN_CODIGOS })
   }
 
+  const [imagen, setImagen] = useState<File | null>(null)
+
   const crear = useMutation({
-    mutationFn: async (datos: NuevoProducto) =>
-      (await api.post<ProductoCreado>('/productos', datos)).data,
+    mutationFn: async (datos: NuevoProducto) => {
+      const { data } = await api.post<ProductoCreado>('/productos', datos)
+      // Si falla la imagen, el producto ya está creado: se avisa aparte.
+      const errorImagen = imagen
+        ? await subirImagen(data.id, imagen).then(
+            () => null,
+            (error: unknown) =>
+              mensajeDeError(error, 'No pudimos guardar la imagen'),
+          )
+        : null
+      return { ...data, errorImagen }
+    },
     onSuccess: (_, { unidadMedida, categoriaId, marca, alicuotaIva }) => {
       // La unidad, la categoría, la marca y el IVA suelen repetirse de un producto al siguiente.
       reset({
@@ -95,6 +109,7 @@ export function NuevoProductoPage() {
         marca,
         alicuotaIva: aAlicuota(alicuotaIva),
       })
+      setImagen(null)
       // Los atributos también; los valores se vuelven a elegir.
       cambiarVariantes(
         variantes && {
@@ -155,6 +170,14 @@ export function NuevoProductoPage() {
           {`Creamos ${creado.nombre} (SKU ${creado.sku})${textoVariantes(creado)}. Arranca con ${formatearCantidad(0, creado.unidadMedida)} en stock. Ya podés cargar otro.`}
         </Aviso>
       )}
+      {creado?.errorImagen && (
+        <p role="alert" className="rounded-lg bg-amber-50 p-3 text-amber-900">
+          Quedó sin imagen: {creado.errorImagen}.{' '}
+          <Link to={`/productos/${creado.id}/editar`} className="underline">
+            Agregarla desde la edición
+          </Link>
+        </p>
+      )}
       <Card>
         <CardHeader>
           <CardTitle>Nuevo producto</CardTitle>
@@ -186,6 +209,7 @@ export function NuevoProductoPage() {
                 }}
               />
             </CamposProducto>
+            <ImagenNueva archivo={imagen} onCambiar={setImagen} />
 
             {crear.isError && !campoRechazado(crear.error) && !bajoCosto && (
               <AvisoError

@@ -500,6 +500,9 @@ model Producto {
   categoriaId   String?      @map("categoria_id")
   // null = sin marca. En las variantes, igual que la categoría.
   marcaId       String?      @map("marca_id")
+  // La ruta en el almacén de archivos (HU-02-10); null = sin imagen. En las variantes,
+  // igual que la categoría.
+  imagen        String?      @db.VarChar(255)
   activo        Boolean      @default(true)
   // true = agrupa variantes (HU-02-17): se venden y se cuentan ellas, así que no
   // tiene stock ni códigos de barras propios.

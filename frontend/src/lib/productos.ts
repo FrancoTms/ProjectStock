@@ -94,6 +94,8 @@ export type ProductoEditable = {
   // null = sin cargar. No viene si no tiene permiso para verlo.
   precioCosto?: string | null
   alicuotaIva: string | null
+  // Cambia cada vez que se reemplaza; null = sin imagen (HU-02-10).
+  imagen: string | null
   activo: boolean
   categoria: (CategoriaDeProducto & { id: string }) | null
   marca: MarcaDeProducto | null
@@ -159,6 +161,7 @@ export type ProductoListado = {
   nombre: string
   sku: string
   unidadMedida: UnidadMedida
+  imagen: string | null
   activo: boolean
   categoria: CategoriaDeProducto | null
   marca: MarcaDeProducto | null

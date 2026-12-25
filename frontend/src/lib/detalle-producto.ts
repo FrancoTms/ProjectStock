@@ -33,6 +33,7 @@ export type ProductoDetallado = Margen & {
   precioVenta: string
   precioCosto?: string | null
   alicuotaIva: string | null
+  imagen: string | null
   activo: boolean
   conVariantes: boolean
   categoria: CategoriaDeProducto | null

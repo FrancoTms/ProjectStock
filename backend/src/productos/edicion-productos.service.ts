@@ -49,6 +49,7 @@ const DATOS_EDITABLES = {
   precioCosto: true,
   precioVenta: true,
   alicuotaIva: true,
+  imagen: true,
   activo: true,
   conVariantes: true,
   actualizadoEn: true,

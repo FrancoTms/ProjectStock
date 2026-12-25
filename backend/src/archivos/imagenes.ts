@@ -6,8 +6,6 @@ import {
 } from '@nestjs/common';
 import type { Response } from 'express';
 
-export const MENSAJE_LOGO_GRANDE = 'El logo no puede pesar más de 1 MB';
-
 // Reconoce la imagen por sus primeros bytes.
 const FIRMAS: { tipo: string; es: (b: Buffer) => boolean }[] = [
   {
@@ -34,12 +32,14 @@ export const tipoDeImagen = (archivo: Buffer) =>
 
 // Multer corta la subida al pasar el límite y responde en inglés.
 @Catch(PayloadTooLargeException)
-export class LogoMuyGrandeFilter implements ExceptionFilter {
+export class ImagenMuyGrandeFilter implements ExceptionFilter {
+  constructor(private readonly mensaje: string) {}
+
   catch(_error: PayloadTooLargeException, host: ArgumentsHost) {
     host.switchToHttp().getResponse<Response>().status(413).json({
       statusCode: 413,
       error: 'Payload Too Large',
-      message: MENSAJE_LOGO_GRANDE,
+      message: this.mensaje,
     });
   }
 }

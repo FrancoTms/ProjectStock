@@ -171,6 +171,7 @@ export class ListadoProductosService {
           sku: true,
           nombre: true,
           unidadMedida: true,
+          imagen: true,
           activo: true,
           categoria: { select: DATOS_CATEGORIA },
           marca: { select: DATOS_MARCA },

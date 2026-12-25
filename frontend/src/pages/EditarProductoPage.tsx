@@ -8,6 +8,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { AvisoError } from '@/components/AvisosFormulario'
 import { CamposProducto } from '@/components/CamposProducto'
 import { EdicionVariantes } from '@/components/EditorVariantes'
+import { EditarImagen } from '@/components/ImagenProducto'
 import { PrecioBajoCosto } from '@/components/PrecioBajoCosto'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -256,7 +257,8 @@ function Formulario({
           {!producto.activo && ' Este producto está inactivo.'}
         </CardDescription>
       </CardHeader>
-      <CardContent>
+      <CardContent className="grid gap-6">
+        <EditarImagen producto={producto} />
         <form
           noValidate
           className="grid gap-6"

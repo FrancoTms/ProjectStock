@@ -14,6 +14,7 @@ import {
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
+import { ImagenMuyGrandeFilter } from '../archivos/imagenes.js';
 import { EmpresaActual } from '../auth/empresa-actual.decorator.js';
 import { SesionActual } from '../auth/sesion-actual.decorator.js';
 import type { SesionActiva } from '../auth/sesiones.service.js';
@@ -22,8 +23,11 @@ import { RequierePermiso } from '../permisos/requiere-permiso.decorator.js';
 import { CrearEmpresaDto } from './dto/crear-empresa.dto.js';
 import { EditarEmpresaDto } from './dto/editar-empresa.dto.js';
 import { EditarPreferenciasDto } from './dto/editar-preferencias.dto.js';
-import { EmpresasService, LOGO_MAXIMO } from './empresas.service.js';
-import { LogoMuyGrandeFilter } from './logo.js';
+import {
+  EmpresasService,
+  LOGO_MAXIMO,
+  MENSAJE_LOGO_GRANDE,
+} from './empresas.service.js';
 
 // Lo que usa de lo que entrega multer.
 type Archivo = { buffer: Buffer };
@@ -100,7 +104,7 @@ export class EmpresasController {
   @UseInterceptors(
     FileInterceptor('logo', { limits: { fileSize: LOGO_MAXIMO, files: 1 } }),
   )
-  @UseFilters(LogoMuyGrandeFilter)
+  @UseFilters(new ImagenMuyGrandeFilter(MENSAJE_LOGO_GRANDE))
   guardarLogo(
     @EmpresaActual() negocioId: string,
     @SesionActual() sesion: SesionActiva,
