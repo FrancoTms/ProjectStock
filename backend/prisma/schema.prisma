@@ -636,6 +636,8 @@ enum TipoMovimiento {
   TRANSFERENCIA_CANCELADA
   // Roturas, vencidos, robos y consumo propio (HU-02-26).
   MERMA
+  // Lo inverso de un ajuste o una merma cargados por error (HU-02-30).
+  ANULACION
 }
 
 // Por qué se corrigió el stock a mano (HU-02-25). Los textos están en
@@ -673,6 +675,7 @@ model MovimientoStock {
   stockResultante Decimal           @map("stock_resultante") @db.Decimal(12, 3)
   // Solo en los que se cargan a mano.
   motivo          MotivoMovimiento?
+  // En una anulación, por qué se anuló.
   observacion     String?           @db.VarChar(300)
   // El costo del producto en ese momento. Solo en las mermas (HU-02-26); null = no tenía.
   costoUnitario   Decimal?          @map("costo_unitario") @db.Decimal(12, 2)
@@ -680,16 +683,23 @@ model MovimientoStock {
   transferenciaId String?           @map("transferencia_id")
   // El recuento que se aprobó (HU-02-34). null = no es de un recuento.
   recuentoId      String?           @map("recuento_id")
+  // El movimiento que anula (HU-02-30). null = no es una anulación.
+  anulaId         String?           @map("anula_id")
   creadoEn        DateTime          @default(now()) @map("creado_en")
 
   // Las FK incluyen negocioId: todo tiene que ser del mismo negocio.
-  negocio       Negocio        @relation(fields: [negocioId], references: [id], onDelete: Cascade)
-  producto      Producto       @relation(fields: [productoId, negocioId], references: [id, negocioId], onDelete: Cascade)
-  sucursal      Sucursal       @relation(fields: [sucursalId, negocioId], references: [id, negocioId], onDelete: Cascade)
-  usuario       Usuario?       @relation(fields: [usuarioId], references: [id], onDelete: SetNull)
-  transferencia Transferencia? @relation(fields: [transferenciaId, negocioId], references: [id, negocioId], onDelete: Cascade)
-  recuento      Recuento?      @relation(fields: [recuentoId, negocioId], references: [id, negocioId], onDelete: Cascade)
+  negocio       Negocio          @relation(fields: [negocioId], references: [id], onDelete: Cascade)
+  producto      Producto         @relation(fields: [productoId, negocioId], references: [id, negocioId], onDelete: Cascade)
+  sucursal      Sucursal         @relation(fields: [sucursalId, negocioId], references: [id, negocioId], onDelete: Cascade)
+  usuario       Usuario?         @relation(fields: [usuarioId], references: [id], onDelete: SetNull)
+  transferencia Transferencia?   @relation(fields: [transferenciaId, negocioId], references: [id, negocioId], onDelete: Cascade)
+  recuento      Recuento?        @relation(fields: [recuentoId, negocioId], references: [id, negocioId], onDelete: Cascade)
+  anula         MovimientoStock? @relation("Anulacion", fields: [anulaId, negocioId], references: [id, negocioId], onDelete: Cascade)
+  // La que lo anuló. null = sigue vigente.
+  anulacion     MovimientoStock? @relation("Anulacion")
 
+  @@unique([id, negocioId]) // destino de la FK compuesta de anula
+  @@unique([anulaId, negocioId]) // cada uno se anula una sola vez
   @@index([negocioId, creadoEn]) // el historial de la empresa, por fecha
   @@index([negocioId, productoId, creadoEn])
   @@index([negocioId, tipo, creadoEn]) // los totales de mermas

@@ -258,6 +258,9 @@ describe('Historial de movimientos (e2e)', () => {
           observacion: 'Conté de nuevo',
           transferenciaId: null,
           recuentoId: null,
+          anula: null,
+          anulacion: null,
+          sePuedeAnular: true,
           autor: 'dueno',
           sucursal: nombre,
           producto,
@@ -460,6 +463,7 @@ describe('Historial de movimientos (e2e)', () => {
       'Unidad',
       'Motivo',
       'Observación',
+      'Anulación',
       'Usuario',
     ]);
     const { filas } = await exportar({ buscar: 'queso' });
@@ -475,10 +479,27 @@ describe('Historial de movimientos (e2e)', () => {
         'kg',
         'Otro',
         'Pesado de nuevo',
+        null,
         'dueno',
       ],
     ]);
     expect((await exportar({ hasta: '2026-03-10' })).filas).toHaveLength(25);
+  });
+
+  it('el Excel muestra qué se anuló y con qué movimiento', async () => {
+    const { id } = await alta();
+    await sumar(id, 1);
+    const [{ id: ajuste }] = (await historial()).movimientos;
+    await enviar(`/stock/movimientos/${ajuste}/anulacion`, {
+      motivo: 'Error',
+    }).expect(200);
+    const { titulos, filas } = await exportar();
+    const columna = titulos.indexOf('Anulación');
+    const fecha = String.raw`\d+/\d+/\d+, \d+:\d+`;
+    expect(filas.map((fila) => fila[columna])).toEqual([
+      expect.stringMatching(`^Anula: ajuste del ${fecha}$`),
+      expect.stringMatching(`^Anulado el ${fecha}$`),
+    ]);
   });
 
   it('si son demasiados para exportar, pide acotar las fechas', async () => {

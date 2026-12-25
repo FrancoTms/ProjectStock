@@ -123,6 +123,10 @@ export const ACCIONES = {
   },
   'stock.ajustar': { modulo: 'STOCK', nombre: 'Ajustó el stock' },
   'stock.registrar_merma': { modulo: 'STOCK', nombre: 'Registró una merma' },
+  'stock.anular_movimiento': {
+    modulo: 'STOCK',
+    nombre: 'Anuló un ajuste o una merma',
+  },
   'transferencia.enviar': {
     modulo: 'STOCK',
     nombre: 'Envió una transferencia',
@@ -190,6 +194,7 @@ export const CAMPOS = {
   descuento: 'Baja',
   alicuotaIva: 'Alícuota de IVA',
   variantes: 'Variantes',
+  movimientoAnulado: 'Movimiento anulado',
   stock: 'Stock',
   stockMinimo: 'Stock mínimo',
   stockMaximo: 'Stock máximo',

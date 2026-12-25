@@ -782,6 +782,35 @@ describe('Recuentos de inventario (e2e)', () => {
       expect(await stockDe(yerba)).toBe(8);
     });
 
+    it('una corrección anulada no cuenta; anular una anterior al conteo, sí', async () => {
+      const yerba = await conStock('Yerba', 10);
+      const te = await conStock('Té', 10);
+      const anular = async (productoId: string) => {
+        const { id } = await prisma.movimientoStock.findFirstOrThrow({
+          where: { productoId, tipo: 'AJUSTE' },
+        });
+        await como(dueno)
+          .post(`/stock/movimientos/${id}/anulacion`, { motivo: 'Error' })
+          .expect(200);
+      };
+      // Estaba mal cargado desde antes de contar, y eso es lo que falta.
+      await ajustar(te, 'SUMAR', 2, 10);
+      const id = await iniciado();
+      await contar(id, yerba, 8).expect(200);
+      await contar(id, te, 10).expect(200);
+      await finalizar(id).expect(204);
+      await ajustar(yerba, 'FIJAR', 8, 10, 'DIFERENCIA_DE_RECUENTO');
+      expect(await nombres(id, 'avance=AJUSTADOS')).toEqual(['Yerba']);
+      await anular(yerba);
+      expect(await nombres(id, 'avance=AJUSTADOS')).toEqual([]);
+      await anular(te);
+      expect(await nombres(id, 'avance=AJUSTADOS')).toEqual(['Té']);
+      expect((await aprobar(id)).body).toMatchObject({
+        codigo: 'PRODUCTOS_AJUSTADOS',
+        ajustados: 1,
+      });
+    });
+
     it('respeta la regla de stock negativo y no ajusta ninguno', async () => {
       const yerba = await conStock('Yerba', 10);
       const azucar = await conStock('Azúcar', 5);

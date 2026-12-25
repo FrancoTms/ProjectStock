@@ -1,5 +1,7 @@
 import { Download, X } from 'lucide-react'
+import { Fragment, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
+import { AnularMovimiento, type Anulado } from '@/components/AnularMovimiento'
 import { AvisoError } from '@/components/AvisosFormulario'
 import { Buscador, FiltroLista, Paginas, RangoFechas, Vacio } from '@/components/Listado'
 import { QueMovimiento } from '@/components/QueMovimiento'
@@ -98,14 +100,28 @@ function Fila({
   movimiento,
   conSucursal,
   conEnlace,
+  onAnular,
 }: {
   movimiento: MovimientoDeEmpresa
   conSucursal: boolean
   conEnlace: boolean
+  // Sin definir = no se puede anular.
+  onAnular?: () => void
 }) {
   const formato = useFormato()
   const { autor, cantidad, creadoEn, observacion, producto, stockResultante, sucursal } = movimiento
   const nombre = conVariante(producto)
+  const anular = onAnular && (
+    <Button
+      size="xs"
+      variant="outline"
+      className="mt-1"
+      aria-label={`Anular ${TIPOS_MOVIMIENTO[movimiento.tipo].toLowerCase()} de ${nombre}`}
+      onClick={onAnular}
+    >
+      Anular
+    </Button>
+  )
   return (
     <tr className="border-t align-top">
       <td className="py-3 pr-4">
@@ -127,11 +143,13 @@ function Fila({
         <span className="block text-xs text-muted-foreground md:hidden">
           <QueMovimiento movimiento={movimiento} />
           {observacion && <span className="block">{observacion}</span>}
+          {anular && <span className="block">{anular}</span>}
         </span>
       </td>
       <td className="hidden py-3 pr-4 wrap-anywhere md:table-cell">
         <QueMovimiento movimiento={movimiento} />
         {observacion && <span className="block text-xs text-muted-foreground">{observacion}</span>}
+        {anular && <span className="block">{anular}</span>}
       </td>
       <td className="py-3 pr-4 text-right tabular-nums">
         {Number(cantidad) > 0 && '+'}
@@ -145,13 +163,16 @@ function Fila({
   )
 }
 
-// Todas las entradas y salidas de stock (HU-02-29). Solo se consulta: un error se
-// corrige con otro movimiento.
+// Todas las entradas y salidas de stock (HU-02-29). No se editan ni se borran: un ajuste
+// o una merma cargados por error se anulan con el movimiento inverso (HU-02-30).
 export function MovimientosPage() {
   const [params, setParams] = useSearchParams()
   const { data: activa } = useSucursalActiva()
   const { puede } = usePermisos()
   const exportar = useExportarMovimientos()
+  // El que se está por anular.
+  const [porAnular, setPorAnular] = useState('')
+  const [aviso, setAviso] = useState<{ texto: string; advertencia: boolean } | null>(null)
   const disponibles = activa?.disponibles ?? []
   const verTodas = disponibles.length > 1 && !activa?.sucursal
   const leidos = leerFiltrosMovimientos(params)
@@ -163,8 +184,20 @@ export function MovimientosPage() {
   const hayFiltros = aDireccionMovimientos({ ...filtros, pagina: 1 }).size > 0
   const cambiar = (cambio: Partial<FiltrosMovimientos>) => {
     exportar.reset()
+    setPorAnular('')
+    setAviso(null)
     // Con otro filtro se empieza de nuevo por la primera página.
     setParams(aDireccionMovimientos({ ...filtros, pagina: 1, ...cambio }), { replace: true })
+  }
+  const alAnular = ({ producto, tipo }: MovimientoDeEmpresa, { stock, enNegativo }: Anulado) => {
+    const quedo = formatearCantidad(stock, producto.unidadMedida)
+    setPorAnular('')
+    setAviso({
+      texto: `Se anuló: ${TIPOS_MOVIMIENTO[tipo].toLowerCase()} de ${conVariante(producto)}. ${
+        enNegativo ? `El stock quedó en negativo: ${quedo}.` : `Ahora hay ${quedo}.`
+      }`,
+      advertencia: enNegativo,
+    })
   }
 
   return (
@@ -225,6 +258,14 @@ export function MovimientosPage() {
               sucursales={verTodas ? disponibles : []}
               onCambiar={cambiar}
             />
+            {aviso && (
+              <p
+                role="status"
+                className={`text-sm wrap-anywhere ${aviso.advertencia ? 'rounded-lg bg-amber-50 p-3 text-amber-900' : 'text-muted-foreground'}`}
+              >
+                {aviso.texto}
+              </p>
+            )}
             {lista?.total === 0 && (
               <p role="status" className="py-8 text-center text-muted-foreground">
                 No hay movimientos con estos filtros.
@@ -248,12 +289,34 @@ export function MovimientosPage() {
                   </thead>
                   <tbody>
                     {lista.movimientos.map((movimiento) => (
-                      <Fila
-                        key={movimiento.id}
-                        movimiento={movimiento}
-                        conSucursal={verTodas}
-                        conEnlace={puede('productos.ver')}
-                      />
+                      <Fragment key={movimiento.id}>
+                        <Fila
+                          movimiento={movimiento}
+                          conSucursal={verTodas}
+                          conEnlace={puede('productos.ver')}
+                          onAnular={
+                            movimiento.sePuedeAnular &&
+                            puede('stock.ajustar') &&
+                            porAnular !== movimiento.id
+                              ? () => {
+                                  setPorAnular(movimiento.id)
+                                  setAviso(null)
+                                }
+                              : undefined
+                          }
+                        />
+                        {porAnular === movimiento.id && (
+                          <tr>
+                            <td colSpan={6} className="pb-3">
+                              <AnularMovimiento
+                                movimiento={movimiento}
+                                onAnulado={(resultado) => alAnular(movimiento, resultado)}
+                                onCancelar={() => setPorAnular('')}
+                              />
+                            </td>
+                          </tr>
+                        )}
+                      </Fragment>
                     ))}
                   </tbody>
                 </table>

@@ -11,6 +11,7 @@ import {
 } from '../productos/unidades.js';
 import { conVariante } from '../productos/variantes.js';
 import { AccesoSucursalesService } from '../sucursales/acceso-sucursales.service.js';
+import { ESTA_ANULADO } from './anulaciones.js';
 import {
   type FiltrosMermasDto,
   type RegistrarMermaDto,
@@ -122,7 +123,7 @@ export class MermasService {
     });
   }
 
-  // El total, por tipo y por sucursal. El importe es a costo y solo para quien puede
+  // El total, por tipo y por sucursal, sin las que se anularon. El importe es a costo y solo para quien puede
   // ver los costos.
   async totales(
     negocioId: string,
@@ -143,6 +144,7 @@ export class MermasService {
     const condiciones = [
       Prisma.sql`m.negocio_id = ${negocioId}`,
       Prisma.sql`m.tipo = 'MERMA'`,
+      Prisma.sql`NOT ${ESTA_ANULADO}`,
       // '' = en ninguna: todavía no le asignaron sucursales.
       Prisma.sql`m.sucursal_id IN (${Prisma.join(aConsultar.length ? aConsultar : [''])})`,
     ];

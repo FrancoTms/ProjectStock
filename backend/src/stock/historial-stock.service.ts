@@ -20,21 +20,23 @@ import { coincide, POR_PAGINA } from '../productos/busqueda.js';
 import { ABREVIATURAS } from '../productos/unidades.js';
 import { conVariante } from '../productos/variantes.js';
 import { AccesoSucursalesService } from '../sucursales/acceso-sucursales.service.js';
+import { esManual } from './anulaciones.js';
 import type { FiltrosHistorialDto } from './dto/filtros-historial.dto.js';
 
 // Más que esto no se arma en un pedido: se pide acotar las fechas.
 const MAXIMO_EXCEL = 20_000;
 
 // Los mismos textos que frontend/src/lib/stock.ts.
-const TIPOS: Record<TipoMovimiento, string> = {
+export const TIPOS: Record<TipoMovimiento, string> = {
   CARGA_INICIAL: 'Carga inicial',
   AJUSTE: 'Ajuste',
   TRANSFERENCIA_SALIDA: 'Transferencia enviada',
   TRANSFERENCIA_ENTRADA: 'Transferencia recibida',
   TRANSFERENCIA_CANCELADA: 'Transferencia cancelada',
   MERMA: 'Merma',
+  ANULACION: 'Anulación',
 };
-const MOTIVOS: Record<MotivoMovimiento, string> = {
+export const MOTIVOS: Record<MotivoMovimiento, string> = {
   ERROR_DE_CARGA: 'Error de carga',
   DIFERENCIA_DE_RECUENTO: 'Diferencia de recuento',
   DEVOLUCION: 'Devolución',
@@ -57,6 +59,13 @@ type Fila = {
   transferenciaId: string | null;
   // El recuento que lo ajustó. null = no es de un recuento.
   recuentoId: string | null;
+  // El que anula. null = no es una anulación.
+  anulaTipo: TipoMovimiento | null;
+  anulaMotivo: MotivoMovimiento | null;
+  anulaCreadoEn: Date | null;
+  // La que lo anuló. null = sigue vigente.
+  anulacionAutor: string | null;
+  anulacionCreadoEn: Date | null;
   autor: string;
   sucursal: string;
   // El que se abre: en una variante, el que la agrupa.
@@ -96,8 +105,31 @@ export class HistorialStockService {
       : [];
     return {
       movimientos: filas.map(
-        ({ productoId, nombre, variante, sku, unidadMedida, ...datos }) => ({
+        ({
+          productoId,
+          nombre,
+          variante,
+          sku,
+          unidadMedida,
+          anulaTipo,
+          anulaMotivo,
+          anulaCreadoEn,
+          anulacionAutor,
+          anulacionCreadoEn,
+          ...datos
+        }) => ({
           ...datos,
+          anula: anulaTipo && {
+            tipo: anulaTipo,
+            motivo: anulaMotivo,
+            creadoEn: anulaCreadoEn,
+          },
+          anulacion: anulacionCreadoEn && {
+            autor: anulacionAutor,
+            creadoEn: anulacionCreadoEn,
+          },
+          // Un ajuste o una merma que sigue vigente (HU-02-30).
+          sePuedeAnular: esManual(datos) && !anulacionCreadoEn,
           producto: { id: productoId, nombre, variante, sku, unidadMedida },
         }),
       ),
@@ -126,6 +158,12 @@ export class HistorialStockService {
       );
     }
     const filas = await this.leer(negocioId, donde, MAXIMO_EXCEL);
+    const fechas = new Intl.DateTimeFormat('es-AR', {
+      dateStyle: 'short',
+      timeStyle: 'short',
+      hourCycle: 'h23',
+      timeZone: zonaHoraria,
+    });
     return crearExcel(
       'Movimientos',
       zonaHoraria,
@@ -152,6 +190,17 @@ export class HistorialStockService {
           valor: (m) => m.motivo && MOTIVOS[m.motivo],
         },
         { titulo: 'Observación', ancho: 40, valor: (m) => m.observacion },
+        {
+          titulo: 'Anulación',
+          ancho: 34,
+          valor: (m) => {
+            if (m.anulacionCreadoEn) {
+              return `Anulado el ${fechas.format(m.anulacionCreadoEn)}`;
+            }
+            if (!m.anulaTipo || !m.anulaCreadoEn) return null;
+            return `Anula: ${TIPOS[m.anulaTipo].toLowerCase()} del ${fechas.format(m.anulaCreadoEn)}`;
+          },
+        },
         { titulo: 'Usuario', ancho: 24, valor: (m) => m.autor },
       ],
       filas,
@@ -255,6 +304,8 @@ export class HistorialStockService {
       SELECT m.id, m.creado_en AS creadoEn, m.tipo, m.cantidad,
         m.stock_resultante AS stockResultante, m.motivo, m.observacion, m.autor,
         m.transferencia_id AS transferenciaId, m.recuento_id AS recuentoId,
+        o.tipo AS anulaTipo, o.motivo AS anulaMotivo, o.creado_en AS anulaCreadoEn,
+        a.autor AS anulacionAutor, a.creado_en AS anulacionCreadoEn,
         s.nombre AS sucursal, COALESCE(v.producto_padre_id, v.id) AS productoId,
         v.nombre, v.variante, v.sku, v.unidad_medida AS unidadMedida
       FROM (
@@ -265,6 +316,10 @@ export class HistorialStockService {
       ) m
       JOIN productos v ON v.id = m.producto_id
       JOIN sucursales s ON s.id = m.sucursal_id
+      LEFT JOIN movimientos_stock o
+        ON o.id = m.anula_id AND o.negocio_id = m.negocio_id
+      LEFT JOIN movimientos_stock a
+        ON a.anula_id = m.id AND a.negocio_id = m.negocio_id
       ORDER BY m.creado_en DESC, m.id DESC`);
   }
 }

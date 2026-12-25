@@ -4,6 +4,7 @@ import { PlanesModule } from '../planes/planes.module.js';
 import { SucursalesModule } from '../sucursales/sucursales.module.js';
 import { AjusteStockService } from './ajuste-stock.service.js';
 import { AlertasStockService } from './alertas-stock.service.js';
+import { AnulacionMovimientosService } from './anulacion-movimientos.service.js';
 import { CargaInicialService } from './carga-inicial.service.js';
 import { ConsultaStockService } from './consulta-stock.service.js';
 import { HistorialStockService } from './historial-stock.service.js';
@@ -30,6 +31,7 @@ import { TransferenciasService } from './transferencias.service.js';
     LimitesStockService,
     CargaInicialService,
     AjusteStockService,
+    AnulacionMovimientosService,
     MermasService,
     HistorialStockService,
     AlertasStockService,
