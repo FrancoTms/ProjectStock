@@ -20,8 +20,9 @@ const ALTAS = ['create', 'createMany'];
 // Iguales para todas las empresas: se consultan, pero no se modifican.
 const CATALOGOS = ['Plan', 'Permiso'];
 
-// Se agregan y se consultan, pero nunca se modifican ni se borran (HU-01-31).
-const SOLO_ALTAS = ['Auditoria'];
+// Se agregan y se consultan, pero nunca se modifican ni se borran (HU-01-31,
+// HU-02-24).
+const SOLO_ALTAS = ['Auditoria', 'MovimientoStock'];
 
 // Registro inexistente o referencia a uno que no es de la empresa.
 const CODIGOS_NO_ENCONTRADO = ['P2025', 'P2003'];

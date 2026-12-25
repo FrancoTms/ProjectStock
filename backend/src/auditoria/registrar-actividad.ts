@@ -47,6 +47,20 @@ const diferencias = (antes: Valores = {}, despues: Valores = {}): Cambio[] =>
         JSON.stringify(cambio.antes) !== JSON.stringify(cambio.despues),
     );
 
+// Cómo figura quien hizo algo; null = StockAI o el sistema.
+export async function autorDe(
+  tx: Prisma.TransactionClient,
+  negocioId: string,
+  usuarioId: string | null,
+) {
+  if (!usuarioId) return AUTOR_STOCKAI;
+  const usuario = await tx.usuario.findFirstOrThrow({
+    where: { id: usuarioId, negocioId },
+    select: { nombre: true, apellido: true, esCompartida: true },
+  });
+  return usuario.esCompartida ? AUTOR_COMPARTIDO : nombreCompleto(usuario);
+}
+
 // Guarda quién hizo una acción importante (HU-01-31). Va con el `tx` de la
 // operación: si esa se deshace, el registro también. Guardar sin cambiar nada no
 // deja registro.
@@ -58,14 +72,7 @@ export async function registrarActividad(
   const cambios = diferencias(antes, despues);
   if (antes && despues && !cambios.length) return;
 
-  let autor = AUTOR_STOCKAI;
-  if (usuarioId) {
-    const usuario = await tx.usuario.findFirstOrThrow({
-      where: { id: usuarioId, negocioId },
-      select: { nombre: true, apellido: true, esCompartida: true },
-    });
-    autor = usuario.esCompartida ? AUTOR_COMPARTIDO : nombreCompleto(usuario);
-  }
+  const autor = await autorDe(tx, negocioId, usuarioId);
   await tx.auditoria.create({
     data: { negocioId, usuarioId, autor, accion, entidadId, entidad, cambios },
   });

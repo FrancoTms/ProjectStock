@@ -53,7 +53,7 @@ describe('Listado de productos (e2e)', () => {
     (await pedir(filtros, token).expect(200)).body as Lista;
   const nombres = async (filtros: object = {}, token = dueno) =>
     (await listar(filtros, token)).productos.map((p) => p.nombre);
-  // Todavía no hay movimientos (HU-02-24): se escribe directo.
+  // Sin movimientos, para probar solo el listado: se escribe directo.
   const ponerStock = (
     productoId: string,
     cantidad: number,

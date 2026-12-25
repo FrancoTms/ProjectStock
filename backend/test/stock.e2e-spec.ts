@@ -63,7 +63,7 @@ describe('Consulta de stock (e2e)', () => {
     (await consultar(filtros, token)).productos.map((p) =>
       p.variante ? `${p.nombre} (${p.variante})` : p.nombre,
     );
-  // Las cantidades todavía no se cargan desde el sistema (HU-02-24): se escribe directo.
+  // Sin movimientos, para probar solo la consulta: se escribe directo.
   const poner = (
     productoId: string,
     cantidad: number,

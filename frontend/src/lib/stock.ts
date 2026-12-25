@@ -39,6 +39,10 @@ export type ProductoEnStock = Cantidades & {
   sucursales: StockDeSucursal[]
 }
 
+// "Remera (M / Rojo)"; un producto simple, solo con su nombre.
+export const conVariante = ({ nombre, variante }: Pick<ProductoEnStock, 'nombre' | 'variante'>) =>
+  variante ? `${nombre} (${variante})` : nombre
+
 export type Inventario = {
   productos: ProductoEnStock[]
   total: number
@@ -79,4 +83,31 @@ export const useStock = (filtros: FiltrosStock) =>
     queryFn: async () => (await api.get<Inventario>('/stock', { params: filtros })).data,
     // Mientras llega lo nuevo queda lo anterior, sin parpadeos.
     placeholderData: keepPreviousData,
+  })
+
+export type ProductoPorCargar = Pick<
+  ProductoEnStock,
+  'id' | 'sku' | 'nombre' | 'variante' | 'unidadMedida' | 'categoria' | 'cantidad'
+> & {
+  // true = ya no lleva carga inicial en esa sucursal: se corrige con un ajuste.
+  conMovimientos: boolean
+}
+
+export type FiltrosCarga = Omit<FiltrosStock, 'estado'>
+
+// Los productos de una sucursal, primero los que faltan cargar (HU-02-24).
+export const useCargaInicial = (sucursalId: string, filtros: FiltrosCarga) =>
+  useQuery({
+    queryKey: ['stock', 'carga-inicial', sucursalId, filtros],
+    queryFn: async () =>
+      (
+        await api.get<Omit<Inventario, 'productos'> & { productos: ProductoPorCargar[] }>(
+          '/stock/carga-inicial',
+          { params: { ...filtros, sucursalId } },
+        )
+      ).data,
+    enabled: !!sucursalId,
+    // De otra sucursal no: mostraría las cantidades equivocadas.
+    placeholderData: (anterior, consulta) =>
+      consulta?.queryKey[2] === sucursalId ? anterior : undefined,
   })

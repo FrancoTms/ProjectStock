@@ -89,6 +89,10 @@ export const ACCIONES = {
     modulo: 'STOCK',
     nombre: 'Definió el stock mínimo y máximo',
   },
+  'stock.cargar_inicial': {
+    modulo: 'STOCK',
+    nombre: 'Cargó el stock inicial',
+  },
 } as const satisfies Record<string, DatosAccion>;
 
 export type Accion = keyof typeof ACCIONES;
@@ -129,6 +133,7 @@ export const CAMPOS = {
   precioVenta: 'Precio de venta',
   alicuotaIva: 'Alícuota de IVA',
   variantes: 'Variantes',
+  stock: 'Stock',
   stockMinimo: 'Stock mínimo',
   stockMaximo: 'Stock máximo',
   productos: 'Productos',

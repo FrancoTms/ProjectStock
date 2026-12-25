@@ -53,6 +53,7 @@ model Negocio {
   actividad    Auditoria[]
   productos    Producto[]
   categorias   Categoria[]
+  movimientos  MovimientoStock[]
 
   @@map("negocios")
 }
@@ -76,9 +77,10 @@ model Sucursal {
   activaDe     Usuario[]            @relation("SucursalActiva")
   avisos       Aviso[]
   stock        Stock[]
+  movimientos  MovimientoStock[]
 
   @@unique([negocioId, nombre])
-  @@unique([id, negocioId]) // destino de las FK compuestas de UsuarioSucursal, InvitacionSucursal, Aviso y Stock
+  @@unique([id, negocioId]) // destino de las FK compuestas de UsuarioSucursal, InvitacionSucursal, Aviso, Stock y MovimientoStock
   @@index([negocioId])
   @@map("sucursales")
 }
@@ -140,6 +142,7 @@ model Usuario {
   avisos               AvisoUsuario[]
   preferenciasAvisos   PreferenciaAviso[]
   actividad            Auditoria[]
+  movimientosStock     MovimientoStock[]
 
   @@unique([id, negocioId]) // destino de las FK compuestas de UsuarioSucursal, AvisoUsuario y PreferenciaAviso
   @@index([negocioId])
@@ -500,6 +503,7 @@ model Producto {
   valoresVariante ValorVariante[]
   codigosBarras   CodigoBarras[]
   stock           Stock[]
+  movimientos     MovimientoStock[]
 
   @@unique([negocioId, sku])
   @@unique([id, negocioId]) // destino de las FK compuestas
@@ -554,6 +558,7 @@ model CodigoBarras {
 // Cuánto hay de cada producto en cada sucursal. Siempre existe la fila, aunque sea
 // en 0: se crean con el producto y con la sucursal (src/productos/stock-inicial.ts).
 // Un producto con variantes no tiene: su total es la suma de las de sus variantes.
+// La cantidad cambia solo con un movimiento (src/stock/registrar-movimientos.ts).
 model Stock {
   productoId String   @map("producto_id")
   sucursalId String   @map("sucursal_id")
@@ -571,6 +576,43 @@ model Stock {
   @@id([productoId, sucursalId])
   @@index([negocioId])
   @@map("stock")
+}
+
+// Por qué cambió el stock. Cada historia que mueva stock suma el suyo.
+enum TipoMovimiento {
+  CARGA_INICIAL
+}
+
+// Cada entrada o salida de stock de un producto en una sucursal. Se crea con
+// registrarMovimientos(), que también cambia la cantidad de Stock. Solo se agregan
+// filas: deEmpresa() rechaza editarlas o borrarlas.
+model MovimientoStock {
+  id              String         @id @default(uuid())
+  negocioId       String         @map("negocio_id")
+  productoId      String         @map("producto_id")
+  sucursalId      String         @map("sucursal_id")
+  // null = lo hizo el sistema, o la cuenta ya no existe.
+  usuarioId       String?        @map("usuario_id")
+  // Nombre de quien lo hizo en ese momento. La cuenta compartida figura como
+  // "Empleado".
+  autor           String         @db.VarChar(255)
+  tipo            TipoMovimiento
+  // + entra, - sale. En la unidad de medida del producto.
+  cantidad        Decimal        @db.Decimal(12, 3)
+  // Lo que quedó en esa sucursal después del movimiento.
+  stockResultante Decimal        @map("stock_resultante") @db.Decimal(12, 3)
+  creadoEn        DateTime       @default(now()) @map("creado_en")
+
+  // Las FK incluyen negocioId: producto y sucursal tienen que ser del mismo negocio.
+  negocio  Negocio  @relation(fields: [negocioId], references: [id], onDelete: Cascade)
+  producto Producto @relation(fields: [productoId, negocioId], references: [id, negocioId], onDelete: Cascade)
+  sucursal Sucursal @relation(fields: [sucursalId, negocioId], references: [id, negocioId], onDelete: Cascade)
+  usuario  Usuario? @relation(fields: [usuarioId], references: [id], onDelete: SetNull)
+
+  @@index([negocioId, productoId, creadoEn])
+  @@index([productoId, sucursalId])
+  @@index([usuarioId])
+  @@map("movimientos_stock")
 }
 
 // ─── Planes ────────
