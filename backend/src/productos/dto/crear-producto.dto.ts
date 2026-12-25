@@ -19,7 +19,7 @@ import { CodigosBarrasOpcionales, Importe, SkuOpcional } from './campos.js';
 import { VariantesDto } from './variantes.dto.js';
 
 // Las alícuotas de IVA que existen en Argentina.
-const ALICUOTAS_IVA = [0, 2.5, 5, 10.5, 21, 27];
+export const ALICUOTAS_IVA = [0, 2.5, 5, 10.5, 21, 27];
 
 // Lo que se valida igual en el alta y en la edición. Lo obligatorio es el nombre, la
 // unidad y el precio de venta. Un dato opcional vacío queda sin cargar.

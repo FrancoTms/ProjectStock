@@ -35,7 +35,10 @@ const normalizar = (valor: Valor | undefined): Valor => {
 };
 
 // Solo lo que cambió, y solo de los campos de CAMPOS.
-const diferencias = (antes: Valores = {}, despues: Valores = {}): Cambio[] =>
+export const diferencias = (
+  antes: Valores = {},
+  despues: Valores = {},
+): Cambio[] =>
   (Object.keys(CAMPOS) as Campo[])
     .map((campo) => ({
       campo,
@@ -64,17 +67,39 @@ export async function autorDe(
 // Guarda quién hizo una acción importante (HU-01-31). Va con el `tx` de la
 // operación: si esa se deshace, el registro también. Guardar sin cambiar nada no
 // deja registro.
-export async function registrarActividad(
+export const registrarActividad = (
   tx: Prisma.TransactionClient,
   negocioId: string,
-  { accion, usuarioId, entidadId, entidad, antes, despues }: NuevoRegistro,
+  { usuarioId, ...registro }: NuevoRegistro,
+) => registrarActividades(tx, negocioId, usuarioId, [registro]);
+
+// Varias a la vez de la misma persona, como los productos que cambia una importación.
+export async function registrarActividades(
+  tx: Prisma.TransactionClient,
+  negocioId: string,
+  usuarioId: string | null,
+  registros: Omit<NuevoRegistro, 'usuarioId'>[],
 ) {
-  const cambios = diferencias(antes, despues);
-  if (antes && despues && !cambios.length) return;
+  const conCambios = registros
+    .map(({ antes, despues, ...registro }) => ({
+      ...registro,
+      cambios: diferencias(antes, despues),
+      esEdicion: !!antes && !!despues,
+    }))
+    .filter(({ cambios, esEdicion }) => cambios.length || !esEdicion);
+  if (!conCambios.length) return;
 
   const autor = await autorDe(tx, negocioId, usuarioId);
-  await tx.auditoria.create({
-    data: { negocioId, usuarioId, autor, accion, entidadId, entidad, cambios },
+  await tx.auditoria.createMany({
+    data: conCambios.map(({ accion, entidadId, entidad, cambios }) => ({
+      negocioId,
+      usuarioId,
+      autor,
+      accion,
+      entidadId,
+      entidad,
+      cambios,
+    })),
   });
 }
 

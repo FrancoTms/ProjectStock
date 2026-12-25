@@ -20,7 +20,7 @@ export function margenDe(precio: Importe, costo: Importe | null) {
     : null;
 }
 
-const quedaBajoCosto = (precio: Importe, costo: Importe | null) =>
+export const quedaBajoCosto = (precio: Importe, costo: Importe | null) =>
   costo !== null && new Prisma.Decimal(precio).lt(costo);
 
 type Precios = { precioVenta: Importe; precioCosto: Importe | null };

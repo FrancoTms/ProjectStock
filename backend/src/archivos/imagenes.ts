@@ -1,11 +1,3 @@
-import {
-  ArgumentsHost,
-  Catch,
-  ExceptionFilter,
-  PayloadTooLargeException,
-} from '@nestjs/common';
-import type { Response } from 'express';
-
 // Reconoce la imagen por sus primeros bytes.
 const FIRMAS: { tipo: string; es: (b: Buffer) => boolean }[] = [
   {
@@ -29,17 +21,3 @@ const FIRMAS: { tipo: string; es: (b: Buffer) => boolean }[] = [
 
 export const tipoDeImagen = (archivo: Buffer) =>
   FIRMAS.find((firma) => firma.es(archivo))?.tipo ?? null;
-
-// Multer corta la subida al pasar el límite y responde en inglés.
-@Catch(PayloadTooLargeException)
-export class ImagenMuyGrandeFilter implements ExceptionFilter {
-  constructor(private readonly mensaje: string) {}
-
-  catch(_error: PayloadTooLargeException, host: ArgumentsHost) {
-    host.switchToHttp().getResponse<Response>().status(413).json({
-      statusCode: 413,
-      error: 'Payload Too Large',
-      message: this.mensaje,
-    });
-  }
-}

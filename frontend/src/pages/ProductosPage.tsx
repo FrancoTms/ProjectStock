@@ -8,6 +8,7 @@ import {
   ChevronRight,
   Pencil,
   Plus,
+  Upload,
 } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
@@ -345,6 +346,17 @@ function BotonNuevo() {
   )
 }
 
+// HU-02-15.
+function BotonImportar() {
+  return (
+    <Button variant="outline" asChild>
+      <Link to="/productos/importar">
+        <Upload aria-hidden /> Importar
+      </Link>
+    </Button>
+  )
+}
+
 // Listado y búsqueda de productos (HU-02-02).
 export function ProductosPage() {
   const permisos = usePermisos()
@@ -397,7 +409,12 @@ export function ProductosPage() {
     <div className="mx-auto grid max-w-5xl gap-6 p-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-xl font-medium">Productos</h1>
-        {puedeEditar && lista?.hayProductos !== false && <BotonNuevo />}
+        {puedeEditar && lista?.hayProductos !== false && (
+          <div className="flex flex-wrap gap-2">
+            <BotonImportar />
+            <BotonNuevo />
+          </div>
+        )}
       </div>
 
       {guardado && !cambiado && !cambio.isError && (
@@ -432,11 +449,16 @@ export function ProductosPage() {
               <p className="font-medium">Todavía no hay productos cargados</p>
               <p className="text-muted-foreground">
                 {puedeEditar
-                  ? 'Cargá el primero para empezar a controlar su stock.'
+                  ? 'Cargá el primero o importá tu lista desde Excel para empezar a controlar su stock.'
                   : 'Pedile a un administrador que cargue el primero.'}
               </p>
             </div>
-            {puedeEditar && <BotonNuevo />}
+            {puedeEditar && (
+              <div className="flex flex-wrap justify-center gap-2">
+                <BotonNuevo />
+                <BotonImportar />
+              </div>
+            )}
           </CardContent>
         </Card>
       )}

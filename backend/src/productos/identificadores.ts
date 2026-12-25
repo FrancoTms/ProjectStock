@@ -131,7 +131,15 @@ export async function exigirCodigosLibres(
 
 // Sigue al número más alto que ya haya con esta forma, aunque lo hayan escrito a
 // mano: P-00001, P-00002…
-export async function siguienteSku(
+export const siguienteSku = async (
+  tx: Prisma.TransactionClient,
+  negocioId: string,
+) => skuNumero((await ultimoNumeroSku(tx, negocioId)) + 1);
+
+export const skuNumero = (numero: number) =>
+  `P-${String(numero).padStart(5, '0')}`;
+
+export async function ultimoNumeroSku(
   tx: Prisma.TransactionClient,
   negocioId: string,
 ) {
@@ -139,7 +147,7 @@ export async function siguienteSku(
     SELECT MAX(CAST(SUBSTRING(sku, 3) AS UNSIGNED)) AS ultimo
     FROM productos
     WHERE negocio_id = ${negocioId} AND sku REGEXP '^P-[0-9]{1,9}$'`;
-  return `P-${String(Number(ultimo ?? 0) + 1).padStart(5, '0')}`;
+  return Number(ultimo ?? 0);
 }
 
 // Las claves que no puede tomar un SKU generado para una variante de `skuProducto`.
