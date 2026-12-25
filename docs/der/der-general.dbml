@@ -456,6 +456,13 @@ Enum tipo_movimiento {
   DEVOLUCION
 }
 
+Enum origen_precio {
+  MANUAL
+  MASIVO
+  COMPRA
+  IMPORTACION
+}
+
 Enum motivo_movimiento {
   ERROR_DE_CARGA
   DIFERENCIA_DE_RECUENTO
@@ -485,6 +492,24 @@ Table movimientos_stock {
     (producto_id, sucursal_id)
   }
   Note: 'Historial: de acá sale el stock y lo usa la IA para predecir. No se edita ni se borra'
+}
+
+Table historial_precios {
+  id varchar [pk]
+  negocio_id varchar [not null, ref: > negocios.id]
+  producto_id varchar [not null, ref: > productos.id, note: 'FK compuesta con negocio_id. La variante, si es el precio propio de una']
+  usuario_id varchar [ref: > usuarios.id, note: 'null = el sistema, o la cuenta ya no existe']
+  autor varchar [not null, note: 'como en movimientos_stock']
+  origen origen_precio [not null, note: 'MASIVO se usa con HU-02-12 y COMPRA con MOD-03']
+  costo_anterior decimal(12,2) [note: 'null = sin cargar']
+  costo_nuevo decimal(12,2) [note: 'null = sin cargar']
+  precio_anterior decimal(12,2) [not null]
+  precio_nuevo decimal(12,2) [not null]
+  creado_en datetime
+  indexes {
+    (negocio_id, producto_id, creado_en)
+  }
+  Note: 'Cada cambio de costo o de precio (HU-02-13), siempre con los dos importes. No se edita ni se borra'
 }
 
 Enum estado_transferencia {
@@ -801,6 +826,7 @@ TableGroup stock [color: #16A34A] {
   valores_variante
   stock
   movimientos_stock
+  historial_precios
   transferencias
   transferencia_items
   recuentos

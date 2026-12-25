@@ -22,16 +22,19 @@ import { EmpresaActual } from '../auth/empresa-actual.decorator.js';
 import { SesionActual } from '../auth/sesion-actual.decorator.js';
 import type { SesionActiva } from '../auth/sesiones.service.js';
 import { RequierePermiso } from '../permisos/requiere-permiso.decorator.js';
+import { RequiereFuncion } from '../planes/requiere-funcion.decorator.js';
 import { DetalleProductosService } from './detalle-productos.service.js';
 import { BuscarCodigoDto } from './dto/buscar-codigo.dto.js';
 import { CambiarEstadoProductoDto } from './dto/cambiar-estado-producto.dto.js';
 import { CrearProductoDto } from './dto/crear-producto.dto.js';
 import { EditarProductoDto } from './dto/editar-producto.dto.js';
 import { PaginaDto } from './dto/filtros-de-listado.dto.js';
+import { FiltrosPreciosDto } from './dto/filtros-precios.dto.js';
 import { ListarProductosDto } from './dto/listar-productos.dto.js';
 import { VerImagenDto } from './dto/ver-imagen.dto.js';
 import { EdicionProductosService } from './edicion-productos.service.js';
 import { EstadoProductosService } from './estado-productos.service.js';
+import { HistorialPreciosService } from './historial-precios.service.js';
 import {
   IMAGEN_MAXIMA,
   ImagenProductosService,
@@ -57,6 +60,7 @@ export class ProductosController {
     private readonly edicion: EdicionProductosService,
     private readonly estado: EstadoProductosService,
     private readonly imagenes: ImagenProductosService,
+    private readonly precios: HistorialPreciosService,
   ) {}
 
   // Con el stock de la sucursal elegida en la barra superior (HU-02-02).
@@ -118,6 +122,18 @@ export class ProductosController {
     @Query() { pagina }: PaginaDto,
   ) {
     return this.detalle.movimientos(negocioId, sesion.usuario.id, id, pagina);
+  }
+
+  // Cómo cambiaron el costo y el precio (HU-02-13).
+  @RequierePermiso('productos.ver', 'costos.ver')
+  @RequiereFuncion('PRODUCTOS_AVANZADOS')
+  @Get(':id/precios')
+  historialPrecios(
+    @EmpresaActual() negocioId: string,
+    @Param('id', idProducto) id: string,
+    @Query() filtros: FiltrosPreciosDto,
+  ) {
+    return this.precios.listar(negocioId, id, filtros);
   }
 
   @RequierePermiso('productos.editar')

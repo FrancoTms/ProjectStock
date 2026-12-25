@@ -32,6 +32,7 @@ import {
   skusEnUso,
 } from './identificadores.js';
 import { exigirPrecioSobreCosto } from './precios.js';
+import { registrarPrecios } from './registrar-precios.js';
 import { errorDeCantidad } from './unidades.js';
 import { clave, conVariante, generarSkuVariante } from './variantes.js';
 
@@ -275,6 +276,32 @@ export class EdicionProductosService {
       if (antes.conVariantes) {
         await this.guardarVariantes(tx, id, datos, finales);
       }
+      // De las variantes, solo las que tienen o tenían un precio propio: las demás siguen
+      // al producto (HU-02-13).
+      await registrarPrecios(tx, negocioId, {
+        origen: 'MANUAL',
+        usuarioId: actorId,
+        cambios: [
+          { productoId: id, antes, despues: producto },
+          ...finales
+            .filter(
+              (v) =>
+                (v.precioPropio || v.antes.precioPropio) &&
+                !v.antes.precioVenta.eq(v.precioVenta),
+            )
+            .map((v) => ({
+              productoId: v.id,
+              antes: {
+                precioCosto: antes.precioCosto,
+                precioVenta: v.antes.precioVenta,
+              },
+              despues: {
+                precioCosto: producto.precioCosto,
+                precioVenta: v.precioVenta,
+              },
+            })),
+        ],
+      });
 
       await registrarActividad(tx, negocioId, {
         accion: 'producto.editar',

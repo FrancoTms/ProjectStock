@@ -21,8 +21,8 @@ const ALTAS = ['create', 'createMany'];
 const CATALOGOS = ['Plan', 'Permiso'];
 
 // Se agregan y se consultan, pero nunca se modifican ni se borran (HU-01-31,
-// HU-02-24).
-const SOLO_ALTAS = ['Auditoria', 'MovimientoStock'];
+// HU-02-24, HU-02-13).
+const SOLO_ALTAS = ['Auditoria', 'MovimientoStock', 'HistorialPrecio'];
 
 // Con ellos se irían sus movimientos: un producto se desactiva (HU-02-05), una
 // transferencia se cancela (HU-02-31) y un recuento se descarta (HU-02-34).

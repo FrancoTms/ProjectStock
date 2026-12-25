@@ -125,6 +125,9 @@ El catálogo y los precios son de la empresa; las cantidades, de cada sucursal (
 - El margen no se guarda. En el formulario manda lo último que se escribió: con el margen se calcula el precio; con el precio, el margen
 - Cambiar el precio de un producto que ya existe lleva el permiso `precios.editar`; en el alta alcanza con `productos.editar`
 - Un precio que pasa a quedar por debajo del costo se rechaza con un 409 `PRECIO_BAJO_COSTO` hasta que se confirme con `aunqueBajoCosto`. A quien no tiene `costos.ver` no se le avisa: le revelaría el costo
+- Todo lo que cambie el costo o el precio de un producto que ya existe tiene que llamar a `registrarPrecios()` (`backend/src/productos/registrar-precios.ts`, HU-02-13), con el mismo `tx` y dentro de `conCupo()`. Recibe lo que había y lo que queda, y guarda solo los que cambiaron. La actualización masiva va con el origen `MASIVO` y las compras con `COMPRA`: ya están en el schema
+- El historial de precios se guarda en todos los planes, y se consulta (`GET /productos/:id/precios`) con la función `PRODUCTOS_AVANZADOS` y el permiso `costos.ver`. No se edita ni se borra: `deEmpresa()` lo rechaza. El alta no deja registro: el primer cambio guarda los importes con los que empezó
+- Con variantes, lo que cambia en el producto que las agrupa queda una sola vez, en él. De las variantes se guarda solo el precio propio
 - Los importes que se escriben a mano se leen con `leerImporte()` (`frontend/src/lib/importes.ts`), que acepta la coma decimal
 
 ## Importación de productos

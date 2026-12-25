@@ -57,6 +57,7 @@ model Negocio {
   movimientos    MovimientoStock[]
   transferencias Transferencia[]
   recuentos      Recuento[]
+  precios        HistorialPrecio[]
 
   @@map("negocios")
 }
@@ -155,6 +156,7 @@ model Usuario {
   recuentosCerrados      Recuento[]             @relation("CerradoPor")
   recuentosResueltos     Recuento[]             @relation("ResueltoPor")
   productosContados      RecuentoContador[]
+  cambiosPrecios         HistorialPrecio[]
 
   @@unique([id, negocioId]) // destino de las FK compuestas de UsuarioSucursal, AvisoUsuario, PreferenciaAviso y RecuentoContador
   @@index([negocioId])
@@ -543,6 +545,7 @@ model Producto {
   movimientos     MovimientoStock[]
   transferencias  TransferenciaItem[]
   recuentos       RecuentoItem[]
+  precios         HistorialPrecio[]
 
   @@unique([negocioId, sku])
   @@unique([id, negocioId]) // destino de las FK compuestas
@@ -682,6 +685,47 @@ model MovimientoStock {
   @@index([productoId, sucursalId])
   @@index([usuarioId])
   @@map("movimientos_stock")
+}
+
+// De dónde salió un cambio de costo o de precio (HU-02-13).
+enum OrigenPrecio {
+  // La edición del producto.
+  MANUAL
+  // La actualización de muchos a la vez (HU-02-12).
+  MASIVO
+  // Una compra (MOD-03).
+  COMPRA
+  IMPORTACION
+}
+
+// Cada cambio de costo o de precio de un producto (HU-02-13). No se edita ni se borra.
+// Se escribe solo con registrarPrecios(). Guarda siempre los dos importes, aunque haya
+// cambiado uno: así se sabe qué margen quedó.
+model HistorialPrecio {
+  id             String       @id @default(uuid())
+  negocioId      String       @map("negocio_id")
+  // La variante, si es el precio propio de una.
+  productoId     String       @map("producto_id")
+  // null = lo hizo el sistema, o la cuenta ya no existe.
+  usuarioId      String?      @map("usuario_id")
+  // El nombre, como en los movimientos.
+  autor          String       @db.VarChar(255)
+  origen         OrigenPrecio
+  // null = sin cargar.
+  costoAnterior  Decimal?     @map("costo_anterior") @db.Decimal(12, 2)
+  costoNuevo     Decimal?     @map("costo_nuevo") @db.Decimal(12, 2)
+  precioAnterior Decimal      @map("precio_anterior") @db.Decimal(12, 2)
+  precioNuevo    Decimal      @map("precio_nuevo") @db.Decimal(12, 2)
+  creadoEn       DateTime     @default(now()) @map("creado_en")
+
+  negocio  Negocio  @relation(fields: [negocioId], references: [id], onDelete: Cascade)
+  // La FK incluye negocioId: el producto tiene que ser del mismo negocio.
+  producto Producto @relation(fields: [productoId, negocioId], references: [id, negocioId], onDelete: Cascade)
+  usuario  Usuario? @relation(fields: [usuarioId], references: [id], onDelete: SetNull)
+
+  @@index([negocioId, productoId, creadoEn])
+  @@index([usuarioId])
+  @@map("historial_precios")
 }
 
 enum EstadoTransferencia {
