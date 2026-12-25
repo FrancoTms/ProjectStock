@@ -13,6 +13,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { api } from '@/lib/api'
 import { nombreCompleto, useCategorias } from '@/lib/categorias'
+import { aCodigosEditados, listaDeCodigos } from '@/lib/codigos-barras'
 import {
   aDatos,
   aFormulario,
@@ -25,7 +26,7 @@ import { mensajeDeError, usePermisos } from '@/lib/permisos'
 import { useFormato } from '@/lib/preferencias'
 import {
   buscarProducto,
-  campoRepetido,
+  campoRechazado,
   type EstadoListado,
   precioBajoCosto,
   type ProductoEditable,
@@ -33,13 +34,13 @@ import {
   useVueltaDeEdicion,
 } from '@/lib/productos'
 import {
-  type CampoVariante,
   erroresDeFila,
   type ErroresVariantes,
+  type FilaVariante,
   SIN_ERRORES,
 } from '@/lib/variantes'
 
-type DatosVariantes = Record<string, Record<CampoVariante, string>>
+type DatosVariantes = Record<string, FilaVariante>
 
 const aDatosVariantes = ({ variantes }: ProductoEditable): DatosVariantes =>
   Object.fromEntries(
@@ -48,7 +49,7 @@ const aDatosVariantes = ({ variantes }: ProductoEditable): DatosVariantes =>
       {
         precioVenta: v.precioPropio ? aTextoImporte(v.precioVenta) : '',
         sku: v.sku,
-        codigoBarras: v.codigosBarras[0] ?? '',
+        codigosBarras: aCodigosEditados(v.codigosBarras),
       },
     ]),
   )
@@ -65,7 +66,7 @@ const enTextos = (p: ProductoEditable, importe: Importe): [string, string][] => 
   ['Precio de venta', importe(p.precioVenta)],
   ['Categoría', p.categoria ? nombreCompleto(p.categoria) : ''],
   ['SKU', p.sku],
-  ['Código de barras', p.codigosBarras.join(', ')],
+  ['Códigos de barras', p.codigosBarras.join(', ')],
   ['Costo', p.precioCosto ? importe(p.precioCosto) : ''],
   ['Alícuota de IVA', p.alicuotaIva === null ? '' : `${p.alicuotaIva.replace('.', ',')} %`],
   ['Descripción', p.descripcion ?? ''],
@@ -73,7 +74,7 @@ const enTextos = (p: ProductoEditable, importe: Importe): [string, string][] => 
   ...p.variantes.flatMap((v): [string, string][] => [
     [`Precio de ${v.variante}`, v.precioPropio ? importe(v.precioVenta) : 'el del producto'],
     [`SKU de ${v.variante}`, v.sku],
-    [`Código de barras de ${v.variante}`, v.codigosBarras.join(', ')],
+    [`Códigos de barras de ${v.variante}`, v.codigosBarras.join(', ')],
   ]),
 ]
 
@@ -174,9 +175,10 @@ function Formulario({
                   id,
                   ...variantes[id],
                   precioVenta: leerImporte(variantes[id].precioVenta),
+                  codigosBarras: listaDeCodigos(variantes[id].codigosBarras),
                 })),
               }
-            : { codigoBarras: datos.codigoBarras }),
+            : { codigosBarras: listaDeCodigos(datos.codigosBarras) }),
           actualizadoEn: (actual ?? producto).actualizadoEn,
           aunqueBajoCosto,
         })
@@ -206,9 +208,9 @@ function Formulario({
       }
       // Puede que la categoría elegida se haya eliminado mientras tanto.
       void queryClient.invalidateQueries({ queryKey: ['categorias'] })
-      const repetido = campoRepetido(error)
-      if (!repetido) return
-      const { campo, combinacion } = repetido
+      const rechazado = campoRechazado(error)
+      if (!rechazado) return
+      const { campo, combinacion } = rechazado
       const message = mensajeDeError(error, 'Ya lo usa otro producto')
       if (combinacion === undefined) setError(campo, { message }, { shouldFocus: true })
       else
@@ -236,7 +238,7 @@ function Formulario({
   }
   // Los que ya se muestran en su campo o con lo que cambió la otra persona.
   const yaSeMuestra =
-    campoRepetido(guardar.error) ||
+    campoRechazado(guardar.error) ||
     bajoCosto ||
     codigoError?.startsWith('UNIDAD_') ||
     (codigoError === 'PRODUCTO_CAMBIO' && actual)

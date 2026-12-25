@@ -1,3 +1,9 @@
+import {
+  type CodigosEditados,
+  errorDeCodigos,
+  listaDeCodigos,
+  SIN_CODIGOS,
+} from '@/lib/codigos-barras'
 import { leerImporte } from '@/lib/importes'
 
 // Los mismos topes que el backend (HU-02-17).
@@ -9,16 +15,17 @@ export const ATRIBUTOS_SUGERIDOS = ['Talle', 'Color', 'Número', 'Material', 'Sa
 
 export type Atributo = { id: string; nombre: string; valores: string[] }
 
-// Lo que se escribe de cada una, como texto. Vacío = el SKU lo genera el sistema y
-// el precio es el del producto.
-export type DatosVariante = {
-  incluida: boolean
+// Lo que se escribe de cada una. Vacío = el SKU lo genera el sistema y el precio es el
+// del producto.
+export type FilaVariante = {
   precioVenta: string
   sku: string
-  codigoBarras: string
+  codigosBarras: CodigosEditados
 }
 
-export type CampoVariante = Exclude<keyof DatosVariante, 'incluida'>
+export type DatosVariante = FilaVariante & { incluida: boolean }
+
+export type CampoVariante = keyof FilaVariante
 
 // Los datos van por combinación: no se pierden al sumar o quitar un valor.
 export type Variantes = { atributos: Atributo[]; datos: Record<string, DatosVariante> }
@@ -29,7 +36,7 @@ export type NuevasVariantes = {
     valores: string[]
     precioVenta: number | null
     sku: string
-    codigoBarras: string
+    codigosBarras: string[]
   }[]
 }
 
@@ -48,7 +55,12 @@ export const atributoVacio = (nombre = ''): Atributo => ({
   valores: [],
 })
 
-const DATOS_VACIOS: DatosVariante = { incluida: true, precioVenta: '', sku: '', codigoBarras: '' }
+const DATOS_VACIOS: DatosVariante = {
+  incluida: true,
+  precioVenta: '',
+  sku: '',
+  codigosBarras: SIN_CODIGOS,
+}
 
 // Como el backend: sin distinguir mayúsculas ni tildes.
 const clave = (texto: string) => texto.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
@@ -112,12 +124,13 @@ function errorGeneral(variantes: Variantes) {
 }
 
 // null = está bien.
-export function erroresDeFila({ precioVenta, codigoBarras }: Record<CampoVariante, string>) {
+export function erroresDeFila({ precioVenta, codigosBarras }: FilaVariante) {
   const errores: ErroresVariantes['filas'][string] = {}
   if (precioVenta.trim() && leerImporte(precioVenta) === null) {
     errores.precioVenta = 'Ingresá un importe desde 0'
   }
-  if (/\s/.test(codigoBarras.trim())) errores.codigoBarras = 'No puede tener espacios'
+  const errorCodigos = errorDeCodigos(codigosBarras)
+  if (errorCodigos) errores.codigosBarras = errorCodigos
   return Object.keys(errores).length ? errores : null
 }
 
@@ -136,7 +149,12 @@ export function erroresDe(variantes: Variantes): ErroresVariantes | null {
 export const aPedidoVariantes = (variantes: Variantes): NuevasVariantes => ({
   atributos: variantes.atributos.map((a) => a.nombre.trim()),
   combinaciones: elegidasDe(variantes).map((valores) => {
-    const { precioVenta, sku, codigoBarras } = datosDe(variantes, valores)
-    return { valores, precioVenta: leerImporte(precioVenta), sku, codigoBarras }
+    const { precioVenta, sku, codigosBarras } = datosDe(variantes, valores)
+    return {
+      valores,
+      precioVenta: leerImporte(precioVenta),
+      sku,
+      codigosBarras: listaDeCodigos(codigosBarras),
+    }
   }),
 })

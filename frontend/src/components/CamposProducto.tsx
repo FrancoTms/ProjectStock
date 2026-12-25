@@ -1,6 +1,7 @@
 import { type ComponentProps, type ReactNode, useState } from 'react'
-import { type UseFormReturn, useWatch } from 'react-hook-form'
+import { useController, type UseFormReturn, useWatch } from 'react-hook-form'
 import { MensajeCampo } from '@/components/AvisosFormulario'
+import { CodigosBarras } from '@/components/CodigosBarras'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { opcionesDe, useCategorias } from '@/lib/categorias'
@@ -22,7 +23,7 @@ const GRUPOS = [...new Set(CODIGOS_UNIDAD.map((codigo) => UNIDADES[codigo].grupo
 
 type Props = {
   form: UseFormReturn<ProductoForm>
-  // Con variantes, el código de barras va en cada una.
+  // Con variantes, los códigos de barras van en cada una.
   conVariantes: boolean
   ayudaSku: string
   // Por qué no se puede cambiar la unidad de medida, si no se puede.
@@ -36,7 +37,7 @@ type Props = {
 }
 
 // Los datos de un producto, en el alta y en la edición (HU-02-01, HU-02-04, HU-02-08,
-// HU-02-11).
+// HU-02-11, HU-02-19).
 export function CamposProducto({
   form: {
     control,
@@ -58,6 +59,10 @@ export function CamposProducto({
   const [unidad, precio, textoCosto, alicuota] = useWatch({
     control,
     name: ['unidadMedida', 'precioVenta', 'precioCosto', 'alicuotaIva'],
+  })
+  const { field: codigos, fieldState: estadoCodigos } = useController({
+    control,
+    name: 'codigosBarras',
   })
   const { por } = UNIDADES[unidad]
   const importe = leerImporte(precio)
@@ -90,7 +95,7 @@ export function CamposProducto({
   const campo = (
     nombre: Exclude<
       keyof ProductoForm,
-      'unidadMedida' | 'categoriaId' | 'alicuotaIva' | 'descripcion'
+      'unidadMedida' | 'categoriaId' | 'alicuotaIva' | 'descripcion' | 'codigosBarras'
     >,
     label: string,
     {
@@ -250,14 +255,19 @@ export function CamposProducto({
           {campo('sku', 'SKU', {
             ayuda: ayudaSku,
           })}
-          {!conVariantes &&
-            campo('codigoBarras', 'Código de barras', {
-              ayuda: 'Escribilo o escanealo con un lector.',
-              // El lector termina con Enter: no tiene que guardar el producto.
-              onKeyDown: (e) => {
-                if (e.key === 'Enter') e.preventDefault()
-              },
-            })}
+          {!conVariantes && (
+            <div className="grid content-start gap-2">
+              <Label htmlFor="codigosBarras">Códigos de barras</Label>
+              <CodigosBarras
+                id="codigosBarras"
+                ref={codigos.ref}
+                codigos={codigos.value}
+                error={estadoCodigos.error?.message}
+                ayuda="Escribilo o escanealo con un lector. Para cargar más de uno, apretá Enter después de cada uno."
+                onCambiar={codigos.onChange}
+              />
+            </div>
+          )}
         </div>
         <div className="grid gap-2">
           <Label htmlFor="descripcion">Descripción</Label>

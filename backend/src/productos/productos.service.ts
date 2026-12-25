@@ -8,6 +8,7 @@ import {
 import { Prisma } from '../generated/prisma/client.js';
 import { PermisosService } from '../permisos/permisos.service.js';
 import { ControlPlanService } from '../planes/control-plan.service.js';
+import { exigirVerificadores } from './codigos-barras.js';
 import { CrearProductoDto } from './dto/crear-producto.dto.js';
 import type { VariantesDto } from './dto/variantes.dto.js';
 import {
@@ -15,7 +16,8 @@ import {
   exigirCodigosLibres,
   exigirSkusDistintos,
   exigirSkusLibres,
-  identificadores,
+  identificadoresCodigo,
+  identificadoresSku,
   siguienteSku,
   siSonCasiIguales,
   skusEnUso,
@@ -56,20 +58,21 @@ export class ProductosService {
     actorId: string,
     {
       sku: skuElegido,
-      codigoBarras,
+      codigosBarras: codigosPedidos,
       variantes,
       aunqueBajoCosto,
       ...datos
     }: CrearProductoDto,
   ) {
+    const codigosBarras = codigosPedidos ?? [];
     if (typeof datos.precioCosto === 'number') {
       await this.permisos.exigir(actorId, ['costos.ver']);
     }
     if (variantes) {
       await this.control.exigirFuncion(negocioId, 'PRODUCTOS_AVANZADOS');
-      if (codigoBarras) {
+      if (codigosBarras.length) {
         throw new BadRequestException(
-          'Con variantes, el código de barras va en cada una',
+          'Con variantes, los códigos de barras van en cada una',
         );
       }
       exigirVariantesValidas(variantes);
@@ -89,12 +92,9 @@ export class ProductosService {
       );
     }
     const combinaciones = variantes?.combinaciones ?? [];
-    const skus = identificadores(skuElegido, combinaciones, 'sku');
-    const codigos = identificadores(
-      codigoBarras,
-      combinaciones,
-      'codigoBarras',
-    );
+    const skus = identificadoresSku(skuElegido, combinaciones);
+    const codigos = identificadoresCodigo(codigosBarras, combinaciones);
+    exigirVerificadores(codigos);
     // No ocupa cupo, pero conCupo() atiende las altas de la empresa de a una: dos a
     // la vez no pueden tomar el mismo SKU generado ni el mismo código de barras.
     return this.control.conCupo(negocioId, [], async (tx) => {
@@ -111,11 +111,13 @@ export class ProductosService {
         data: { ...datos, negocioId, sku, conVariantes: !!variantes },
         select: DATOS_PRODUCTO,
       });
-      if (codigoBarras) {
-        await tx.codigoBarras.create({
-          data: { negocioId, productoId: producto.id, codigo: codigoBarras },
-        });
-      }
+      await tx.codigoBarras.createMany({
+        data: codigosBarras.map((codigo) => ({
+          negocioId,
+          productoId: producto.id,
+          codigo,
+        })),
+      });
       const creadas = variantes
         ? await this.crearVariantes(
             tx,
@@ -135,7 +137,7 @@ export class ProductosService {
           nombre: producto.nombre,
           descripcion: producto.descripcion,
           sku,
-          codigoBarras,
+          codigoBarras: codigosBarras,
           unidadMedida: producto.unidadMedida,
           categoria: categoria && nombreCompletoCategoria(categoria),
           precioVenta: Number(producto.precioVenta),
@@ -145,7 +147,7 @@ export class ProductosService {
       });
       return {
         ...producto,
-        codigosBarras: codigoBarras ? [codigoBarras] : [],
+        codigosBarras,
         variantes: creadas,
       };
     });
@@ -216,18 +218,20 @@ export class ProductosService {
     });
     await tx.codigoBarras.createMany({
       data: variantes.flatMap((v) =>
-        v.codigoBarras
-          ? { negocioId, productoId: v.id, codigo: v.codigoBarras }
-          : [],
+        (v.codigosBarras ?? []).map((codigo) => ({
+          negocioId,
+          productoId: v.id,
+          codigo,
+        })),
       ),
     });
     return variantes.map(
-      ({ id, variante, sku, precioVenta, codigoBarras }) => ({
+      ({ id, variante, sku, precioVenta, codigosBarras }) => ({
         id,
         variante,
         sku,
         precioVenta: String(precioVenta),
-        codigosBarras: codigoBarras ? [codigoBarras] : [],
+        codigosBarras: codigosBarras ?? [],
       }),
     );
   }

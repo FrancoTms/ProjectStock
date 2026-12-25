@@ -9,7 +9,7 @@ import { POR_PAGINA } from './busqueda.js';
 import { margenDe } from './precios.js';
 
 const CODIGOS = {
-  orderBy: { creadoEn: 'asc' },
+  orderBy: [{ creadoEn: 'asc' }, { codigo: 'asc' }],
   select: { codigo: true },
 } satisfies Prisma.Producto$codigosBarrasArgs;
 

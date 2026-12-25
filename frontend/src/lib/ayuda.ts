@@ -58,8 +58,15 @@ export const PREGUNTAS: Pregunta[] = [
   {
     pregunta: 'Vendo ropa o calzado, ¿cómo cargo los talles y colores?',
     respuesta:
-      'Con los planes Intermedio y Completo, al crear el producto marcá "Viene en talles, colores u otras variantes", definí los atributos y elegí qué combinaciones vendés. Cada una tiene su propio stock, SKU y código de barras, y puede tener otro precio.',
+      'Con los planes Intermedio y Completo, al crear el producto marcá "Viene en talles, colores u otras variantes", definí los atributos y elegí qué combinaciones vendés. Cada una tiene su propio stock, SKU y códigos de barras, y puede tener otro precio.',
     enlace: { texto: 'Cargar un producto', ruta: '/productos/nuevo' },
+    permisos: ['productos.ver', 'productos.editar'],
+  },
+  {
+    pregunta: '¿Cómo cargo los códigos de barras?',
+    respuesta:
+      'Al crear o editar el producto, escribí el código o escanealo con un lector. Puede tener más de uno: apretá Enter después de cada uno. Un código no puede estar en dos productos activos. Si es de fábrica (EAN o UPC), controlamos que esté bien escrito; también podés usar códigos propios.',
+    enlace: { texto: 'Ir a Productos', ruta: '/productos' },
     permisos: ['productos.ver', 'productos.editar'],
   },
   {

@@ -74,7 +74,7 @@ describe('Listado de productos (e2e)', () => {
     variantes: {
       atributos: ['Talle', 'Color'],
       combinaciones: [
-        { valores: ['M', 'Rojo'], sku: 'REM-ROJA', codigoBarras: '7790002' },
+        { valores: ['M', 'Rojo'], sku: 'REM-ROJA', codigosBarras: ['7790002'] },
         { valores: ['L', 'Azul'], precioVenta: 1200.5 },
       ],
     },
@@ -219,7 +219,7 @@ describe('Listado de productos (e2e)', () => {
       await crear('Remera', REMERA);
       await crear('Yerba Ñandú 100%', {
         sku: 'YER_1',
-        codigoBarras: '7790001',
+        codigosBarras: ['7790001'],
       });
       await crear('Azúcar', { sku: 'AZU-1' });
     });
@@ -400,7 +400,7 @@ describe('Listado de productos (e2e)', () => {
   });
 
   it('no muestra los productos de otra empresa', async () => {
-    await crear('Yerba', { codigoBarras: '7790001' });
+    await crear('Yerba', { codigosBarras: ['7790001'] });
     const otro = await registrar('otro');
     await crearEmpresa(otro, 'Kiosco');
     expect(await listar({ estado: 'todos' }, otro)).toMatchObject({

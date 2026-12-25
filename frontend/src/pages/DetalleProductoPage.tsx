@@ -63,7 +63,7 @@ function Datos({ producto }: { producto: ProductoDetallado }) {
         <dl className="grid gap-4 text-sm sm:grid-cols-2">
           <Dato nombre="SKU">{sku}</Dato>
           {!conVariantes && (
-            <Dato nombre="Código de barras">{codigosBarras.join(', ') || '—'}</Dato>
+            <Dato nombre="Códigos de barras">{codigosBarras.join(', ') || '—'}</Dato>
           )}
           <Dato nombre="Categoría">{categoria ? nombreCompleto(categoria) : '—'}</Dato>
           <Dato nombre="Unidad de medida">{UNIDADES[unidadMedida].nombre}</Dato>
@@ -138,7 +138,7 @@ function Variantes({ variantes }: { variantes: ProductoDetallado['variantes'] })
             <tr>
               <th className="py-2 font-normal">Variante</th>
               <th className="hidden py-2 font-normal sm:table-cell">SKU</th>
-              <th className="hidden py-2 font-normal sm:table-cell">Código de barras</th>
+              <th className="hidden py-2 font-normal sm:table-cell">Códigos de barras</th>
               <th className="py-2 text-right font-normal">Precio</th>
               {verMargen && <th className="py-2 pl-4 text-right font-normal">Margen</th>}
             </tr>

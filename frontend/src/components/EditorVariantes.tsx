@@ -1,7 +1,8 @@
 import { Plus, X } from 'lucide-react'
-import { type KeyboardEvent, useEffect, useRef, useState } from 'react'
+import { type ComponentProps, type KeyboardEvent, useEffect, useId, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { MensajeCampo } from '@/components/AvisosFormulario'
+import { CodigosBarras } from '@/components/CodigosBarras'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -19,6 +20,7 @@ import {
   type DatosVariante,
   elegidasDe,
   type ErroresVariantes,
+  type FilaVariante,
   MAX_ATRIBUTOS,
   MAX_VARIANTES,
   nombreVariante,
@@ -61,7 +63,7 @@ export function EditorVariantes({ variantes, errores, precio, costo, onChange }:
         </label>
         <p className="text-sm text-muted-foreground">
           {incluidas ? (
-            'Cada variante lleva su propio stock, SKU y código de barras.'
+            'Cada variante lleva su propio stock, SKU y códigos de barras.'
           ) : (
             <>
               Tu plan{mios.plan ? ` ${mios.plan.nombre}` : ''} no incluye variantes de producto.{' '}
@@ -227,11 +229,11 @@ function Valores({ atributo, onChange }: PropsValores) {
   )
 }
 
-const COLUMNAS: { campo: CampoVariante; titulo: string }[] = [
-  { campo: 'precioVenta', titulo: 'Precio' },
-  { campo: 'sku', titulo: 'SKU' },
-  { campo: 'codigoBarras', titulo: 'Código de barras' },
-]
+const TITULOS: Record<CampoVariante, string> = {
+  precioVenta: 'Precio',
+  sku: 'SKU',
+  codigosBarras: 'Códigos de barras',
+}
 
 const GRILLA = 'sm:grid-cols-[minmax(8rem,1.3fr)_repeat(3,minmax(0,1fr))]'
 
@@ -240,11 +242,14 @@ const FILA_VARIANTE = `grid items-start gap-2 border-b pb-3 last:border-0 last:p
 const TitulosVariantes = () => (
   <div aria-hidden className={`hidden gap-3 text-sm text-muted-foreground sm:grid ${GRILLA}`}>
     <span>Variante</span>
-    {COLUMNAS.map(({ campo, titulo }) => (
-      <span key={campo}>{titulo}</span>
+    {Object.values(TITULOS).map((titulo) => (
+      <span key={titulo}>{titulo}</span>
     ))}
   </div>
 )
+
+// En pantallas anchas ya está arriba de la columna.
+const ESTILO_TITULO = 'text-sm text-muted-foreground sm:sr-only'
 
 function CamposVariante({
   nombre,
@@ -256,46 +261,71 @@ function CamposVariante({
   onCambiar,
 }: {
   nombre: string
-  datos: Record<CampoVariante, string>
+  datos: FilaVariante
   errores?: Partial<Record<CampoVariante, string>>
   // El del producto.
   precio?: string
   costo: number | null
   precioFijo?: boolean
-  onCambiar: (cambio: Partial<Record<CampoVariante, string>>) => void
+  onCambiar: (cambio: Partial<FilaVariante>) => void
 }) {
-  const placeholder: Record<CampoVariante, string> = {
-    precioVenta: precio ?? 'El del producto',
-    sku: 'Automático',
-    codigoBarras: '',
-  }
   const propio = leerImporte(datos.precioVenta)
   const margen = propio === null ? null : margenDe(propio, costo)
-  const ayuda: Partial<Record<CampoVariante, string>> = {
-    precioVenta: margen === null ? undefined : `Margen: ${porcentaje(margen)}`,
-  }
-  return COLUMNAS.map(({ campo, titulo }) => (
-    <label key={campo} className="grid gap-1">
-      <span className="text-sm text-muted-foreground sm:sr-only">
-        {titulo}
-        <span className="sr-only"> de {nombre}</span>
-      </span>
+  const titulo = (campo: CampoVariante) => (
+    <>
+      {TITULOS[campo]}
+      <span className="sr-only"> de {nombre}</span>
+    </>
+  )
+  const texto = (
+    campo: 'precioVenta' | 'sku',
+    { ayuda, ...props }: ComponentProps<'input'> & { ayuda?: string },
+  ) => (
+    <label className="grid content-start gap-1">
+      <span className={ESTILO_TITULO}>{titulo(campo)}</span>
       <Input
         data-variante={campo}
-        inputMode={campo === 'precioVenta' ? 'decimal' : undefined}
         maxLength={50}
         autoComplete="off"
-        placeholder={placeholder[campo]}
         value={datos[campo]}
-        readOnly={campo === 'precioVenta' && precioFijo}
-        className={campo === 'precioVenta' && precioFijo ? 'bg-muted' : undefined}
         aria-invalid={!!errores?.[campo]}
         onChange={(e) => onCambiar({ [campo]: e.target.value })}
-        onKeyDown={pasarAlSiguiente}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') pasarAlSiguiente(e)
+        }}
+        {...props}
       />
-      <MensajeCampo error={errores?.[campo]} ayuda={ayuda[campo]} />
+      <MensajeCampo error={errores?.[campo]} ayuda={ayuda} />
     </label>
-  ))
+  )
+  const idCodigos = useId()
+
+  return (
+    <>
+      {texto('precioVenta', {
+        inputMode: 'decimal',
+        placeholder: precio ?? 'El del producto',
+        readOnly: precioFijo,
+        className: precioFijo ? 'bg-muted' : undefined,
+        ayuda: margen === null ? undefined : `Margen: ${porcentaje(margen)}`,
+      })}
+      {texto('sku', { placeholder: 'Automático' })}
+      <div className="grid min-w-0 content-start gap-1">
+        <label htmlFor={idCodigos} className={ESTILO_TITULO}>
+          {titulo('codigosBarras')}
+        </label>
+        <CodigosBarras
+          id={idCodigos}
+          data-variante="codigosBarras"
+          codigos={datos.codigosBarras}
+          error={errores?.codigosBarras}
+          de={nombre}
+          onCambiar={(codigosBarras) => onCambiar({ codigosBarras })}
+          onListo={pasarAlSiguiente}
+        />
+      </div>
+    </>
+  )
 }
 
 // Con muchas variantes, la que hay que corregir puede haber quedado fuera de la vista.
@@ -324,13 +354,13 @@ export function EdicionVariantes({
 }: {
   variantes: { id: string; variante: string }[]
   // Por id.
-  datos: Record<string, Record<CampoVariante, string>>
+  datos: Record<string, FilaVariante>
   errores: ErroresVariantes
   precio?: string
   costo: number | null
   // No tiene permiso para cambiar precios.
   precioFijo: boolean
-  onChange: (datos: Record<string, Record<CampoVariante, string>>) => void
+  onChange: (datos: Record<string, FilaVariante>) => void
 }) {
   const contenedor = useMostrarErrores(errores)
   return (
@@ -449,7 +479,6 @@ function Combinaciones({
 // El lector de códigos termina con Enter: pasa al mismo dato de la variante que sigue,
 // así se escanean todas de corrido.
 function pasarAlSiguiente(e: KeyboardEvent<HTMLInputElement>) {
-  if (e.key !== 'Enter') return
   e.preventDefault()
   const { variante } = e.currentTarget.dataset
   const campos = [

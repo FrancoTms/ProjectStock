@@ -94,8 +94,10 @@ El catálogo y los precios son de la empresa; las cantidades, de cada sucursal (
 - El detalle (`GET /productos/:id/detalle` y `/movimientos`, `DetalleProductosService`) muestra el stock y los movimientos de todas las sucursales en las que trabaja el usuario, no solo los de la elegida arriba. El margen es sobre el costo y sale de ahí
 - Para llevar a un producto desde otra pantalla, enlazá a `/productos/:id`. Con una variante, usá el id del producto que la agrupa
 - Un producto nunca se borra: `deEmpresa()` lo rechaza. Donde se elija qué vender, comprar o contar, filtrá `activo: true`, y controlalo de nuevo al guardar, después de `bloquearStock()`
-- Al reactivar un producto, su código de barras no puede estar en otro activo
-- El SKU y el código de barras no se repiten: controlalos con `backend/src/productos/identificadores.ts`, también dentro de `conCupo()`
+- Al reactivar un producto, sus códigos de barras no pueden estar en otro activo
+- El SKU y los códigos de barras no se repiten: controlalos con `backend/src/productos/identificadores.ts`, también dentro de `conCupo()`
+- Un producto o una variante puede tener varios códigos de barras (hasta 20): van siempre como lista, en `codigosBarras`. Al editar, la lista que llega reemplaza a la que había
+- Un código de 8, 12 o 13 números se toma como EAN-8, UPC o EAN-13 y su dígito verificador tiene que estar bien; cualquier otro es interno y vale como está. La cuenta está en `backend/src/productos/codigos-barras.ts` y en `frontend/src/lib/codigos-barras.ts`: si cambia una, cambiá la otra. Al editar se controlan solo los que se suman
 - Los campos del alta y de la edición son los mismos: el formulario está en `frontend/src/components/CamposProducto.tsx`, y las validaciones, en `DatosProductoDto` y `frontend/src/lib/formulario-producto.ts`
 - Con movimientos, la unidad de medida ya no se puede cambiar
 - La unidad de medida define qué cantidades se aceptan: por unidad, enteras; las demás, hasta 3 decimales. En el backend controlalas con `errorDeCantidad()` (`backend/src/productos/unidades.ts`), y en el frontend mostralas con `formatearCantidad()` (`lib/productos.ts`)

@@ -14,6 +14,7 @@ import { Prisma, type UnidadMedida } from '../generated/prisma/client.js';
 import { PermisosService } from '../permisos/permisos.service.js';
 import { ControlPlanService } from '../planes/control-plan.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { exigirVerificadores } from './codigos-barras.js';
 import type {
   EditarProductoDto,
   VarianteEditadaDto,
@@ -23,7 +24,8 @@ import {
   exigirCodigosLibres,
   exigirSkusDistintos,
   exigirSkusLibres,
-  identificadores,
+  identificadoresCodigo,
+  identificadoresSku,
   siguienteSku,
   siSonCasiIguales,
   skusEnUso,
@@ -33,7 +35,7 @@ import { errorDeCantidad } from './unidades.js';
 import { clave, conVariante, generarSkuVariante } from './variantes.js';
 
 const CODIGOS = {
-  orderBy: { creadoEn: 'asc' },
+  orderBy: [{ creadoEn: 'asc' }, { codigo: 'asc' }],
   select: { codigo: true },
 } satisfies Prisma.Producto$codigosBarrasArgs;
 
@@ -80,8 +82,12 @@ const idsDe = (producto: Producto) => [
   ...producto.variantes.map((v) => v.id),
 ];
 
-const codigoDe = (p: Pick<Producto, 'codigosBarras'>) =>
-  p.codigosBarras[0]?.codigo ?? null;
+const codigosDe = (p: Pick<Producto, 'codigosBarras'>) =>
+  p.codigosBarras.map((c) => c.codigo);
+
+// Los que están en la segunda lista y no en la primera.
+const sumados = (antes: string[], despues: string[]) =>
+  despues.filter((codigo) => !antes.includes(codigo));
 
 const aNumero = (valor: Prisma.Decimal | null) =>
   valor === null ? null : Number(valor);
@@ -111,12 +117,12 @@ export class EdicionProductosService {
       where: { productoId: { in: idsDe(producto) } },
       select: { id: true },
     });
-    const { precioCosto, codigosBarras, variantes, ...datos } = producto;
+    const { precioCosto, variantes, ...datos } = producto;
     return {
       ...datos,
       // Sin permiso no viene: es distinto de no tenerlo cargado.
       ...(permisos.includes('costos.ver') && { precioCosto }),
-      codigosBarras: codigosBarras.map((c) => c.codigo),
+      codigosBarras: codigosDe(producto),
       variantes: variantes.map((v) => ({
         id: v.id,
         variante: v.variante,
@@ -124,7 +130,7 @@ export class EdicionProductosService {
         precioVenta: v.precioVenta,
         precioPropio: v.precioPropio,
         activo: v.activo,
-        codigosBarras: v.codigosBarras.map((c) => c.codigo),
+        codigosBarras: codigosDe(v),
       })),
       // Con movimientos, la unidad de medida queda fija (HU-02-08).
       tieneMovimientos: !!movimiento,
@@ -137,7 +143,7 @@ export class EdicionProductosService {
     id: string,
     {
       sku: skuPedido,
-      codigoBarras,
+      codigosBarras,
       variantes: pedidas,
       actualizadoEn,
       aunqueBajoCosto,
@@ -159,9 +165,9 @@ export class EdicionProductosService {
           'Otra persona modificó este producto mientras lo editabas',
         );
       }
-      if (antes.conVariantes && codigoBarras) {
+      if (antes.conVariantes && codigosBarras?.length) {
         throw new BadRequestException(
-          'Con variantes, el código de barras va en cada una',
+          'Con variantes, los códigos de barras van en cada una',
         );
       }
       const propios = idsDe(antes);
@@ -191,32 +197,26 @@ export class EdicionProductosService {
       if (permisos.includes('costos.ver') && !aunqueBajoCosto) {
         this.exigirPreciosSobreCosto(antes, datos, variantes);
       }
-      const skus = identificadores(
+      const skus = identificadoresSku(
         skuPedido === undefined ? antes.sku : skuPedido,
         variantes,
-        'sku',
       );
       exigirSkusDistintos(skus);
       await exigirSkusLibres(tx, skus, propios);
-      const codigo =
-        codigoBarras === undefined ? codigoDe(antes) : codigoBarras;
-      exigirCodigosDistintos(
-        identificadores(codigo, variantes, 'codigoBarras'),
+      const codigos = codigosBarras ?? codigosDe(antes);
+      exigirCodigosDistintos(identificadoresCodigo(codigos, variantes));
+      // Los que ya tenía no frenan la edición: en un producto inactivo puede haberlos
+      // tomado otro, y pudieron cargarse antes de que se controlara el verificador.
+      const nuevos = identificadoresCodigo(
+        sumados(codigosDe(antes), codigos),
+        variantes.map((v) => ({
+          codigosBarras: sumados(codigosDe(v.antes), v.codigosBarras),
+        })),
       );
-      // Uno que no cambió no frena la edición: en un producto inactivo puede haberlo
-      // tomado otro.
-      await exigirCodigosLibres(
-        tx,
-        identificadores(
-          codigo === codigoDe(antes) ? null : codigo,
-          variantes.map((v) => ({
-            codigoBarras:
-              v.codigoBarras === codigoDe(v.antes) ? null : v.codigoBarras,
-          })),
-          'codigoBarras',
-        ),
-        propios,
-      );
+      // Pasarse uno entre variantes tampoco es sumarlo.
+      const tenia = [antes, ...antes.variantes].flatMap(codigosDe);
+      exigirVerificadores(nuevos.filter(({ valor }) => !tenia.includes(valor)));
+      await exigirCodigosLibres(tx, nuevos, propios);
 
       const sku =
         skuPedido === undefined
@@ -246,11 +246,11 @@ export class EdicionProductosService {
         ...finales.map((v) => ({ id: v.id, antes: v.antes.sku, sku: v.sku })),
       ]);
       await this.guardarCodigos(tx, negocioId, [
-        { id, antes: codigoDe(antes), codigo },
+        { id, antes: codigosDe(antes), codigos },
         ...finales.map((v) => ({
           id: v.id,
-          antes: codigoDe(v.antes),
-          codigo: v.codigoBarras,
+          antes: codigosDe(v.antes),
+          codigos: v.codigosBarras,
         })),
       ]);
       const producto = await tx.producto.update({
@@ -272,14 +272,14 @@ export class EdicionProductosService {
         antes: {
           ...this.paraElRegistro(antes),
           sku: antes.sku,
-          codigoBarras: codigoDe(antes),
+          codigoBarras: codigosDe(antes),
           categoria:
             antes.categoria && nombreCompletoCategoria(antes.categoria),
         },
         despues: {
           ...this.paraElRegistro(producto),
           sku,
-          codigoBarras: codigo,
+          codigoBarras: codigos,
           categoria: categoria && nombreCompletoCategoria(categoria),
         },
       });
@@ -297,12 +297,12 @@ export class EdicionProductosService {
           }).slice(0, 255),
           antes: {
             sku: v.antes.sku,
-            codigoBarras: codigoDe(v.antes),
+            codigoBarras: codigosDe(v.antes),
             precioVenta: cambioPrecio ? Number(v.antes.precioVenta) : null,
           },
           despues: {
             sku: v.sku,
-            codigoBarras: v.codigoBarras,
+            codigoBarras: v.codigosBarras,
             precioVenta: cambioPrecio ? v.precioVenta : null,
           },
         });
@@ -389,7 +389,7 @@ export class EdicionProductosService {
         'Las variantes no son las de este producto: volvé a abrirlo',
       );
     }
-    return lista.map(({ id, sku, codigoBarras, precioVenta }) => {
+    return lista.map(({ id, sku, codigosBarras, precioVenta }) => {
       const antes = porId.get(id)!;
       const propio =
         precioVenta === undefined && antes.precioPropio
@@ -399,8 +399,7 @@ export class EdicionProductosService {
         id,
         antes,
         sku: sku === undefined ? antes.sku : sku,
-        codigoBarras:
-          codigoBarras === undefined ? codigoDe(antes) : codigoBarras,
+        codigosBarras: codigosBarras ?? codigosDe(antes),
         precioVenta: propio ?? precioProducto,
         precioPropio: propio !== null,
       };
@@ -474,14 +473,18 @@ export class EdicionProductosService {
   private async guardarCodigos(
     tx: Prisma.TransactionClient,
     negocioId: string,
-    lista: { id: string; antes: string | null; codigo: string | null }[],
+    lista: { id: string; antes: string[]; codigos: string[] }[],
   ) {
-    const cambian = lista.filter((p) => p.codigo !== p.antes);
-    const quitar = cambian.flatMap(({ id, antes }) =>
-      antes ? { productoId: id, codigo: antes } : [],
+    // Primero se quitan todos: uno puede pasar de una variante a otra.
+    const quitar = lista.flatMap(({ id, antes, codigos }) =>
+      sumados(codigos, antes).map((codigo) => ({ productoId: id, codigo })),
     );
-    const sumar = cambian.flatMap(({ id, codigo }) =>
-      codigo ? { negocioId, productoId: id, codigo } : [],
+    const sumar = lista.flatMap(({ id, antes, codigos }) =>
+      sumados(antes, codigos).map((codigo) => ({
+        negocioId,
+        productoId: id,
+        codigo,
+      })),
     );
     if (quitar.length) {
       await tx.codigoBarras.deleteMany({ where: { OR: quitar } });

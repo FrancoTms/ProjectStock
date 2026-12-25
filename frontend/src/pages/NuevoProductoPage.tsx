@@ -11,6 +11,7 @@ import { PrecioBajoCosto } from '@/components/PrecioBajoCosto'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { api } from '@/lib/api'
+import { listaDeCodigos } from '@/lib/codigos-barras'
 import {
   aAlicuota,
   aDatos,
@@ -22,7 +23,7 @@ import { leerImporte } from '@/lib/importes'
 import { mensajeDeError } from '@/lib/permisos'
 import { useFormato } from '@/lib/preferencias'
 import {
-  campoRepetido,
+  campoRechazado,
   formatearCantidad,
   type NuevoProducto,
   precioBajoCosto,
@@ -44,8 +45,8 @@ import { Aviso } from '@/pages/PerfilPage'
 const aPedido = (datos: ProductoForm, variantes: Variantes | null): NuevoProducto => ({
   ...aDatos(datos),
   precioCosto: leerImporte(datos.precioCosto),
-  // Con variantes, el código va en cada una.
-  codigoBarras: variantes ? '' : datos.codigoBarras,
+  // Con variantes, los códigos van en cada una.
+  codigosBarras: variantes ? [] : listaDeCodigos(datos.codigosBarras),
   variantes: variantes && aPedidoVariantes(variantes),
 })
 
@@ -73,7 +74,7 @@ export function NuevoProductoPage() {
     setVariantes(nuevas)
     setErroresVariantes(SIN_ERRORES)
     // Deja de verse: no tiene que frenar el alta si quedó mal escrito.
-    if (nuevas) resetField('codigoBarras')
+    if (nuevas) resetField('codigosBarras')
   }
 
   const crear = useMutation({
@@ -101,9 +102,9 @@ export function NuevoProductoPage() {
     onError: (error) => {
       // Puede que la categoría elegida se haya eliminado mientras tanto.
       void queryClient.invalidateQueries({ queryKey: ['categorias'] })
-      const repetido = campoRepetido(error)
-      if (!repetido) return
-      const { campo, combinacion } = repetido
+      const rechazado = campoRechazado(error)
+      if (!rechazado) return
+      const { campo, combinacion } = rechazado
       const message = mensajeDeError(error, 'Ya lo usa otro producto')
       if (variantes && combinacion !== undefined) {
         const fila = nombreVariante(elegidasDe(variantes)[combinacion])
@@ -175,7 +176,7 @@ export function NuevoProductoPage() {
               />
             </CamposProducto>
 
-            {crear.isError && !campoRepetido(crear.error) && !bajoCosto && (
+            {crear.isError && !campoRechazado(crear.error) && !bajoCosto && (
               <AvisoError
                 error={crear.error}
                 generico="No pudimos crear el producto. Probá de nuevo en unos minutos."

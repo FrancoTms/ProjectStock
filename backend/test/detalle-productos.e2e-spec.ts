@@ -152,7 +152,7 @@ describe('Detalle de producto (e2e)', () => {
       .expect(201);
     const { id } = await alta({
       descripcion: 'De 1 kg',
-      codigoBarras: 'INT-1',
+      codigosBarras: ['INT-1'],
       categoriaId: categoria.id,
       precioCosto: 80,
       alicuotaIva: 21,
@@ -243,7 +243,7 @@ describe('Detalle de producto (e2e)', () => {
       variantes: {
         atributos: ['Talle'],
         combinaciones: [
-          { valores: ['M'], codigoBarras: 'INT-M' },
+          { valores: ['M'], codigosBarras: ['INT-M'] },
           { valores: ['L'], precioVenta: 200 },
         ],
       },
