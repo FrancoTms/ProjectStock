@@ -433,6 +433,7 @@ Table stock {
 }
 
 Enum tipo_movimiento {
+  CARGA_INICIAL
   COMPRA
   VENTA
   AJUSTE
@@ -446,14 +447,20 @@ Table movimientos_stock {
   negocio_id varchar [not null, ref: > negocios.id]
   producto_id varchar [not null, ref: > productos.id]
   sucursal_id varchar [not null, ref: > sucursales.id]
-  usuario_id varchar [ref: > usuarios.id]
+  usuario_id varchar [ref: > usuarios.id, note: 'null = el sistema, o la cuenta ya no existe']
+  autor varchar [not null, note: 'nombre de quien lo hizo en ese momento; la cuenta compartida figura como Empleado']
   tipo tipo_movimiento [not null]
   cantidad decimal(12,3) [not null, note: '+ entra / - sale']
+  stock_resultante decimal(12,3) [not null, note: 'lo que quedó en esa sucursal']
   motivo varchar
   compra_id varchar [ref: > compras.id]
   venta_id varchar [ref: > ventas.id]
   creado_en datetime
-  Note: 'Historial: de acá sale el stock y lo usa la IA para predecir'
+  indexes {
+    (negocio_id, producto_id, creado_en)
+    (producto_id, sucursal_id)
+  }
+  Note: 'Historial: de acá sale el stock y lo usa la IA para predecir. No se edita ni se borra'
 }
 
 // ═══════════════ 3. COMPRAS Y VENTAS ═══════════════
