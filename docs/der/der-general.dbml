@@ -523,6 +523,64 @@ Table transferencia_items {
   }
 }
 
+Enum alcance_recuento {
+  TOTAL
+  CATEGORIA
+  SELECCION
+}
+
+Enum estado_recuento {
+  EN_CURSO
+  FINALIZADO
+  CANCELADO
+}
+
+Table recuentos {
+  id varchar [pk]
+  negocio_id varchar [not null, ref: > negocios.id]
+  sucursal_id varchar [not null, ref: > sucursales.id, note: 'FK compuesta con negocio_id']
+  alcance alcance_recuento [not null]
+  categoria varchar(130) [note: 'solo si es por categoría: el nombre que tenía']
+  estado estado_recuento [not null, default: 'EN_CURSO']
+  ocultar_stock boolean [not null, default: false, note: 'no muestra la cantidad del sistema mientras se cuenta']
+  observacion varchar(300)
+  iniciado_por_id varchar [ref: > usuarios.id]
+  iniciado_por varchar [not null, note: 'nombre de quien lo inició en ese momento']
+  creado_en datetime
+  cerrado_por_id varchar [ref: > usuarios.id]
+  cerrado_por varchar [note: 'quien lo finalizó o lo canceló; null = sigue en curso']
+  cerrado_en datetime
+  indexes {
+    (negocio_id, creado_en)
+    (sucursal_id, estado)
+  }
+  Note: 'No mueve stock: las diferencias se ajustan al aprobarlo (HU-02-33 y HU-02-34)'
+}
+
+Table recuento_items {
+  recuento_id varchar [not null, ref: > recuentos.id, note: 'FK compuesta con negocio_id']
+  producto_id varchar [not null, ref: > productos.id, note: 'FK compuesta con negocio_id']
+  negocio_id varchar [not null]
+  contado decimal(12,3) [note: 'null = sin contar']
+  stock_al_contar decimal(12,3) [note: 'lo que decía el sistema al contarlo']
+  contado_en datetime
+  agregado boolean [not null, default: false, note: 'no estaba en la lista: se sumó al escanearlo']
+  indexes {
+    (recuento_id, producto_id) [pk]
+  }
+}
+
+Table recuento_contadores {
+  recuento_id varchar [not null, note: 'FK compuesta con producto_id a recuento_items']
+  producto_id varchar [not null]
+  usuario_id varchar [not null, ref: > usuarios.id, note: 'FK compuesta con negocio_id']
+  negocio_id varchar [not null]
+  autor varchar [not null, note: 'nombre de quien contó en ese momento']
+  indexes {
+    (recuento_id, producto_id, usuario_id) [pk]
+  }
+}
+
 // ═══════════════ 3. COMPRAS Y VENTAS ═══════════════
 
 Table proveedores {
@@ -737,6 +795,9 @@ TableGroup stock [color: #16A34A] {
   movimientos_stock
   transferencias
   transferencia_items
+  recuentos
+  recuento_items
+  recuento_contadores
 }
 
 TableGroup compras_ventas [color: #EA580C] {

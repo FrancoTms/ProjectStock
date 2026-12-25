@@ -46,16 +46,14 @@ export function sumarUno(lineas: Linea[], producto: ProductoEscaneado): Linea[] 
   })
 }
 
-// Junta en una lista lo que se escanea en una sucursal: sirve para ajustes,
-// transferencias y recuentos. Se puede escanear de corrido, sin esperar la respuesta.
-export function useEscaneo(
-  sucursalId: string,
-  onLineas: (cambiar: (antes: Linea[]) => Linea[]) => void,
-  // Cada operación tiene la suya, con su permiso.
-  ruta = '/stock/por-codigo',
+// Lo que se escanea, de a un código. Se puede escanear de corrido, sin esperar la
+// respuesta.
+export function useCodigos<T>(
+  buscar: (codigo: string) => Promise<T>,
+  onEncontrado: (encontrado: T) => void,
 ) {
   const [buscando, setBuscando] = useState(0)
-  const [ultimo, setUltimo] = useState<ProductoEscaneado | null>(null)
+  const [ultimo, setUltimo] = useState<T | null>(null)
   // Quedan a la vista hasta que se descartan: escaneando rápido, pasarían de largo.
   const [rechazados, setRechazados] = useState<Rechazado[]>([])
   const descartar = (codigo: string) =>
@@ -64,11 +62,9 @@ export function useEscaneo(
   const escanear = async (codigo: string) => {
     setBuscando((n) => n + 1)
     try {
-      const { data } = await api.get<ProductoEscaneado>(ruta, {
-        params: { codigo, sucursalId },
-      })
-      onLineas((antes) => sumarUno(antes, data))
-      setUltimo(data)
+      const encontrado = await buscar(codigo)
+      onEncontrado(encontrado)
+      setUltimo(encontrado)
       descartar(codigo)
     } catch (error) {
       const rechazado = {
@@ -84,3 +80,17 @@ export function useEscaneo(
 
   return { escanear, buscando: buscando > 0, ultimo, rechazados, descartar }
 }
+
+// Junta en una lista lo que se escanea en una sucursal, con lo que hay: sirve para
+// ajustes y transferencias.
+export const useEscaneo = (
+  sucursalId: string,
+  onLineas: (cambiar: (antes: Linea[]) => Linea[]) => void,
+  // Cada operación tiene la suya, con su permiso.
+  ruta = '/stock/por-codigo',
+) =>
+  useCodigos(
+    async (codigo) =>
+      (await api.get<ProductoEscaneado>(ruta, { params: { codigo, sucursalId } })).data,
+    (producto) => onLineas((antes) => sumarUno(antes, producto)),
+  )

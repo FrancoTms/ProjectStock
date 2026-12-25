@@ -161,6 +161,13 @@ export const PREGUNTAS: Pregunta[] = [
     permisos: ['stock.ver', 'stock.transferir'],
   },
   {
+    pregunta: '¿Cómo hago un recuento de inventario?',
+    respuesta:
+      'Con los planes Intermedio y Completo, desde Recuentos → Nuevo recuento. Elegí si contás todo, una categoría o algunos productos, y escaneá cada uno o escribí la cantidad. Se guarda solo: podés seguir después y contar entre varias personas. Si querés que se cuente sin saber cuánto debería haber, ocultá la cantidad del sistema. Finalizarlo no cambia el stock.',
+    enlace: { texto: 'Ir a Recuentos', ruta: '/stock/recuentos' },
+    permisos: ['recuentos.hacer'],
+  },
+  {
     pregunta: '¿Cómo sé por qué un producto tiene esa cantidad?',
     respuesta:
       'Desde Movimientos ves todas las entradas y salidas: cuándo fue, qué producto, cuánto se movió, cuánto quedó, el motivo y quién lo hizo. Podés filtrar por producto, sucursal, tipo, usuario y fechas, y descargar el resultado en Excel. No se pueden editar ni eliminar: un error se corrige con un ajuste.',

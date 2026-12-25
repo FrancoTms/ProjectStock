@@ -56,6 +56,7 @@ model Negocio {
   marcas         Marca[]
   movimientos    MovimientoStock[]
   transferencias Transferencia[]
+  recuentos      Recuento[]
 
   @@map("negocios")
 }
@@ -82,9 +83,10 @@ model Sucursal {
   movimientos  MovimientoStock[]
   enviadas     Transferencia[]      @relation("Origen")
   recibidas    Transferencia[]      @relation("Destino")
+  recuentos    Recuento[]
 
   @@unique([negocioId, nombre])
-  @@unique([id, negocioId]) // destino de las FK compuestas de UsuarioSucursal, InvitacionSucursal, Aviso, Stock, MovimientoStock y Transferencia
+  @@unique([id, negocioId]) // destino de las FK compuestas de UsuarioSucursal, InvitacionSucursal, Aviso, Stock, MovimientoStock, Transferencia y Recuento
   @@index([negocioId])
   @@map("sucursales")
 }
@@ -149,8 +151,11 @@ model Usuario {
   movimientosStock       MovimientoStock[]
   transferenciasEnviadas Transferencia[]        @relation("EnviadaPor")
   transferenciasCerradas Transferencia[]        @relation("CerradaPor")
+  recuentosIniciados     Recuento[]             @relation("IniciadoPor")
+  recuentosCerrados      Recuento[]             @relation("CerradoPor")
+  productosContados      RecuentoContador[]
 
-  @@unique([id, negocioId]) // destino de las FK compuestas de UsuarioSucursal, AvisoUsuario y PreferenciaAviso
+  @@unique([id, negocioId]) // destino de las FK compuestas de UsuarioSucursal, AvisoUsuario, PreferenciaAviso y RecuentoContador
   @@index([negocioId])
   @@map("usuarios")
 }
@@ -536,6 +541,7 @@ model Producto {
   stock           Stock[]
   movimientos     MovimientoStock[]
   transferencias  TransferenciaItem[]
+  recuentos       RecuentoItem[]
 
   @@unique([negocioId, sku])
   @@unique([id, negocioId]) // destino de las FK compuestas
@@ -727,6 +733,94 @@ model TransferenciaItem {
   @@id([transferenciaId, productoId])
   @@index([negocioId])
   @@map("transferencia_items")
+}
+
+// Qué se cuenta: todo el catálogo, una categoría o los productos que se eligen.
+enum AlcanceRecuento {
+  TOTAL
+  CATEGORIA
+  SELECCION
+}
+
+enum EstadoRecuento {
+  EN_CURSO
+  FINALIZADO
+  CANCELADO
+}
+
+// Contar lo que hay en una sucursal para compararlo con el sistema (HU-02-33). No mueve
+// stock: las diferencias se ajustan al aprobarlo (HU-02-34).
+model Recuento {
+  id            String          @id @default(uuid())
+  negocioId     String          @map("negocio_id")
+  sucursalId    String          @map("sucursal_id")
+  alcance       AlcanceRecuento
+  // Solo si es por categoría: el nombre que tenía, "Ropa › Remeras".
+  categoria     String?         @db.VarChar(130)
+  estado        EstadoRecuento  @default(EN_CURSO)
+  // true = mientras se cuenta no se muestra cuánto hay según el sistema.
+  ocultarStock  Boolean         @default(false) @map("ocultar_stock")
+  observacion   String?         @db.VarChar(300)
+  // null = la cuenta ya no existe. El nombre queda como en los movimientos.
+  iniciadoPorId String?         @map("iniciado_por_id")
+  iniciadoPor   String          @map("iniciado_por") @db.VarChar(255)
+  creadoEn      DateTime        @default(now()) @map("creado_en")
+  // Quién lo finalizó o lo canceló, y cuándo. null = sigue en curso.
+  cerradoPorId  String?         @map("cerrado_por_id")
+  cerradoPor    String?         @map("cerrado_por") @db.VarChar(255)
+  cerradoEn     DateTime?       @map("cerrado_en")
+
+  // La FK incluye negocioId: la sucursal tiene que ser del mismo negocio.
+  negocio       Negocio        @relation(fields: [negocioId], references: [id], onDelete: Cascade)
+  sucursal      Sucursal       @relation(fields: [sucursalId, negocioId], references: [id, negocioId], onDelete: Cascade)
+  usuarioInicio Usuario?       @relation("IniciadoPor", fields: [iniciadoPorId], references: [id], onDelete: SetNull)
+  usuarioCierre Usuario?       @relation("CerradoPor", fields: [cerradoPorId], references: [id], onDelete: SetNull)
+  items         RecuentoItem[]
+
+  @@unique([id, negocioId]) // destino de la FK compuesta de RecuentoItem
+  @@index([negocioId, creadoEn])
+  @@index([sucursalId, estado])
+  @@map("recuentos")
+}
+
+// Cada producto a contar.
+model RecuentoItem {
+  recuentoId    String    @map("recuento_id")
+  productoId    String    @map("producto_id")
+  negocioId     String    @map("negocio_id")
+  // En la unidad de medida del producto. null = todavía no se contó.
+  contado       Decimal?  @db.Decimal(12, 3)
+  // Lo que decía el sistema al contarlo: la diferencia sale de acá, así lo que se mueva
+  // después no la cambia.
+  stockAlContar Decimal?  @map("stock_al_contar") @db.Decimal(12, 3)
+  contadoEn     DateTime? @map("contado_en")
+  // true = no estaba en la lista y se sumó al escanearlo.
+  agregado      Boolean   @default(false)
+
+  recuento   Recuento           @relation(fields: [recuentoId, negocioId], references: [id, negocioId], onDelete: Cascade)
+  producto   Producto           @relation(fields: [productoId, negocioId], references: [id, negocioId], onDelete: Cascade)
+  contadores RecuentoContador[]
+
+  @@id([recuentoId, productoId])
+  @@index([negocioId])
+  @@map("recuento_items")
+}
+
+// Quiénes contaron cada producto: pueden ser varios, si lo escanearon entre todos.
+model RecuentoContador {
+  recuentoId String @map("recuento_id")
+  productoId String @map("producto_id")
+  usuarioId  String @map("usuario_id")
+  negocioId  String @map("negocio_id")
+  // El nombre, como en los movimientos.
+  autor      String @db.VarChar(255)
+
+  item    RecuentoItem @relation(fields: [recuentoId, productoId], references: [recuentoId, productoId], onDelete: Cascade)
+  usuario Usuario      @relation(fields: [usuarioId, negocioId], references: [id, negocioId], onDelete: Cascade)
+
+  @@id([recuentoId, productoId, usuarioId])
+  @@index([negocioId])
+  @@map("recuento_contadores")
 }
 
 // ─── Planes ────────

@@ -7,6 +7,7 @@ import {
   Building2,
   ChartColumn,
   ChartLine,
+  ClipboardList,
   Contact,
   CreditCard,
   History,
@@ -88,6 +89,14 @@ export const MENU: SeccionMenu[] = [
         permisos: ['stock.ver', 'stock.transferir'],
         funcion: 'TRANSFERENCIAS',
         descripcionFuncion: 'las transferencias entre sucursales',
+      },
+      {
+        titulo: 'Recuentos',
+        ruta: '/stock/recuentos',
+        icono: ClipboardList,
+        permisos: ['recuentos.hacer'],
+        funcion: 'CONTROL_INVENTARIO',
+        descripcionFuncion: 'los recuentos de inventario',
       },
       {
         titulo: 'Reportes de inventario',
