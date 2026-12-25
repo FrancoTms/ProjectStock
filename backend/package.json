@@ -36,7 +36,8 @@
     "otplib": "^13.6.0",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.1",
-    "sharp": "^0.35.6"
+    "sharp": "^0.35.6",
+    "write-excel-file": "^4.1.23"
   },
   "devDependencies": {
     "@nestjs/cli": "^12.0.0",

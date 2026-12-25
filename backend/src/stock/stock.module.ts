@@ -4,6 +4,7 @@ import { SucursalesModule } from '../sucursales/sucursales.module.js';
 import { AjusteStockService } from './ajuste-stock.service.js';
 import { CargaInicialService } from './carga-inicial.service.js';
 import { ConsultaStockService } from './consulta-stock.service.js';
+import { HistorialStockService } from './historial-stock.service.js';
 import { LimitesStockService } from './limites-stock.service.js';
 import { StockController } from './stock.controller.js';
 
@@ -15,6 +16,7 @@ import { StockController } from './stock.controller.js';
     LimitesStockService,
     CargaInicialService,
     AjusteStockService,
+    HistorialStockService,
   ],
 })
 export class StockModule {}
