@@ -70,6 +70,13 @@ export const PREGUNTAS: Pregunta[] = [
     permisos: ['productos.ver', 'productos.editar'],
   },
   {
+    pregunta: '¿Cómo aumento muchos precios a la vez?',
+    respuesta:
+      'Con los planes Intermedio y Completo, desde Productos → Actualizar precios. Elegí todos los productos, los de una categoría o una marca, o buscalos uno por uno. Después indicá un porcentaje o un monto fijo, si cambia el costo, el precio de venta o los dos, y cómo redondear. Antes de confirmar ves cómo queda cada uno y podés quitar los que no quieras cambiar.',
+    enlace: { texto: 'Actualizar precios', ruta: '/productos/actualizar-precios' },
+    permisos: ['productos.ver', 'productos.editar', 'precios.editar'],
+  },
+  {
     pregunta: '¿Cómo veo cuánto aumentó un producto?',
     respuesta:
       'Con los planes Intermedio y Completo, abrí el producto y tocá Ver historial de precios. Ves cada cambio del costo y del precio, cuánto subió o bajó, qué margen quedó, cuándo fue y quién lo hizo. Podés elegir un rango de fechas. No se puede editar ni eliminar.',

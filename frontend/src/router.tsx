@@ -6,6 +6,7 @@ import { RutaProtegida } from '@/components/RutaProtegida'
 import { ITEMS_MENU } from '@/lib/menu'
 import { AceptarInvitacionPage } from '@/pages/AceptarInvitacionPage'
 import { ActividadPage } from '@/pages/ActividadPage'
+import { ActualizarPreciosPage } from '@/pages/ActualizarPreciosPage'
 import { AjusteVariosPage } from '@/pages/AjusteVariosPage'
 import { AlertasStockPage } from '@/pages/AlertasStockPage'
 import { CambiarPasswordInicialPage } from '@/pages/CambiarPasswordInicialPage'
@@ -116,6 +117,18 @@ export const router = createBrowserRouter([
             element: (
               <RutaConPermiso permisos={['productos.ver', 'productos.editar']}>
                 <ImportarProductosPage />
+              </RutaConPermiso>
+            ),
+          },
+          {
+            path: '/productos/actualizar-precios',
+            element: (
+              <RutaConPermiso
+                permisos={['productos.ver', 'productos.editar']}
+                funcion="PRODUCTOS_AVANZADOS"
+                descripcionFuncion="la actualización masiva de precios"
+              >
+                <ActualizarPreciosPage />
               </RutaConPermiso>
             ),
           },

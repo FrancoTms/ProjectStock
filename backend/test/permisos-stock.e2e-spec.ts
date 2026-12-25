@@ -18,6 +18,7 @@ import {
 } from './../src/permisos/catalogo.js';
 import { cargarPlanes } from './../src/planes/cargar-planes.js';
 import { PrismaService } from './../src/prisma/prisma.service.js';
+import { ActualizacionPreciosController } from './../src/productos/actualizacion-precios/actualizacion-precios.controller.js';
 import { ImportacionProductosController } from './../src/productos/importacion/importacion.controller.js';
 import { ProductosController } from './../src/productos/productos.controller.js';
 import { RecuentosController } from './../src/stock/recuentos.controller.js';
@@ -30,6 +31,7 @@ import { verificarCorreo } from './verificar-correo.js';
 const CONTROLADORES: Type[] = [
   ProductosController,
   ImportacionProductosController,
+  ActualizacionPreciosController,
   CategoriasController,
   MarcasController,
   StockController,
@@ -66,6 +68,8 @@ const RUTAS: Record<string, CodigoPermiso[]> = {
   'GET productos/importacion/plantilla': EDITAR,
   'POST productos/importacion/revision': EDITAR,
   'POST productos/importacion': EDITAR,
+  'POST productos/actualizacion-precios/revision': EDITAR,
+  'POST productos/actualizacion-precios': EDITAR,
   'GET categorias': VER,
   'POST categorias': CATEGORIAS,
   'PATCH categorias/:id': CATEGORIAS,

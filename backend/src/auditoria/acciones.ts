@@ -80,6 +80,10 @@ export const ACCIONES = {
     modulo: 'PRODUCTOS',
     nombre: 'Importó productos desde un archivo',
   },
+  'producto.actualizar_precios': {
+    modulo: 'PRODUCTOS',
+    nombre: 'Actualizó los precios de varios productos',
+  },
   'producto.desactivar': {
     modulo: 'PRODUCTOS',
     nombre: 'Desactivó un producto',
@@ -180,6 +184,9 @@ export const CAMPOS = {
   marca: 'Marca',
   // El costo no va: el registro lo puede leer quien no tiene permiso para verlo.
   precioVenta: 'Precio de venta',
+  preciosActualizados: 'Qué se actualizó',
+  aumento: 'Aumento',
+  descuento: 'Baja',
   alicuotaIva: 'Alícuota de IVA',
   variantes: 'Variantes',
   stock: 'Stock',
