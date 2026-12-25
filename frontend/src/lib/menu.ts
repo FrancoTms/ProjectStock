@@ -1,5 +1,6 @@
 import type { LucideIcon } from 'lucide-react'
 import {
+  ArrowDownUp,
   ArrowLeftRight,
   Award,
   Boxes,
@@ -72,6 +73,12 @@ export const MENU: SeccionMenu[] = [
         titulo: 'Stock crítico',
         ruta: '/stock/critico',
         icono: TriangleAlert,
+        permisos: ['stock.ver'],
+      },
+      {
+        titulo: 'Movimientos',
+        ruta: '/stock/movimientos',
+        icono: ArrowDownUp,
         permisos: ['stock.ver'],
       },
       {
