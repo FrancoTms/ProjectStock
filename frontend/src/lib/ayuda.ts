@@ -79,7 +79,7 @@ export const PREGUNTAS: Pregunta[] = [
   {
     pregunta: '¿Cómo sé qué tengo que reponer?',
     respuesta:
-      'Desde Stock crítico ves juntos los productos sin stock, críticos y bajos, primero los más urgentes. Para que un producto aparezca antes de agotarse, definí su mínimo en Inventario. Si además tiene máximo, te decimos cuánto reponer.',
+      'Desde Stock crítico ves juntos los productos sin stock, críticos y bajos, primero los más urgentes. Para que un producto aparezca antes de agotarse, definí su mínimo en Inventario. Si además tiene máximo, te decimos cuánto reponer. En el Panel ves cuántos son.',
     enlace: { texto: 'Ir a Stock crítico', ruta: '/stock/critico' },
     permisos: ['stock.ver'],
   },
