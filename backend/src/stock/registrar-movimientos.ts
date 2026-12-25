@@ -5,7 +5,9 @@ import {
   Prisma,
   type TipoMovimiento,
 } from '../generated/prisma/client.js';
+import { textoCantidad } from '../productos/unidades.js';
 import { conVariante } from '../productos/variantes.js';
+import { revisarAlertas } from './alertas.js';
 
 type NuevosMovimientos = {
   tipo: TipoMovimiento;
@@ -50,9 +52,6 @@ export const productoNoDisponible = () =>
     'Alguno de los productos elegidos ya no está disponible',
   );
 
-export const textoCantidad = (cantidad: Prisma.Decimal | number) =>
-  Number(cantidad).toLocaleString('es-AR', { maximumFractionDigits: 3 });
-
 // Regla de stock negativo de la empresa (HU-02-28): si no lo permite, rechaza la
 // operación e informa cuánto hay.
 async function exigirAlcance(
@@ -96,6 +95,7 @@ async function exigirAlcance(
 // stock también. No controla permisos ni unidades de medida.
 // Aplica la regla de stock negativo: si no alcanza, rechaza la operación o, si la
 // empresa lo permite, devuelve los productos que quedaron en negativo para avisarlo.
+// También abre y resuelve las alertas de stock mínimo (HU-02-36).
 export async function registrarMovimientos(
   tx: Prisma.TransactionClient,
   negocioId: string,
@@ -157,5 +157,6 @@ export async function registrarMovimientos(
     SET cantidad = CASE producto_id ${Prisma.join(cantidades, ' ')} END
     WHERE negocio_id = ${negocioId} AND sucursal_id = ${sucursalId}
       AND producto_id IN (${Prisma.join([...stock.keys()])})`);
+  await revisarAlertas(tx, negocioId, sucursalId, [...stock.keys()]);
   return { enNegativo };
 }

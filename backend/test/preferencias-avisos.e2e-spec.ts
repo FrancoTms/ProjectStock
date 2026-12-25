@@ -159,6 +159,7 @@ describe('Preferencias de notificaciones (e2e)', () => {
     );
     const inicial = { obligatorio: false, sistema: true, correo: false };
     expect(canales).toEqual([
+      { tipo: 'STOCK_MINIMO', ...inicial },
       { tipo: 'INVITACION_ACEPTADA', ...inicial },
       { tipo: 'PLAN_CAMBIADO', ...inicial },
       { tipo: 'PLAN_VENCIMIENTO', ...inicial, correo: true },
@@ -217,6 +218,7 @@ describe('Preferencias de notificaciones (e2e)', () => {
   it('la elección es de cada usuario y solo sobre lo que puede recibir', async () => {
     const empleado = await crearEmpleado('empleado');
     expect((await preferencias(empleado.token)).map((p) => p.tipo)).toEqual([
+      'STOCK_MINIMO',
       'SEGURIDAD_CUENTA',
     ]);
     await elegir(empleado.token, true, true).expect(404);
@@ -272,7 +274,13 @@ describe('Preferencias de notificaciones (e2e)', () => {
       [expect.objectContaining({ para: `empleado${DOMINIO}`, asunto: titulo })],
     ]);
     const visibles = await preferencias(empleado.token);
-    expect(visibles[0]).toMatchObject({ sistema: true, correo: true });
+    expect(visibles).toContainEqual(
+      expect.objectContaining({
+        tipo: 'SEGURIDAD_CUENTA',
+        sistema: true,
+        correo: true,
+      }),
+    );
   });
 
   it('avisa por cada cambio que afecta la seguridad de la cuenta', async () => {

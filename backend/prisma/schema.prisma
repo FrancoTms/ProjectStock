@@ -586,14 +586,19 @@ model CodigoBarras {
 // Un producto con variantes no tiene: su total es la suma de las de sus variantes.
 // La cantidad cambia solo con un movimiento (src/stock/registrar-movimientos.ts).
 model Stock {
-  productoId String   @map("producto_id")
-  sucursalId String   @map("sucursal_id")
-  negocioId  String   @map("negocio_id")
-  cantidad   Decimal  @default(0) @db.Decimal(12, 3)
+  productoId     String    @map("producto_id")
+  sucursalId     String    @map("sucursal_id")
+  negocioId      String    @map("negocio_id")
+  cantidad       Decimal   @default(0) @db.Decimal(12, 3)
   // De acá sale el estado: bajo, crítico… (src/stock/niveles.ts). null = sin definir.
-  minimo     Decimal? @map("stock_minimo") @db.Decimal(12, 3)
+  minimo         Decimal?  @map("stock_minimo") @db.Decimal(12, 3)
   // Hasta cuánto reponer. Nunca menor que el mínimo. null = sin definir.
-  maximo     Decimal? @map("stock_maximo") @db.Decimal(12, 3)
+  maximo         Decimal?  @map("stock_maximo") @db.Decimal(12, 3)
+  // Alerta de stock mínimo (HU-02-36): desde cuándo está activa. null = no hay. La abre
+  // y la resuelve revisarAlertas(), con cada movimiento.
+  alertaDesde    DateTime? @map("alerta_desde")
+  // true = ya se avisó que se quedó sin stock, para no repetirlo mientras siga activa.
+  alertaSinStock Boolean   @default(false) @map("alerta_sin_stock")
 
   // Ambas FK incluyen negocioId: producto y sucursal tienen que ser del mismo negocio.
   producto Producto @relation(fields: [productoId, negocioId], references: [id, negocioId], onDelete: Cascade)

@@ -17,6 +17,7 @@ import {
 import { finDelDia, sumarDias } from '../planes/vencimiento.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { coincide, POR_PAGINA } from '../productos/busqueda.js';
+import { ABREVIATURAS } from '../productos/unidades.js';
 import { conVariante } from '../productos/variantes.js';
 import { AccesoSucursalesService } from '../sucursales/acceso-sucursales.service.js';
 import type { FiltrosHistorialDto } from './dto/filtros-historial.dto.js';
@@ -34,14 +35,6 @@ const MOTIVOS: Record<MotivoMovimiento, string> = {
   DIFERENCIA_DE_RECUENTO: 'Diferencia de recuento',
   DEVOLUCION: 'Devolución',
   OTRO: 'Otro',
-};
-const UNIDADES: Record<UnidadMedida, string> = {
-  UNIDAD: 'unidad',
-  KG: 'kg',
-  G: 'g',
-  LITRO: 'l',
-  ML: 'ml',
-  METRO: 'm',
 };
 
 type Fila = {
@@ -136,7 +129,11 @@ export class HistorialStockService {
           ancho: 16,
           valor: (m) => Number(m.stockResultante),
         },
-        { titulo: 'Unidad', ancho: 9, valor: (m) => UNIDADES[m.unidadMedida] },
+        {
+          titulo: 'Unidad',
+          ancho: 9,
+          valor: (m) => ABREVIATURAS[m.unidadMedida],
+        },
         {
           titulo: 'Motivo',
           ancho: 23,

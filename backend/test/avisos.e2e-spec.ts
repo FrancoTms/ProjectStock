@@ -81,8 +81,7 @@ describe('Centro de notificaciones (e2e)', () => {
     });
     return cuenta;
   };
-  // Todavía no hay avisos de stock: uno de usuarios alcanza para probar las
-  // sucursales.
+  // Uno de usuarios alcanza para probar las sucursales.
   const avisar = (titulo: string, extra: object = {}) =>
     publicarAviso(prisma, negocioId, {
       tipo: 'INVITACION_ACEPTADA',

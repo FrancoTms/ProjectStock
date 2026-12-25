@@ -15,6 +15,7 @@ import { TIPO_EXCEL } from '../archivos/excel.js';
 import { RequierePermiso } from '../permisos/requiere-permiso.decorator.js';
 import { FiltrosDeListadoDto } from '../productos/dto/filtros-de-listado.dto.js';
 import { AjusteStockService } from './ajuste-stock.service.js';
+import { AlertasStockService } from './alertas-stock.service.js';
 import { CargaInicialService } from './carga-inicial.service.js';
 import { ConsultaStockService } from './consulta-stock.service.js';
 import {
@@ -41,6 +42,7 @@ export class StockController {
     private readonly inicial: CargaInicialService,
     private readonly ajustes: AjusteStockService,
     private readonly historial: HistorialStockService,
+    private readonly alertas: AlertasStockService,
   ) {}
 
   // El de la sucursal elegida en la barra superior o, con "todas", el total y el
@@ -62,6 +64,16 @@ export class StockController {
     @Query() filtros: FiltrosDeListadoDto,
   ) {
     return this.consulta.critico(negocioId, sesion.usuario.id, filtros);
+  }
+
+  // Las alertas de stock mínimo activas en esas mismas sucursales (HU-02-36).
+  @Get('alertas')
+  listarAlertas(
+    @EmpresaActual() negocioId: string,
+    @SesionActual() sesion: SesionActiva,
+    @Query() filtros: FiltrosDeListadoDto,
+  ) {
+    return this.alertas.listar(negocioId, sesion.usuario.id, filtros);
   }
 
   // Todas las entradas y salidas en esas mismas sucursales, primero las últimas
