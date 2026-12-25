@@ -11,7 +11,13 @@ export type MisPermisos = {
   plan: { codigo: string; nombre: string; funciones: string[] } | null
 }
 
-export type Permiso = { codigo: string; modulo: string; descripcion: string }
+export type Permiso = {
+  codigo: string
+  modulo: string
+  descripcion: string
+  // Los que hacen falta para que sirva, incluidos los que piden esos.
+  requiere?: string[]
+}
 
 export type Rol = {
   id: string
@@ -80,6 +86,20 @@ export const noSuperaA =
   (propios: string[]) =>
   (rol: Rol): boolean =>
     rol.permisos.every((permiso) => propios.includes(permiso))
+
+// El backend rechaza un permiso sin los que necesita (HU-02-46): se suman solos.
+export const conRequeridos = (catalogo: Permiso[], elegidos: string[]) => [
+  ...new Set([
+    ...elegidos,
+    ...catalogo.flatMap((p) => (elegidos.includes(p.codigo) ? (p.requiere ?? []) : [])),
+  ]),
+]
+
+// Al quitar uno se van también los que lo necesitan.
+export const sinDependientes = (catalogo: Permiso[], elegidos: string[], quitado: string) =>
+  elegidos.filter(
+    (codigo) => !catalogo.find((p) => p.codigo === codigo)?.requiere?.includes(quitado),
+  )
 
 export const nombreDeRolRepetido = (error: unknown) =>
   isAxiosError<{ codigo?: string }>(error) && error.response?.data?.codigo === 'NOMBRE_REPETIDO'

@@ -21,6 +21,13 @@ export const PREGUNTAS: Pregunta[] = [
     permisos: ['usuarios.gestionar'],
   },
   {
+    pregunta: '¿Cómo elijo qué puede hacer cada rol?',
+    respuesta:
+      'En Usuarios y roles, con "Editar permisos". Por separado podés habilitar ver y editar productos, ver costos, cambiar precios, ajustar stock, transferir, hacer y aprobar recuentos y ver reportes. Con el plan Intermedio elegís los de la cuenta de empleado, que al principio solo consulta productos y stock; con el Completo, los de cada rol. Los cambios valen al instante.',
+    enlace: { texto: 'Ir a Usuarios y roles', ruta: '/usuarios' },
+    permisos: ['usuarios.ver', 'roles.gestionar'],
+  },
+  {
     pregunta: 'Invité a alguien y no le llegó el correo, ¿qué hago?',
     respuesta:
       'Pedile que revise el correo no deseado. Si no está, reenviá la invitación desde Usuarios y roles: el enlace nuevo vale 72 horas y el anterior deja de funcionar.',

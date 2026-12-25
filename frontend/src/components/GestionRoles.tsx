@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { Fragment, useState } from 'react'
+import { type ChangeEvent, Fragment, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { Link } from 'react-router-dom'
 import { z } from 'zod'
@@ -12,8 +12,10 @@ import { api } from '@/lib/api'
 import {
   type Permiso,
   type Rol,
+  conRequeridos,
   noSuperaA,
   nombreDeRolRepetido,
+  sinDependientes,
   useCatalogoPermisos,
   usePermisos,
 } from '@/lib/permisos'
@@ -50,7 +52,9 @@ function FormRol({
     register,
     handleSubmit,
     setError,
-    formState: { errors, isDirty },
+    setValue,
+    getValues,
+    formState: { errors, isDirty, isSubmitted },
   } = useForm<RolForm>({
     resolver: zodResolver(rolSchema),
     defaultValues: rol
@@ -58,7 +62,9 @@ function FormRol({
       : VACIO,
   })
   const guardar = useMutation({
-    mutationFn: async (datos: RolForm) => {
+    mutationFn: async (form: RolForm) => {
+      // Uno guardado antes puede no tener los que necesitan los suyos.
+      const datos = { ...form, permisos: conRequeridos(catalogo, form.permisos) }
       if (!rol) return (await api.post<Rol>('/roles', datos)).data
       const cambios = rol.esSistema ? { permisos: datos.permisos } : datos
       return (await api.patch<Rol>(`/roles/${rol.id}`, cambios)).data
@@ -81,6 +87,15 @@ function FormRol({
     },
   })
   const modulos = [...new Set(catalogo.map((p) => p.modulo))]
+  const nombreDe = (codigo: string) => catalogo.find((p) => p.codigo === codigo)?.descripcion
+  const alCambiar = (codigo: string, marcado: boolean) => {
+    const elegidos = getValues('permisos')
+    setValue(
+      'permisos',
+      marcado ? conRequeridos(catalogo, elegidos) : sinDependientes(catalogo, elegidos, codigo),
+      { shouldDirty: true, shouldValidate: isSubmitted },
+    )
+  }
 
   return (
     <form
@@ -121,24 +136,33 @@ function FormRol({
             <legend className="mb-1.5 text-sm font-medium">{modulo}</legend>
             {catalogo
               .filter((permiso) => permiso.modulo === modulo)
-              .map(({ codigo, descripcion }) => {
+              .map(({ codigo, descripcion, requiere = [] }) => {
                 // Nadie puede dar un permiso que no tiene.
                 const ajeno = !propios.includes(codigo)
+                const faltaOtro = requiere.some((r) => !propios.includes(r))
                 return (
                   <label
                     key={codigo}
-                    className={`flex items-start gap-2 text-sm ${ajeno ? 'text-muted-foreground' : ''}`}
+                    className={`flex items-start gap-2 text-sm ${ajeno || faltaOtro ? 'text-muted-foreground' : ''}`}
                   >
                     <input
                       type="checkbox"
                       className="mt-0.5"
                       value={codigo}
-                      disabled={ajeno}
-                      {...register('permisos')}
+                      disabled={ajeno || faltaOtro}
+                      {...register('permisos', {
+                        onChange: (e: ChangeEvent<HTMLInputElement>) =>
+                          alCambiar(e.target.value, e.target.checked),
+                      })}
                     />
                     <span>
                       {descripcion}
                       {ajeno && ' (tu rol no lo tiene)'}
+                      {requiere.length > 0 && (
+                        <span className="block text-xs text-muted-foreground">
+                          Necesita: {requiere.map(nombreDe).join(' y ')}
+                        </span>
+                      )}
                     </span>
                   </label>
                 )
