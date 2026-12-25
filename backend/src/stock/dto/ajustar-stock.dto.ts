@@ -15,12 +15,23 @@ import {
   ValidateNested,
 } from 'class-validator';
 import { SiTieneValor, vacioANull } from '../../auth/dto/opcionales.js';
-import { MotivoMovimiento } from '../../generated/prisma/client.js';
+import type { MotivoMovimiento } from '../../generated/prisma/client.js';
 import { BuscarCodigoDto } from '../../productos/dto/buscar-codigo.dto.js';
+import { Filtro } from '../../productos/dto/filtros-de-listado.dto.js';
 
 export const OPERACIONES = ['SUMAR', 'RESTAR', 'FIJAR'] as const;
 
 export type Operacion = (typeof OPERACIONES)[number];
+
+// Los demás motivos son de las mermas (HU-02-26).
+export const MOTIVOS_AJUSTE = [
+  'ERROR_DE_CARGA',
+  'DIFERENCIA_DE_RECUENTO',
+  'DEVOLUCION',
+  'OTRO',
+] as const satisfies MotivoMovimiento[];
+
+export type MotivoAjuste = (typeof MOTIVOS_AJUSTE)[number];
 
 // Lo que entra en la base (decimal 12,3), en enteros.
 export const STOCK_MAXIMO = 999_999_999;
@@ -60,8 +71,8 @@ class DatosAjusteDto {
   @IsIn(OPERACIONES, { message: 'Elegí si sumás, restás o fijás la cantidad' })
   operacion: Operacion;
 
-  @IsIn(Object.values(MotivoMovimiento), { message: 'Elegí el motivo' })
-  motivo: MotivoMovimiento;
+  @IsIn(MOTIVOS_AJUSTE, { message: 'Elegí el motivo' })
+  motivo: MotivoAjuste;
 
   @Transform(vacioANull)
   @SiTieneValor()
@@ -100,4 +111,18 @@ export class AjustarVariosDto extends DatosAjusteDto {
 export class ProductoPorCodigoDto extends BuscarCodigoDto {
   @IsUUID(undefined, { message: 'Elegí una sucursal' })
   sucursalId: string;
+}
+
+// Para elegir qué sacar de esa sucursal, sin lector.
+export class BuscarParaMoverDto {
+  @IsUUID(undefined, { message: 'Elegí una sucursal' })
+  sucursalId: string;
+
+  // Nombre, SKU o código de barras.
+  @Filtro()
+  @IsString({ message: 'La búsqueda no es válida' })
+  @MaxLength(100, {
+    message: 'La búsqueda no puede superar los 100 caracteres',
+  })
+  buscar?: string | null;
 }

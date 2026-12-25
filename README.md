@@ -98,6 +98,11 @@ El catálogo y los precios son de la empresa; las cantidades, de cada sucursal (
 - Para exportar a Excel, `crearExcel()` (`backend/src/archivos/excel.ts`): recibe las columnas y las filas, y escribe las fechas con la hora de la empresa. Se arma en memoria: poné un tope de filas, como el historial
 - La carga inicial (`CargaInicialService`) es una sola por producto y sucursal: con movimientos ahí, se rechaza
 - El ajuste manual (`AjusteStockService`) lleva siempre un motivo (`MotivoMovimiento`). El pedido incluye el stock que se veía al confirmar: si cambió mientras tanto, se rechaza con `STOCK_CAMBIO` y se vuelve a mostrar el resultado. Se pueden ajustar varios con el mismo motivo (`POST /stock/ajustes/varios`): todos o ninguno
+- Las mermas y el consumo interno (`MermasService`, HU-02-26) son movimientos `MERMA`. Dependen de la función `CONTROL_INVENTARIO` del plan. Registrarlas pide `stock.ajustar`, y ver los totales (`GET /stock/mermas`), `stock.reportes`:
+  - El tipo va en el `motivo` del movimiento. Los que valen para cada uno están en `TIPOS_MERMA` y `MOTIVOS_AJUSTE`: si sumás un motivo, ponelo en una de las dos listas, también en `frontend/src/lib/stock.ts`
+  - `costo_unitario` guarda el costo de ese momento: el importe sale de ahí y no cambia si después cambia el costo. Se ve solo con `costos.ver`, así que no lo sumes al historial sin controlarlo
+  - No se puede registrar más de lo que hay, aunque la empresa permita el stock negativo: van con `exigirDisponible` en `registrarMovimientos()`
+  - Las cantidades se suman por unidad de medida: los kilos no se mezclan con las unidades
 - La edición (`EdicionProductosService`) no toca el stock. El pedido lleva el `actualizadoEn` que se vio al abrir: si otra persona guardó en el medio, se rechaza con un 409 `PRODUCTO_CAMBIO` y la pantalla muestra qué cambió antes de pisarlo. Todo lo que modifique un producto fuera de ahí tiene que ir dentro de `conCupo()` y cambiar esa fecha
 - La baja (`EstadoProductosService`) es lógica: cambia `activo` y conserva el stock y los movimientos. La hace quien tiene el permiso `productos.desactivar` (el Dueño y los Administradores, salvo que se lo den a otro rol). Si queda stock, se rechaza con un 409 `PRODUCTO_CON_STOCK` hasta que se confirme con `aunqueTengaStock`
 - El detalle (`GET /productos/:id/detalle` y `/movimientos`, `DetalleProductosService`) muestra el stock y los movimientos de todas las sucursales en las que trabaja el usuario, no solo los de la elegida arriba. El margen es sobre el costo y sale de ahí
@@ -168,7 +173,7 @@ Contar lo que hay en una sucursal para compararlo con el sistema (HU-02-33). Dep
 - Quiénes contaron cada producto queda en `recuento_contadores`. La cuenta compartida figura como "Empleado"
 - Uno finalizado lo revisa quien tiene además `recuentos.aprobar` y `stock.ver` (`RevisionRecuentosService`, HU-02-34). El valor de las diferencias es a costo y sale solo con `costos.ver`
 - Al aprobarlo se ajustan todas las diferencias o ninguna, con movimientos `AJUSTE` que guardan su `recuentoId`. Se suma o se resta la diferencia: no se fija lo contado, así vale lo que se movió después. El costo de ese momento queda en `recuento_items`
-- Si a un producto se le ajustó el stock después de contarlo (salvo por una devolución), la diferencia puede estar ya corregida: se rechaza con un 409 `PRODUCTOS_AJUSTADOS` hasta que se confirme con `aunqueAjustados`
+- Si a un producto se le ajustó el stock o se le registró una merma después de contarlo (salvo un ajuste por devolución), la diferencia puede estar ya corregida: se rechaza con un 409 `PRODUCTOS_AJUSTADOS` hasta que se confirme con `aunqueAjustados`
 - El pedido lleva el `finalizadoEn` que se vio: si mientras tanto se volvió a contar, se rechaza con un 409 `RECUENTO_CAMBIO`
 - Al pedir que se vuelvan a contar productos, el recuento vuelve a quedar en curso y se borra lo contado solo de esos (`recontar`). Descartarlo no cambia el stock
 - No se borran: `deEmpresa()` lo rechaza, porque se irían sus movimientos

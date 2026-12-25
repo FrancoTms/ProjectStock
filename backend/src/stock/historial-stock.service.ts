@@ -32,12 +32,17 @@ const TIPOS: Record<TipoMovimiento, string> = {
   TRANSFERENCIA_SALIDA: 'Transferencia enviada',
   TRANSFERENCIA_ENTRADA: 'Transferencia recibida',
   TRANSFERENCIA_CANCELADA: 'Transferencia cancelada',
+  MERMA: 'Merma',
 };
 const MOTIVOS: Record<MotivoMovimiento, string> = {
   ERROR_DE_CARGA: 'Error de carga',
   DIFERENCIA_DE_RECUENTO: 'Diferencia de recuento',
   DEVOLUCION: 'Devolución',
   OTRO: 'Otro',
+  ROTURA: 'Rotura',
+  VENCIDO: 'Vencido',
+  ROBO: 'Robo',
+  CONSUMO_INTERNO: 'Consumo interno',
 };
 
 type Fila = {

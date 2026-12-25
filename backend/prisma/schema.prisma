@@ -634,15 +634,23 @@ enum TipoMovimiento {
   TRANSFERENCIA_SALIDA
   TRANSFERENCIA_ENTRADA
   TRANSFERENCIA_CANCELADA
+  // Roturas, vencidos, robos y consumo propio (HU-02-26).
+  MERMA
 }
 
 // Por qué se corrigió el stock a mano (HU-02-25). Los textos están en
 // frontend/src/lib/stock.ts.
 enum MotivoMovimiento {
+  // De un ajuste (HU-02-25).
   ERROR_DE_CARGA
   DIFERENCIA_DE_RECUENTO
   DEVOLUCION
   OTRO
+  // De una merma (HU-02-26): es su tipo.
+  ROTURA
+  VENCIDO
+  ROBO
+  CONSUMO_INTERNO
 }
 
 // Cada entrada o salida de stock de un producto en una sucursal. Se crea con
@@ -666,6 +674,8 @@ model MovimientoStock {
   // Solo en los que se cargan a mano.
   motivo          MotivoMovimiento?
   observacion     String?           @db.VarChar(300)
+  // El costo del producto en ese momento. Solo en las mermas (HU-02-26); null = no tenía.
+  costoUnitario   Decimal?          @map("costo_unitario") @db.Decimal(12, 2)
   // La operación original (HU-02-29). null = no es de una transferencia.
   transferenciaId String?           @map("transferencia_id")
   // El recuento que se aprobó (HU-02-34). null = no es de un recuento.
@@ -682,6 +692,7 @@ model MovimientoStock {
 
   @@index([negocioId, creadoEn]) // el historial de la empresa, por fecha
   @@index([negocioId, productoId, creadoEn])
+  @@index([negocioId, tipo, creadoEn]) // los totales de mermas
   @@index([productoId, sucursalId])
   @@index([usuarioId])
   @@map("movimientos_stock")

@@ -8,6 +8,8 @@ import { CargaInicialService } from './carga-inicial.service.js';
 import { ConsultaStockService } from './consulta-stock.service.js';
 import { HistorialStockService } from './historial-stock.service.js';
 import { LimitesStockService } from './limites-stock.service.js';
+import { MermasController } from './mermas.controller.js';
+import { MermasService } from './mermas.service.js';
 import { RecuentosController } from './recuentos.controller.js';
 import { RecuentosService } from './recuentos.service.js';
 import { RevisionRecuentosService } from './revision-recuentos.service.js';
@@ -17,12 +19,18 @@ import { TransferenciasService } from './transferencias.service.js';
 
 @Module({
   imports: [PermisosModule, PlanesModule, SucursalesModule],
-  controllers: [StockController, TransferenciasController, RecuentosController],
+  controllers: [
+    StockController,
+    MermasController,
+    TransferenciasController,
+    RecuentosController,
+  ],
   providers: [
     ConsultaStockService,
     LimitesStockService,
     CargaInicialService,
     AjusteStockService,
+    MermasService,
     HistorialStockService,
     AlertasStockService,
     TransferenciasService,

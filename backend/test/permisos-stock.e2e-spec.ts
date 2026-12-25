@@ -21,6 +21,7 @@ import { PrismaService } from './../src/prisma/prisma.service.js';
 import { ActualizacionPreciosController } from './../src/productos/actualizacion-precios/actualizacion-precios.controller.js';
 import { ImportacionProductosController } from './../src/productos/importacion/importacion.controller.js';
 import { ProductosController } from './../src/productos/productos.controller.js';
+import { MermasController } from './../src/stock/mermas.controller.js';
 import { RecuentosController } from './../src/stock/recuentos.controller.js';
 import { StockController } from './../src/stock/stock.controller.js';
 import { TransferenciasController } from './../src/stock/transferencias.controller.js';
@@ -35,6 +36,7 @@ const CONTROLADORES: Type[] = [
   CategoriasController,
   MarcasController,
   StockController,
+  MermasController,
   TransferenciasController,
   RecuentosController,
 ];
@@ -90,6 +92,9 @@ const RUTAS: Record<string, CodigoPermiso[]> = {
   'POST stock/ajustes': AJUSTAR,
   'GET stock/por-codigo': AJUSTAR,
   'POST stock/ajustes/varios': AJUSTAR,
+  'GET stock/mermas': ['stock.reportes'],
+  'GET stock/mermas/productos': AJUSTAR,
+  'POST stock/mermas': AJUSTAR,
   'GET stock/transferencias': TRANSFERIR,
   'GET stock/transferencias/destinos': TRANSFERIR,
   'GET stock/transferencias/productos': TRANSFERIR,
