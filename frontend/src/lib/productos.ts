@@ -60,7 +60,7 @@ export type NuevoProducto = {
   precioVenta: number
   // Vacío = lo genera el sistema.
   sku: string
-  codigoBarras: string
+  codigosBarras: string[]
   descripcion: string
   // Vacío = sin categoría.
   categoriaId: string
@@ -116,17 +116,18 @@ export type VarianteEditable = {
 export const buscarProducto = async (id: string) =>
   (await api.get<ProductoEditable>(`/productos/${id}`)).data
 
-const CAMPO_REPETIDO: Record<string, 'sku' | 'codigoBarras'> = {
+const CAMPO_RECHAZADO: Record<string, 'sku' | 'codigosBarras'> = {
   SKU_REPETIDO: 'sku',
-  CODIGO_BARRAS_REPETIDO: 'codigoBarras',
+  CODIGO_BARRAS_REPETIDO: 'codigosBarras',
+  CODIGO_BARRAS_INVALIDO: 'codigosBarras',
 }
 
-// El campo que rechazó el backend porque ya lo usa otro producto. combinacion: la
-// posición de la variante en el pedido, si es de una.
-export function campoRepetido(error: unknown) {
+// El campo que rechazó el backend: ya lo usa otro producto, o el código de barras está
+// mal escrito. combinacion: la posición de la variante en el pedido, si es de una.
+export function campoRechazado(error: unknown) {
   if (!isAxiosError<{ codigo?: string; combinacion?: number }>(error)) return undefined
   const { codigo = '', combinacion } = error.response?.data ?? {}
-  const campo = CAMPO_REPETIDO[codigo]
+  const campo = CAMPO_RECHAZADO[codigo]
   return campo && { campo, combinacion }
 }
 

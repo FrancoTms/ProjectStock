@@ -1,4 +1,10 @@
 import { z } from 'zod'
+import {
+  aCodigosEditados,
+  type CodigosEditados,
+  errorDeCodigos,
+  SIN_CODIGOS,
+} from '@/lib/codigos-barras'
 import { leerImporte } from '@/lib/importes'
 import { aTextoMargen, leerMargen, margenDe } from '@/lib/precios'
 import { ALICUOTAS_IVA, CODIGOS_UNIDAD, type ProductoEditable } from '@/lib/productos'
@@ -22,11 +28,10 @@ export const productoSchema = z.object({
     .min(1, 'Ingresá el precio de venta')
     .refine((texto) => !texto || esImporte(texto), IMPORTE_INVALIDO),
   sku: z.string().trim().max(50, 'El SKU no puede superar los 50 caracteres'),
-  codigoBarras: z
-    .string()
-    .trim()
-    .max(50, 'El código de barras no puede superar los 50 caracteres')
-    .regex(/^\S*$/, 'El código de barras no puede tener espacios'),
+  codigosBarras: z.custom<CodigosEditados>().superRefine((codigos, ctx) => {
+    const message = errorDeCodigos(codigos)
+    if (message) ctx.addIssue({ code: 'custom', message })
+  }),
   descripcion: z.string().trim().max(1000, 'La descripción no puede superar los 1000 caracteres'),
   // "" = sin categoría.
   categoriaId: z.string(),
@@ -53,7 +58,7 @@ export const PRODUCTO_VACIO: ProductoForm = {
   unidadMedida: 'UNIDAD',
   precioVenta: '',
   sku: '',
-  codigoBarras: '',
+  codigosBarras: SIN_CODIGOS,
   descripcion: '',
   categoriaId: '',
   precioCosto: '',
@@ -92,7 +97,7 @@ export const aFormulario = (producto: ProductoEditable): ProductoForm => ({
   unidadMedida: producto.unidadMedida,
   precioVenta: aTextoImporte(producto.precioVenta),
   sku: producto.sku,
-  codigoBarras: producto.codigosBarras[0] ?? '',
+  codigosBarras: aCodigosEditados(producto.codigosBarras),
   descripcion: producto.descripcion ?? '',
   categoriaId: producto.categoria?.id ?? '',
   precioCosto: aTextoImporte(producto.precioCosto),
