@@ -120,6 +120,18 @@ El catálogo y los precios son de la empresa; las cantidades, de cada sucursal (
 - Un precio que pasa a quedar por debajo del costo se rechaza con un 409 `PRECIO_BAJO_COSTO` hasta que se confirme con `aunqueBajoCosto`. A quien no tiene `costos.ver` no se le avisa: le revelaría el costo
 - Los importes que se escriben a mano se leen con `leerImporte()` (`frontend/src/lib/importes.ts`), que acepta la coma decimal
 
+## Importación de productos
+Desde Productos → Importar, con un .xlsx o un .csv (HU-02-15). El código está en `backend/src/productos/importacion/`:
+- El archivo no se guarda. `POST /productos/importacion/revision` dice qué se haría con cada fila sin guardar nada, y `POST /productos/importacion` lo vuelve a recibir y guarda todas las válidas, o ninguna si algo falla
+- Las dos usan `evaluarFilas()`, así se importa lo que se vio. La revisión devuelve una `huella`: si al confirmar ya no coincide porque alguien cambió un producto, se rechaza con un 409 `IMPORTACION_CAMBIO` y la pantalla lo vuelve a revisar
+- Las columnas están en `columnas.ts`: título, otros nombres con los que se reconoce, ayuda y ejemplo. De ahí salen la plantilla y la lectura. Si se exportan productos, usá esos mismos títulos
+- Un producto existe si coincide su SKU o, entre los activos, un código de barras. Al actualizarlo, una celda vacía no cambia nada y los códigos de barras se suman. Los que tienen variantes no se actualizan desde un archivo
+- Las reglas son las del alta y la edición, con los mismos permisos. Las categorías que no existen se crean solo con `categorias.gestionar`; el precio de uno que ya existe cambia solo con `precios.editar`
+- El stock inicial es un movimiento de carga inicial. Si el producto ya tiene movimientos en esa sucursal, se importa lo demás y se advierte
+- Hasta 5.000 filas y 5 MB. Con el máximo tarda unos segundos, y mientras tanto los demás cambios del catálogo de esa empresa esperan
+- En el registro de actividad queda una sola entrada por importación y, de cada producto que ya estaba, qué cambió
+- Para leer otra planilla está `leerPlanilla()` (`backend/src/archivos/planillas.ts`)
+
 ## Variantes de producto
 Talles, colores u otras (HU-02-17). Son opcionales y dependen de la función `PRODUCTOS_AVANZADOS` del plan:
 - Cada variante es una fila más de `productos`, con su SKU, sus códigos de barras, su precio y su stock. Los movimientos, las ventas y las compras apuntan a la variante igual que a un producto simple

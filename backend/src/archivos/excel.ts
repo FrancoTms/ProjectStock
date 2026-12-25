@@ -11,18 +11,30 @@ type Columna<F> = {
   // En caracteres.
   ancho: number;
   valor: (fila: F) => Valor;
+  // La celda queda con formato de texto, también vacía: si se completa a mano, Excel no
+  // le saca los ceros de adelante ni convierte un código largo en 7,79E+12.
+  comoTexto?: boolean;
 };
 
-// Un .xlsx con los títulos fijos arriba. Los números y las fechas van como tales, para
+type Hoja = ReturnType<typeof crearHoja>;
+
+// Una hoja con los títulos fijos arriba. Los números y las fechas van como tales, para
 // poder sumarlos y ordenarlos; un texto que empieza con "=" queda como texto. Excel no
 // guarda la zona horaria: las fechas se escriben con la hora de la empresa.
-export function crearExcel<F>(
-  hoja: string,
+export function crearHoja<F>(
+  nombre: string,
   zonaHoraria: string,
   columnas: Columna<F>[],
   filas: F[],
 ) {
-  const celda = (valor: Valor) => {
+  const celda = (valor: Valor, comoTexto?: boolean) => {
+    if (comoTexto) {
+      return {
+        value: valor === null ? undefined : String(valor),
+        type: String,
+        format: '@',
+      };
+    }
     if (valor === null) return null;
     if (typeof valor === 'number') return { value: valor, type: Number };
     if (typeof valor === 'string') return { value: valor, type: String };
@@ -32,19 +44,30 @@ export function crearExcel<F>(
       format: 'dd/mm/yyyy hh:mm',
     };
   };
-  return writeExcelFile(
-    [
+  return {
+    sheet: nombre,
+    data: [
       columnas.map(({ titulo }) => ({
         value: titulo,
         type: String,
         fontWeight: 'bold' as const,
       })),
-      ...filas.map((fila) => columnas.map(({ valor }) => celda(valor(fila)))),
+      ...filas.map((fila) =>
+        columnas.map(({ valor, comoTexto }) => celda(valor(fila), comoTexto)),
+      ),
     ],
-    {
-      sheet: hoja,
-      columns: columnas.map(({ ancho }) => ({ width: ancho })),
-      stickyRowsCount: 1,
-    },
-  ).toBuffer();
+    columns: columnas.map(({ ancho }) => ({ width: ancho })),
+    stickyRowsCount: 1,
+  };
 }
+
+// El .xlsx con esas hojas.
+export const crearLibro = (hojas: Hoja[]) => writeExcelFile(hojas).toBuffer();
+
+// Con una sola hoja.
+export const crearExcel = <F>(
+  hoja: string,
+  zonaHoraria: string,
+  columnas: Columna<F>[],
+  filas: F[],
+) => crearLibro([crearHoja(hoja, zonaHoraria, columnas, filas)]);

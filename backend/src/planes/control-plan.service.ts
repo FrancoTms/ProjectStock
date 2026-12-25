@@ -131,19 +131,24 @@ export class ControlPlanService {
     negocioId: string | null,
     recursos: Recurso[],
     operacion: (tx: Prisma.TransactionClient) => Promise<T>,
+    // Cuánto puede tardar, en milisegundos. Sin valor, lo de siempre: 5 segundos.
+    timeout?: number,
   ) {
     if (!negocioId) throw sinEmpresa();
-    return this.prisma.deEmpresa(negocioId).$transaction(async (tx) => {
-      // Bloquea la suscripción: si llegan dos altas a la vez, la segunda espera y
-      // cuenta lo que creó la primera. Tiene que ser la primera consulta de la
-      // transacción, porque la primera lectura común fija lo que ven las demás.
-      await tx.$queryRaw`SELECT id FROM suscripciones WHERE negocio_id = ${negocioId} FOR UPDATE`;
-      const plan = await this.planVigente(tx, negocioId);
-      for (const recurso of recursos) {
-        await this.exigirCupo(tx, negocioId, plan, recurso);
-      }
-      return operacion(tx);
-    });
+    return this.prisma.deEmpresa(negocioId).$transaction(
+      async (tx) => {
+        // Bloquea la suscripción: si llegan dos altas a la vez, la segunda espera y
+        // cuenta lo que creó la primera. Tiene que ser la primera consulta de la
+        // transacción, porque la primera lectura común fija lo que ven las demás.
+        await tx.$queryRaw`SELECT id FROM suscripciones WHERE negocio_id = ${negocioId} FOR UPDATE`;
+        const plan = await this.planVigente(tx, negocioId);
+        for (const recurso of recursos) {
+          await this.exigirCupo(tx, negocioId, plan, recurso);
+        }
+        return operacion(tx);
+      },
+      { timeout },
+    );
   }
 
   private async exigirCupo(

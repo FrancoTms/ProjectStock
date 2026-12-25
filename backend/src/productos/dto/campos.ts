@@ -35,7 +35,7 @@ export const SkuOpcional = () =>
   );
 
 // El mismo tope está en frontend/src/lib/codigos-barras.ts.
-const MAX_CODIGOS = 20;
+export const MAX_CODIGOS = 20;
 
 const LISTA_CODIGOS = 'Los códigos de barras no son válidos';
 

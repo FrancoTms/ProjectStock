@@ -76,6 +76,10 @@ export const ACCIONES = {
   },
   'producto.crear': { modulo: 'PRODUCTOS', nombre: 'Creó un producto' },
   'producto.editar': { modulo: 'PRODUCTOS', nombre: 'Editó un producto' },
+  'producto.importar': {
+    modulo: 'PRODUCTOS',
+    nombre: 'Importó productos desde un archivo',
+  },
   'producto.desactivar': {
     modulo: 'PRODUCTOS',
     nombre: 'Desactivó un producto',
@@ -161,6 +165,10 @@ export const CAMPOS = {
   motivo: 'Motivo',
   observacion: 'Observación',
   productos: 'Productos',
+  archivo: 'Archivo',
+  productosCreados: 'Productos creados',
+  productosActualizados: 'Productos actualizados',
+  productosConStock: 'Productos con stock inicial',
   titular: 'Dueño',
   plan: 'Plan',
   cuentasDesactivadas: 'Cuentas desactivadas',
