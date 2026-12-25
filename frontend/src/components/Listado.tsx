@@ -9,9 +9,21 @@ import { ESTILO_SELECT } from '@/lib/estilos'
 // Lo que comparten el listado de productos y las pantallas de stock.
 
 // Busca al dejar de escribir o con Enter, que es como termina un lector de códigos.
-export function Buscador({ buscar, onBuscar }: { buscar: string; onBuscar: (texto: string) => void }) {
+export function Buscador({
+  buscar,
+  onBuscar,
+  onEnter,
+  autoFocus,
+}: {
+  buscar: string
+  onBuscar: (texto: string) => void
+  // Si con Enter se hace otra cosa, como abrir el producto que se escaneó.
+  onEnter?: (texto: string) => void
+  autoFocus?: boolean
+}) {
   const [texto, setTexto] = useState(buscar)
   const enviado = useRef(buscar)
+  const campo = useRef<HTMLInputElement>(null)
   const enviar = () => {
     const limpio = texto.trim()
     if (limpio === enviado.current) return
@@ -37,12 +49,20 @@ export function Buscador({ buscar, onBuscar }: { buscar: string; onBuscar: (text
       className="grid min-w-56 flex-1 gap-2"
       onSubmit={(e) => {
         e.preventDefault()
-        enviar()
+        // Lo que se escanee ahora lo reemplaza.
+        campo.current?.select()
+        const limpio = texto.trim()
+        if (!limpio || !onEnter) return enviar()
+        // Ya no se busca al dejar de escribir.
+        enviado.current = limpio
+        onEnter(limpio)
       }}
     >
       <Label htmlFor="buscar">Buscar</Label>
       <Input
         id="buscar"
+        ref={campo}
+        autoFocus={autoFocus}
         type="search"
         autoComplete="off"
         maxLength={100}

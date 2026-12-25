@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
+import { useState } from 'react'
 import { z } from 'zod'
 import { api } from '@/lib/api'
 
@@ -78,3 +79,23 @@ export const useSucursalActiva = (habilitado = true) =>
     queryFn: async () => (await api.get<SucursalActiva>('/sucursales/activa')).data,
     enabled: habilitado,
   })
+
+// En qué sucursal se opera: la de la barra superior, la única que hay o, si se ven
+// todas, la que se elija en la pantalla con <ElegirSucursal>.
+export function useSucursalParaOperar() {
+  const activa = useSucursalActiva()
+  const [elegida, setElegida] = useState('')
+  const operables = activa.data?.disponibles.filter((s) => !s.soloConsulta) ?? []
+  const id = activa.data?.sucursal?.id ?? elegida
+  return {
+    activa,
+    operables,
+    elegida,
+    onElegir: setElegida,
+    sucursal:
+      operables.length === 1 && !activa.data?.sucursal
+        ? operables[0]
+        : operables.find((s) => s.id === id),
+    variasSucursales: (activa.data?.disponibles.length ?? 0) > 1,
+  }
+}

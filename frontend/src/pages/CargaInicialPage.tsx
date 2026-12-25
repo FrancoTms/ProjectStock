@@ -1,17 +1,17 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { isAxiosError } from 'axios'
 import { ArrowLeft } from 'lucide-react'
-import { type KeyboardEvent, useEffect, useState } from 'react'
-import { Link, useBlocker } from 'react-router-dom'
+import { type KeyboardEvent, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { AvisoError, MensajeCampo } from '@/components/AvisosFormulario'
+import { ElegirSucursal } from '@/components/ElegirSucursal'
 import { Buscador, FiltroCategoria, Paginas, Vacio } from '@/components/Listado'
+import { SinGuardar } from '@/components/SinGuardar'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
 import { nombreCompleto } from '@/lib/categorias'
 import { api } from '@/lib/api'
-import { ESTILO_SELECT } from '@/lib/estilos'
 import { formatearCantidad, leerCantidad, UNIDADES, type UnidadMedida } from '@/lib/productos'
 import {
   conVariante,
@@ -19,7 +19,7 @@ import {
   type ProductoPorCargar,
   useCargaInicial,
 } from '@/lib/stock'
-import { type SucursalPropia, useSucursalActiva } from '@/lib/sucursales'
+import { type SucursalPropia, useSucursalParaOperar } from '@/lib/sucursales'
 
 const SIN_FILTROS: FiltrosCarga = { buscar: '', categoria: '', pagina: 1 }
 
@@ -358,52 +358,17 @@ function Carga({
   )
 }
 
-// Antes de perder lo escrito, avisa si se va a otra pantalla. Al cerrar o recargar la
-// pestaña, pregunta el navegador.
-function SinGuardar() {
-  const salida = useBlocker(
-    ({ currentLocation, nextLocation }) => currentLocation.pathname !== nextLocation.pathname,
-  )
-  useEffect(() => {
-    const avisar = (e: BeforeUnloadEvent) => e.preventDefault()
-    window.addEventListener('beforeunload', avisar)
-    return () => window.removeEventListener('beforeunload', avisar)
-  }, [])
-  if (salida.state !== 'blocked') return null
-  return (
-    <div
-      role="alert"
-      className="sticky top-2 z-10 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg bg-amber-50 p-3 text-sm text-amber-900"
-    >
-      <p className="font-medium">Tenés cantidades sin guardar.</p>
-      <Button size="sm" onClick={() => salida.reset()}>
-        Seguir cargando
-      </Button>
-      <Button size="sm" variant="ghost" onClick={() => salida.proceed()}>
-        Salir sin guardar
-      </Button>
-    </div>
-  )
-}
-
 // Las cantidades con las que arranca una sucursal (HU-02-24).
 export function CargaInicialPage() {
-  const activa = useSucursalActiva()
-  const [elegida, setElegida] = useState('')
+  const { sucursal, variasSucursales, ...eleccion } = useSucursalParaOperar()
   // Las de cada sucursal van aparte: al pasar de una a otra no se mezclan.
   const [escritas, setEscritas] = useState<Record<string, Escritas>>({})
-  const operables = activa.data?.disponibles.filter((s) => !s.soloConsulta) ?? []
-  // La de la barra superior o, si se ven todas, la que se elija acá.
-  const id = activa.data?.sucursal?.id ?? elegida
-  const sucursal =
-    operables.length === 1 && !activa.data?.sucursal
-      ? operables[0]
-      : operables.find((s) => s.id === id)
-  const variasSucursales = (activa.data?.disponibles.length ?? 0) > 1
 
   return (
     <div className="mx-auto grid max-w-4xl gap-6 p-6">
-      {Object.values(escritas).some((e) => Object.keys(e).length > 0) && <SinGuardar />}
+      {Object.values(escritas).some((e) => Object.keys(e).length > 0) && (
+        <SinGuardar que="cantidades" />
+      )}
       <div>
         <Link
           to="/stock"
@@ -418,43 +383,7 @@ export function CargaInicialPage() {
           vacío queda para después.
         </p>
       </div>
-      {activa.isPending && <p>Cargando…</p>}
-      {activa.isError && (
-        <AvisoError
-          error={activa.error}
-          generico="No pudimos cargar tus sucursales. Probá de nuevo en unos minutos."
-        />
-      )}
-      {activa.data && !activa.data.sucursal && operables.length > 1 && (
-        <div className="grid justify-items-start gap-2">
-          <Label htmlFor="sucursal-carga">Sucursal</Label>
-          <select
-            id="sucursal-carga"
-            className={ESTILO_SELECT}
-            value={elegida}
-            onChange={(e) => setElegida(e.target.value)}
-          >
-            <option value="">Elegí una sucursal</option>
-            {operables.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.nombre}
-              </option>
-            ))}
-          </select>
-        </div>
-      )}
-      {activa.data?.disponibles.length === 0 && (
-        <Vacio
-          titulo="Todavía no tenés una sucursal asignada"
-          detalle="Pedile a un administrador que te asigne la tuya para cargar su stock."
-        />
-      )}
-      {activa.data?.sucursal?.soloConsulta && (
-        <Vacio
-          titulo="Tu plan no incluye esta sucursal"
-          detalle="Podés consultar su stock, pero no cargarlo. Elegí otra en la barra superior."
-        />
-      )}
+      <ElegirSucursal {...eleccion} para="cargar" />
       {sucursal && (
         <Carga
           key={sucursal.id}
