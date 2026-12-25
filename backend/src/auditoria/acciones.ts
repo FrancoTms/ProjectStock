@@ -75,6 +75,7 @@ export const ACCIONES = {
     nombre: 'Cambió la sucursal principal',
   },
   'producto.crear': { modulo: 'PRODUCTOS', nombre: 'Creó un producto' },
+  'producto.editar': { modulo: 'PRODUCTOS', nombre: 'Editó un producto' },
   'categoria.crear': { modulo: 'PRODUCTOS', nombre: 'Creó una categoría' },
   'categoria.editar': { modulo: 'PRODUCTOS', nombre: 'Editó una categoría' },
   'categoria.eliminar': {
