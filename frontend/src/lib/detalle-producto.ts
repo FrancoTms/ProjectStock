@@ -56,6 +56,10 @@ export type Movimiento = {
   transferenciaId: string | null
   // El recuento que lo ajustó. null = no es de un recuento.
   recuentoId: string | null
+  // El que anula. null = no es una anulación.
+  anula: { tipo: TipoMovimiento; motivo: Motivo | null; creadoEn: string } | null
+  // La que lo anuló. null = sigue vigente.
+  anulacion: { autor: string; creadoEn: string } | null
   autor: string
   creadoEn: string
   variante: string | null

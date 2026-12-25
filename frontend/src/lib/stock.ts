@@ -49,6 +49,7 @@ export const TIPOS_MOVIMIENTO = {
   TRANSFERENCIA_ENTRADA: 'Transferencia recibida',
   TRANSFERENCIA_CANCELADA: 'Transferencia cancelada',
   MERMA: 'Merma',
+  ANULACION: 'Anulación',
 } as const
 
 export type TipoMovimiento = keyof typeof TIPOS_MOVIMIENTO

@@ -6,6 +6,8 @@ import { leerFiltrosComunes, leerId, type UnidadMedida } from '@/lib/productos'
 import { TIPOS_MOVIMIENTO, type TipoMovimiento } from '@/lib/stock'
 
 export type MovimientoDeEmpresa = Omit<Movimiento, 'variante'> & {
+  // Un ajuste o una merma que sigue vigente (HU-02-30).
+  sePuedeAnular: boolean
   producto: {
     // El que se abre: en una variante, el que la agrupa.
     id: string

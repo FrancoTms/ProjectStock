@@ -212,9 +212,16 @@ export const PREGUNTAS: Pregunta[] = [
   {
     pregunta: '¿Cómo sé por qué un producto tiene esa cantidad?',
     respuesta:
-      'Desde Movimientos ves todas las entradas y salidas: cuándo fue, qué producto, cuánto se movió, cuánto quedó, el motivo y quién lo hizo. Podés filtrar por producto, sucursal, tipo, usuario y fechas, y descargar el resultado en Excel. No se pueden editar ni eliminar: un error se corrige con un ajuste.',
+      'Desde Movimientos ves todas las entradas y salidas: cuándo fue, qué producto, cuánto se movió, cuánto quedó, el motivo y quién lo hizo. Podés filtrar por producto, sucursal, tipo, usuario y fechas, y descargar el resultado en Excel. No se pueden editar ni eliminar, pero podés anular un ajuste o una merma cargados por error.',
     enlace: { texto: 'Ir a Movimientos', ruta: '/stock/movimientos' },
     permisos: ['stock.ver'],
+  },
+  {
+    pregunta: '¿Cómo deshago un ajuste o una merma que cargué mal?',
+    respuesta:
+      'Desde Movimientos, tocá "Anular" en el que está mal e indicá por qué. Se crea el movimiento inverso, el stock vuelve a lo que corresponde y los dos quedan en el historial. Cada uno se anula una sola vez, y una merma anulada deja de sumar en Mermas. Lo que viene de una transferencia o de un recuento no se anula desde ahí.',
+    enlace: { texto: 'Ir a Movimientos', ruta: '/stock/movimientos' },
+    permisos: ['stock.ver', 'stock.ajustar'],
   },
   {
     pregunta: '¿Cómo defino el stock mínimo y máximo?',
