@@ -67,6 +67,7 @@ const enTextos = (p: ProductoEditable, importe: Importe): [string, string][] => 
   ['Costo', p.precioCosto ? importe(p.precioCosto) : ''],
   ['Alícuota de IVA', p.alicuotaIva === null ? '' : `${p.alicuotaIva.replace('.', ',')} %`],
   ['Descripción', p.descripcion ?? ''],
+  ['Estado', p.activo ? 'Activo' : 'Inactivo'],
   ...p.variantes.flatMap((v): [string, string][] => [
     [`Precio de ${v.variante}`, v.precioPropio ? importe(v.precioVenta) : 'el del producto'],
     [`SKU de ${v.variante}`, v.sku],

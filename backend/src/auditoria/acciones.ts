@@ -76,6 +76,14 @@ export const ACCIONES = {
   },
   'producto.crear': { modulo: 'PRODUCTOS', nombre: 'Creó un producto' },
   'producto.editar': { modulo: 'PRODUCTOS', nombre: 'Editó un producto' },
+  'producto.desactivar': {
+    modulo: 'PRODUCTOS',
+    nombre: 'Desactivó un producto',
+  },
+  'producto.reactivar': {
+    modulo: 'PRODUCTOS',
+    nombre: 'Reactivó un producto',
+  },
   'categoria.crear': { modulo: 'PRODUCTOS', nombre: 'Creó una categoría' },
   'categoria.editar': { modulo: 'PRODUCTOS', nombre: 'Editó una categoría' },
   'categoria.eliminar': {

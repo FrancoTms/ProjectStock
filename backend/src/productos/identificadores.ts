@@ -82,15 +82,15 @@ export async function exigirSkusLibres(
   );
 }
 
-export async function exigirCodigosLibres(
+// El primero de esos códigos que tiene otro producto activo, y en cuál está.
+export const codigoEnUso = (
   tx: Prisma.TransactionClient,
-  codigos: Identificador[],
-  propios: string[] = [],
-) {
-  if (!codigos.length) return;
-  const otro = await tx.codigoBarras.findFirst({
+  codigos: string[],
+  propios: string[],
+) =>
+  tx.codigoBarras.findFirst({
     where: {
-      codigo: { in: codigos.map((c) => c.valor) },
+      codigo: { in: codigos },
       productoId: { notIn: propios },
       producto: { activo: true },
     },
@@ -99,6 +99,18 @@ export async function exigirCodigosLibres(
       producto: { select: { nombre: true, variante: true, sku: true } },
     },
   });
+
+export async function exigirCodigosLibres(
+  tx: Prisma.TransactionClient,
+  codigos: Identificador[],
+  propios: string[] = [],
+) {
+  if (!codigos.length) return;
+  const otro = await codigoEnUso(
+    tx,
+    codigos.map((c) => c.valor),
+    propios,
+  );
   if (!otro) return;
   throw repetido(
     'CODIGO_BARRAS_REPETIDO',

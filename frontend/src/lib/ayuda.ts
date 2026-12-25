@@ -63,6 +63,13 @@ export const PREGUNTAS: Pregunta[] = [
     permisos: ['productos.ver', 'productos.editar'],
   },
   {
+    pregunta: '¿Cómo saco un producto que ya no vendo?',
+    respuesta:
+      'Desde Productos, con el botón Desactivar de cada uno. Si todavía tiene stock, primero ves cuánto queda en cada sucursal. Deja de aparecer en el inventario y en las búsquedas, pero conserva su historial. Para recuperarlo, elegí Inactivos en el filtro Estado y tocá Reactivar.',
+    enlace: { texto: 'Ir a Productos', ruta: '/productos' },
+    permisos: ['productos.ver', 'productos.desactivar'],
+  },
+  {
     pregunta: '¿Cómo encuentro un producto?',
     respuesta:
       'Desde Productos, buscá por nombre, SKU o código de barras. Podés filtrar por categoría, por estado y por stock, y tocar el título de una columna para ordenar. El stock es el de la sucursal que elegiste arriba.',

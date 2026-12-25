@@ -239,13 +239,23 @@ export class SucursalesService {
     tx: Prisma.TransactionClient,
     negocioId: string,
     id: string,
-  ): Promise<{ stock: boolean; transferencias: boolean }> {
+  ): Promise<{
+    stock: boolean;
+    // En Inventario no se ve: hay que reactivarlos para ajustarlo (HU-02-05).
+    soloDeInactivos?: boolean;
+    transferencias: boolean;
+  }> {
     // Un stock negativo también es algo por resolver.
     const conStock = await tx.stock.findFirst({
       where: { negocioId, sucursalId: id, cantidad: { not: 0 } },
-      select: { productoId: true },
+      orderBy: { producto: { activo: 'desc' } },
+      select: { producto: { select: { activo: true } } },
     });
-    return { stock: conStock !== null, transferencias: false };
+    return {
+      stock: conStock !== null,
+      soloDeInactivos: conStock?.producto.activo === false,
+      transferencias: false,
+    };
   }
 
   private async exigirSinPendientes(
@@ -253,9 +263,13 @@ export class SucursalesService {
     negocioId: string,
     id: string,
   ) {
-    const { stock, transferencias } = await this.pendientes(tx, negocioId, id);
+    const { stock, soloDeInactivos, transferencias } = await this.pendientes(
+      tx,
+      negocioId,
+      id,
+    );
     const motivos = [
-      stock && 'stock',
+      stock && (soloDeInactivos ? 'stock de productos inactivos' : 'stock'),
       transferencias && 'transferencias pendientes',
     ].filter(Boolean);
     if (!motivos.length) return;

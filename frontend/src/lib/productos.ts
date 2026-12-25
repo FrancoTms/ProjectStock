@@ -1,4 +1,4 @@
-import { keepPreviousData, useQuery } from '@tanstack/react-query'
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { isAxiosError } from 'axios'
 import { useLocation } from 'react-router-dom'
 import { api } from '@/lib/api'
@@ -231,6 +231,48 @@ export const useProductos = (filtros: FiltrosProductos, habilitado: boolean) =>
     // Mientras llega lo nuevo queda lo anterior, sin parpadeos.
     placeholderData: keepPreviousData,
   })
+
+// Lo que queda de un producto, para advertirlo antes de desactivarlo (HU-02-05).
+export type StockRestante = {
+  // Solo donde hay algo. Con variantes, viene también el de cada una.
+  sucursales: {
+    id: string
+    nombre: string
+    cantidad: string
+    variantes: { id: string; variante: string; cantidad: string }[]
+  }[]
+  // Hay más en sucursales que este usuario no puede ver.
+  enOtras: boolean
+}
+
+export type EstadoCambiado = { id: string; nombre: string; activo: boolean }
+
+// Baja y reactivación (HU-02-05). El backend rechaza la baja de uno con stock si no se
+// indica que ya se vio cuánto queda.
+export function useCambiarEstado(onCambiado: (producto: EstadoCambiado) => void) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async ({
+      id,
+      ...estado
+    }: {
+      id: string
+      activo: boolean
+      aunqueTengaStock?: boolean
+    }) => (await api.patch<EstadoCambiado>(`/productos/${id}/estado`, estado)).data,
+    // También si falla: pudo cambiar el stock o el producto mientras tanto.
+    onSettled: async (cambiado) => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['productos'] }),
+        queryClient.invalidateQueries({ queryKey: ['stock'] }),
+      ])
+      // Se confirma con el listado ya actualizado.
+      if (cambiado) onCambiado(cambiado)
+    },
+  })
+}
+
+export type CambioEstado = ReturnType<typeof useCambiarEstado>
 
 // Lo que deja la edición para confirmar en el listado.
 export type EstadoListado = { guardado?: string } | null
