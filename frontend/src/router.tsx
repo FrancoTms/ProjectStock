@@ -7,6 +7,7 @@ import { ITEMS_MENU } from '@/lib/menu'
 import { AceptarInvitacionPage } from '@/pages/AceptarInvitacionPage'
 import { ActividadPage } from '@/pages/ActividadPage'
 import { AjusteVariosPage } from '@/pages/AjusteVariosPage'
+import { AlertasStockPage } from '@/pages/AlertasStockPage'
 import { CambiarPasswordInicialPage } from '@/pages/CambiarPasswordInicialPage'
 import { CargaInicialPage } from '@/pages/CargaInicialPage'
 import { CategoriasPage } from '@/pages/CategoriasPage'
@@ -113,6 +114,14 @@ export const router = createBrowserRouter([
             element: (
               <RutaConPermiso permisos={['productos.ver', 'productos.editar']}>
                 <EditarProductoPage />
+              </RutaConPermiso>
+            ),
+          },
+          {
+            path: '/stock/alertas',
+            element: (
+              <RutaConPermiso permisos={['stock.ver']}>
+                <AlertasStockPage />
               </RutaConPermiso>
             ),
           },

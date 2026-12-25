@@ -1,7 +1,7 @@
 import { formatearCantidad, type UnidadMedida } from '@/lib/productos'
 import { EN_NEGATIVO, type Nivel, NIVELES, type StockDeSucursal } from '@/lib/stock'
 
-function EstadoStock({ cantidad, nivel }: { cantidad: string; nivel: Nivel }) {
+export function EstadoStock({ cantidad, nivel }: { cantidad: string; nivel: Nivel }) {
   const { nombre, estilo } = Number(cantidad) < 0 ? EN_NEGATIVO : NIVELES[nivel]
   return (
     <span
