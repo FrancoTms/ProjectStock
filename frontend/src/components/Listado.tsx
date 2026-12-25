@@ -5,6 +5,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { opcionesDe, useCategorias } from '@/lib/categorias'
 import { ESTILO_SELECT } from '@/lib/estilos'
+import { useMarcas } from '@/lib/marcas'
 
 // Lo que comparten el listado de productos y las pantallas de stock.
 
@@ -74,38 +75,82 @@ export function Buscador({
   )
 }
 
-export function FiltroCategoria({
-  categoria,
+function FiltroLista({
+  id,
+  titulo,
+  elegida,
+  opciones,
   onElegir,
 }: {
+  id: string
+  titulo: string
   // El id; "" = todas.
-  categoria: string
-  onElegir: (categoria: string) => void
+  elegida: string
+  // undefined = todavía no se cargaron.
+  opciones?: { id: string; texto: string }[]
+  onElegir: (id: string) => void
 }) {
-  const { data: categorias } = useCategorias()
-  const opciones = opcionesDe(categorias)
-  if (!opciones.length && !categoria) return null
+  if (!opciones?.length && !elegida) return null
   return (
     <div className="grid gap-2">
-      <Label htmlFor="categoria">Categoría</Label>
+      <Label htmlFor={id}>{titulo}</Label>
       <select
-        id="categoria"
+        id={id}
         className={`${ESTILO_SELECT} max-w-56`}
-        value={categoria}
+        value={elegida}
         onChange={(e) => onElegir(e.target.value)}
       >
         <option value="">Todas</option>
         {/* La dirección puede traer una que ya se eliminó. */}
-        {categoria && !opciones.some(({ id }) => id === categoria) && (
-          <option value={categoria}>{categorias ? 'Ya no existe' : 'Cargando…'}</option>
+        {elegida && !opciones?.some((opcion) => opcion.id === elegida) && (
+          <option value={elegida}>{opciones ? 'Ya no existe' : 'Cargando…'}</option>
         )}
-        {opciones.map(({ id, texto }) => (
+        {opciones?.map(({ id, texto }) => (
           <option key={id} value={id}>
             {texto}
           </option>
         ))}
       </select>
     </div>
+  )
+}
+
+export function FiltroCategoria({
+  categoria,
+  onElegir,
+}: {
+  categoria: string
+  onElegir: (categoria: string) => void
+}) {
+  const { data } = useCategorias()
+  return (
+    <FiltroLista
+      id="categoria"
+      titulo="Categoría"
+      elegida={categoria}
+      opciones={data && opcionesDe(data)}
+      onElegir={onElegir}
+    />
+  )
+}
+
+// HU-02-07.
+export function FiltroMarca({
+  marca,
+  onElegir,
+}: {
+  marca: string
+  onElegir: (marca: string) => void
+}) {
+  const { data } = useMarcas()
+  return (
+    <FiltroLista
+      id="marca"
+      titulo="Marca"
+      elegida={marca}
+      opciones={data?.map(({ id, nombre }) => ({ id, texto: nombre }))}
+      onElegir={onElegir}
+    />
   )
 }
 

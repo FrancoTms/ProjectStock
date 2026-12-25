@@ -1,6 +1,7 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { api } from '@/lib/api'
 import type { CategoriaDeProducto } from '@/lib/categorias'
+import type { MarcaDeProducto } from '@/lib/marcas'
 import type { UnidadMedida } from '@/lib/productos'
 import type { Motivo, StockDeSucursal, TipoMovimiento } from '@/lib/stock'
 
@@ -35,6 +36,7 @@ export type ProductoDetallado = Margen & {
   activo: boolean
   conVariantes: boolean
   categoria: CategoriaDeProducto | null
+  marca: MarcaDeProducto | null
   codigosBarras: string[]
   variantes: VarianteDetallada[]
   // null = sin permiso para verlo.

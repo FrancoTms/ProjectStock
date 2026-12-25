@@ -3,6 +3,7 @@ import { isAxiosError } from 'axios'
 import { useLocation } from 'react-router-dom'
 import { api } from '@/lib/api'
 import type { CategoriaDeProducto } from '@/lib/categorias'
+import type { MarcaDeProducto } from '@/lib/marcas'
 import type { NuevasVariantes } from '@/lib/variantes'
 
 // Las mismas unidades que el backend (HU-02-08). por: "precio por kg".
@@ -64,6 +65,8 @@ export type NuevoProducto = {
   descripcion: string
   // Vacío = sin categoría.
   categoriaId: string
+  // El nombre: si todavía no existe, se crea (HU-02-07). Vacío = sin marca.
+  marca: string
   precioCosto: number | null
   alicuotaIva: number | null
   // null = producto simple.
@@ -93,6 +96,7 @@ export type ProductoEditable = {
   alicuotaIva: string | null
   activo: boolean
   categoria: (CategoriaDeProducto & { id: string }) | null
+  marca: MarcaDeProducto | null
   codigosBarras: string[]
   // Con variantes, el stock y los códigos de barras son de cada una.
   conVariantes: boolean
@@ -157,6 +161,7 @@ export type ProductoListado = {
   unidadMedida: UnidadMedida
   activo: boolean
   categoria: CategoriaDeProducto | null
+  marca: MarcaDeProducto | null
   // Con variantes, de la más barata a la más cara.
   precio: { desde: string; hasta: string }
   // El de la sucursal elegida, o la suma. null = sin permiso o sin sucursales.
@@ -188,6 +193,8 @@ export type FiltrosProductos = {
   buscar: string
   // El id. Una principal incluye sus subcategorías.
   categoria: string
+  // El id.
+  marca: string
   estado: Opcion<'estado'>
   stock: Opcion<'stock'>
   orden: Opcion<'orden'>
@@ -195,12 +202,15 @@ export type FiltrosProductos = {
   pagina: number
 }
 
+const leerId = (params: URLSearchParams, campo: string) =>
+  /^[\da-f-]{36}$/i.exec(params.get(campo) ?? '')?.[0] ?? ''
+
 // Los que también tiene el inventario. Lo que no es válido se ignora.
 export function leerFiltrosComunes(params: URLSearchParams) {
   const pagina = Number(params.get('pagina'))
   return {
     buscar: (params.get('buscar') ?? '').trim().slice(0, 100),
-    categoria: /^[\da-f-]{36}$/i.exec(params.get('categoria') ?? '')?.[0] ?? '',
+    categoria: leerId(params, 'categoria'),
     pagina: Number.isInteger(pagina) && pagina > 0 && pagina <= 1_000_000 ? pagina : 1,
   }
 }
@@ -214,6 +224,7 @@ export function leerFiltros(params: URLSearchParams, verStock: boolean): Filtros
   const orden = opcion('orden')
   return {
     ...leerFiltrosComunes(params),
+    marca: leerId(params, 'marca'),
     estado: opcion('estado'),
     stock: verStock ? opcion('stock') : '',
     orden: orden === 'stock' && !verStock ? 'nombre' : orden,
@@ -222,10 +233,11 @@ export function leerFiltros(params: URLSearchParams, verStock: boolean): Filtros
 }
 
 // Solo lo que se aparta de lo habitual, para que la dirección quede corta.
-export function aDireccion({ buscar, categoria, pagina, ...opciones }: FiltrosProductos) {
+export function aDireccion({ buscar, categoria, marca, pagina, ...opciones }: FiltrosProductos) {
   const params = new URLSearchParams()
   if (buscar) params.set('buscar', buscar)
   if (categoria) params.set('categoria', categoria)
+  if (marca) params.set('marca', marca)
   for (const campo of Object.keys(OPCIONES) as (keyof typeof OPCIONES)[]) {
     if (opciones[campo] !== OPCIONES[campo][0]) params.set(campo, opciones[campo])
   }

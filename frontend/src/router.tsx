@@ -17,6 +17,7 @@ import { EmpresaPage } from '@/pages/EmpresaPage'
 import { InicioPage } from '@/pages/InicioPage'
 import { InventarioPage } from '@/pages/InventarioPage'
 import { LoginPage } from '@/pages/LoginPage'
+import { MarcasPage } from '@/pages/MarcasPage'
 import { MiPlanPage } from '@/pages/MiPlanPage'
 import { NuevoProductoPage } from '@/pages/NuevoProductoPage'
 import { PanelPage } from '@/pages/PanelPage'
@@ -46,6 +47,7 @@ const PANTALLAS: Record<string, ReactNode> = {
   '/panel': <PanelPage />,
   '/productos': <ProductosPage />,
   '/productos/categorias': <CategoriasPage />,
+  '/productos/marcas': <MarcasPage />,
   '/stock': <InventarioPage />,
   '/stock/critico': <StockCriticoPage />,
   '/usuarios': <UsuariosPage />,

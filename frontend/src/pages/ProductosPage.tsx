@@ -13,7 +13,7 @@ import { type ReactNode, useState } from 'react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { AvisoError } from '@/components/AvisosFormulario'
 import { BajaProducto } from '@/components/BajaProducto'
-import { Buscador, FiltroCategoria, Paginas } from '@/components/Listado'
+import { Buscador, FiltroCategoria, FiltroMarca, Paginas } from '@/components/Listado'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Label } from '@/components/ui/label'
@@ -43,7 +43,14 @@ import {
 import { useSucursalActiva } from '@/lib/sucursales'
 import { Aviso } from '@/pages/PerfilPage'
 
-const SIN_FILTROS = { buscar: '', categoria: '', estado: 'activos', stock: '', pagina: 1 } as const
+const SIN_FILTROS = {
+  buscar: '',
+  categoria: '',
+  marca: '',
+  estado: 'activos',
+  stock: '',
+  pagina: 1,
+} as const
 
 type Cambiar = (cambio: Partial<FiltrosProductos>) => void
 
@@ -71,6 +78,7 @@ function Filtros({
         categoria={filtros.categoria}
         onElegir={(categoria) => onCambiar({ categoria })}
       />
+      <FiltroMarca marca={filtros.marca} onElegir={(marca) => onCambiar({ marca })} />
       <div className="grid gap-2">
         <Label htmlFor="estado">Estado</Label>
         <select
@@ -193,6 +201,11 @@ function Fila({
           {producto.categoria && (
             <span className="block text-xs wrap-anywhere text-muted-foreground md:hidden">
               {nombreCompleto(producto.categoria)}
+            </span>
+          )}
+          {producto.marca && (
+            <span className="block text-xs wrap-anywhere text-muted-foreground">
+              {producto.marca.nombre}
             </span>
           )}
           {variantes.length > 0 && (
@@ -322,7 +335,7 @@ function BotonNuevo() {
   )
 }
 
-// Listado y búsqueda de productos (HU-02-02). Falta la marca (HU-02-07).
+// Listado y búsqueda de productos (HU-02-02).
 export function ProductosPage() {
   const permisos = usePermisos()
   const verStock = permisos.puede('stock.ver')

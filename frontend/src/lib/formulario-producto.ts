@@ -6,6 +6,7 @@ import {
   SIN_CODIGOS,
 } from '@/lib/codigos-barras'
 import { leerImporte } from '@/lib/importes'
+import { MAXIMO_MARCA } from '@/lib/marcas'
 import { aTextoMargen, leerMargen, margenDe } from '@/lib/precios'
 import { ALICUOTAS_IVA, CODIGOS_UNIDAD, type ProductoEditable } from '@/lib/productos'
 
@@ -35,6 +36,11 @@ export const productoSchema = z.object({
   descripcion: z.string().trim().max(1000, 'La descripción no puede superar los 1000 caracteres'),
   // "" = sin categoría.
   categoriaId: z.string(),
+  // El nombre. "" = sin marca.
+  marca: z
+    .string()
+    .trim()
+    .max(MAXIMO_MARCA, `La marca no puede superar los ${MAXIMO_MARCA} caracteres`),
   precioCosto: z
     .string()
     .trim()
@@ -61,6 +67,7 @@ export const PRODUCTO_VACIO: ProductoForm = {
   codigosBarras: SIN_CODIGOS,
   descripcion: '',
   categoriaId: '',
+  marca: '',
   precioCosto: '',
   margen: '',
   alicuotaIva: '21',
@@ -77,6 +84,7 @@ export const aDatos = ({
   sku,
   descripcion,
   categoriaId,
+  marca,
   alicuotaIva,
 }: ProductoForm) => ({
   nombre,
@@ -85,6 +93,7 @@ export const aDatos = ({
   sku,
   descripcion,
   categoriaId,
+  marca,
   alicuotaIva: alicuotaIva ? Number(alicuotaIva) : null,
 })
 
@@ -100,6 +109,7 @@ export const aFormulario = (producto: ProductoEditable): ProductoForm => ({
   codigosBarras: aCodigosEditados(producto.codigosBarras),
   descripcion: producto.descripcion ?? '',
   categoriaId: producto.categoria?.id ?? '',
+  marca: producto.marca?.nombre ?? '',
   precioCosto: aTextoImporte(producto.precioCosto),
   margen: aTextoMargen(
     margenDe(Number(producto.precioVenta), Number(producto.precioCosto ?? 0)),

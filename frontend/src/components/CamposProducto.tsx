@@ -1,6 +1,7 @@
 import { type ComponentProps, type ReactNode, useState } from 'react'
 import { useController, type UseFormReturn, useWatch } from 'react-hook-form'
 import { MensajeCampo } from '@/components/AvisosFormulario'
+import { CampoMarca } from '@/components/CampoMarca'
 import { CodigosBarras } from '@/components/CodigosBarras'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -36,8 +37,8 @@ type Props = {
   children?: ReactNode
 }
 
-// Los datos de un producto, en el alta y en la edición (HU-02-01, HU-02-04, HU-02-08,
-// HU-02-11, HU-02-19).
+// Los datos de un producto, en el alta y en la edición (HU-02-01, HU-02-04, HU-02-07,
+// HU-02-08, HU-02-11, HU-02-19).
 export function CamposProducto({
   form: {
     control,
@@ -56,9 +57,9 @@ export function CamposProducto({
   const formato = useFormato()
   const { puede } = usePermisos()
   const categorias = useCategorias()
-  const [unidad, precio, textoCosto, alicuota] = useWatch({
+  const [unidad, precio, textoCosto, alicuota, marca] = useWatch({
     control,
-    name: ['unidadMedida', 'precioVenta', 'precioCosto', 'alicuotaIva'],
+    name: ['unidadMedida', 'precioVenta', 'precioCosto', 'alicuotaIva', 'marca'],
   })
   const { field: codigos, fieldState: estadoCodigos } = useController({
     control,
@@ -95,7 +96,7 @@ export function CamposProducto({
   const campo = (
     nombre: Exclude<
       keyof ProductoForm,
-      'unidadMedida' | 'categoriaId' | 'alicuotaIva' | 'descripcion' | 'codigosBarras'
+      'unidadMedida' | 'categoriaId' | 'marca' | 'alicuotaIva' | 'descripcion' | 'codigosBarras'
     >,
     label: string,
     {
@@ -252,6 +253,11 @@ export function CamposProducto({
               }
             />
           </div>
+          <CampoMarca
+            valor={marca}
+            error={errors.marca?.message}
+            registro={register('marca')}
+          />
           {campo('sku', 'SKU', {
             ayuda: ayudaSku,
           })}
