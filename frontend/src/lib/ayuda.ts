@@ -63,6 +63,13 @@ export const PREGUNTAS: Pregunta[] = [
     permisos: ['productos.ver'],
   },
   {
+    pregunta: '¿Cómo cargo las cantidades con las que arranco?',
+    respuesta:
+      'Desde Inventario → Cargar stock inicial. Contá lo que hay en el local, escribí la cantidad de cada producto y guardá todo junto. Se carga una sola vez por producto en cada sucursal: después, el stock cambia con sus movimientos.',
+    enlace: { texto: 'Cargar stock inicial', ruta: '/stock/inicial' },
+    permisos: ['stock.ver', 'stock.ajustar'],
+  },
+  {
     pregunta: '¿Cómo veo cuánto stock tengo?',
     respuesta:
       'Desde Inventario ves el stock de cada producto y su estado. Es crítico cuando queda la mitad del mínimo o menos, y bajo cuando llega al mínimo. Si tenés varias sucursales, arriba elegís una o, si administrás la empresa, todas juntas.',

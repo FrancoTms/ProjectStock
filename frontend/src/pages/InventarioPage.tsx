@@ -1,9 +1,9 @@
-import { ChevronDown, ChevronRight, Pencil, Plus } from 'lucide-react'
+import { ChevronDown, ChevronRight, ClipboardList, Pencil, Plus } from 'lucide-react'
 import { Fragment, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { ConPermiso } from '@/components/ConPermiso'
 import { LimitesStock, type ProductoElegido } from '@/components/LimitesStock'
-import { Buscador, FiltroCategoria, Paginas } from '@/components/Listado'
+import { Buscador, FiltroCategoria, Paginas, Vacio } from '@/components/Listado'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Label } from '@/components/ui/label'
@@ -14,6 +14,7 @@ import { formatearCantidad, type UnidadMedida } from '@/lib/productos'
 import {
   aDireccionStock,
   CODIGOS_NIVEL,
+  conVariante,
   type FiltrosStock,
   leerFiltrosStock,
   type Nivel,
@@ -39,10 +40,6 @@ const EstadoStock = ({ nivel }: { nivel: Nivel }) => (
     {NIVELES[nivel].nombre}
   </span>
 )
-
-// "Remera (M / Rojo)"; un producto simple, solo con su nombre.
-const conVariante = ({ nombre, variante }: ProductoElegido) =>
-  variante ? `${nombre} (${variante})` : nombre
 
 // Cantidad, mínimo, máximo y estado. En pantallas chicas los límites van debajo de la
 // cantidad.
@@ -243,17 +240,6 @@ function Fila({
   )
 }
 
-function Vacio({ titulo, detalle }: { titulo: string; detalle: string }) {
-  return (
-    <Card>
-      <CardContent className="grid justify-items-center gap-1 py-10 text-center">
-        <p className="font-medium">{titulo}</p>
-        <p className="text-muted-foreground">{detalle}</p>
-      </CardContent>
-    </Card>
-  )
-}
-
 // Consulta de stock por sucursal (HU-02-23), con su mínimo y su máximo (HU-02-35).
 export function InventarioPage() {
   const [params, setParams] = useSearchParams()
@@ -287,13 +273,24 @@ export function InventarioPage() {
 
   return (
     <div className="mx-auto grid max-w-5xl gap-6 p-6">
-      <div>
-        <h1 className="text-xl font-medium">Inventario</h1>
-        {/* Con una sola sucursal no hace falta aclarar cuál es. */}
-        {variasSucursales && (
-          <p className="mt-1 text-sm text-muted-foreground">
-            {activa?.sucursal ? `Stock de ${activa.sucursal.nombre}` : 'Total de todas las sucursales'}
-          </p>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="text-xl font-medium">Inventario</h1>
+          {/* Con una sola sucursal no hace falta aclarar cuál es. */}
+          {variasSucursales && (
+            <p className="mt-1 text-sm text-muted-foreground">
+              {activa?.sucursal
+                ? `Stock de ${activa.sucursal.nombre}`
+                : 'Total de todas las sucursales'}
+            </p>
+          )}
+        </div>
+        {inventario?.hayProductos && operables.length > 0 && (
+          <Button variant="outline" asChild>
+            <Link to="/stock/inicial">
+              <ClipboardList aria-hidden /> Cargar stock inicial
+            </Link>
+          </Button>
         )}
       </div>
 

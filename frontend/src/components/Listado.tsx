@@ -1,11 +1,12 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
+import { Card, CardContent } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { opcionesDe, useCategorias } from '@/lib/categorias'
 import { ESTILO_SELECT } from '@/lib/estilos'
 
-// Lo que comparten el listado de productos y el inventario.
+// Lo que comparten el listado de productos y las pantallas de stock.
 
 // Busca al dejar de escribir o con Enter, que es como termina un lector de códigos.
 export function Buscador({ buscar, onBuscar }: { buscar: string; onBuscar: (texto: string) => void }) {
@@ -116,5 +117,16 @@ export function Paginas({
         </nav>
       )}
     </div>
+  )
+}
+
+export function Vacio({ titulo, detalle }: { titulo: string; detalle: string }) {
+  return (
+    <Card>
+      <CardContent className="grid justify-items-center gap-1 py-10 text-center">
+        <p className="font-medium">{titulo}</p>
+        <p className="text-muted-foreground">{detalle}</p>
+      </CardContent>
+    </Card>
   )
 }
