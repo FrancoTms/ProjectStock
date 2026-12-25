@@ -70,17 +70,3 @@ export class ListarTransferenciasDto extends PaginaDto {
   })
   estado?: EstadoTransferencia | null;
 }
-
-// Para elegir qué enviar desde esa sucursal.
-export class BuscarParaTransferirDto {
-  @IsUUID(undefined, { message: 'Elegí la sucursal de origen' })
-  sucursalId: string;
-
-  // Nombre, SKU o código de barras.
-  @Filtro()
-  @IsString({ message: 'La búsqueda no es válida' })
-  @MaxLength(100, {
-    message: 'La búsqueda no puede superar los 100 caracteres',
-  })
-  buscar?: string | null;
-}

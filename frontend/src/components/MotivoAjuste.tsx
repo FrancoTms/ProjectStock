@@ -3,37 +3,44 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { LARGO_OBSERVACION } from '@/lib/ajustes'
 import { ESTILO_SELECT } from '@/lib/estilos'
-import { type Motivo, MOTIVOS } from '@/lib/stock'
+import { MOTIVOS_AJUSTE, type MotivoDeAjuste } from '@/lib/stock'
 
-// Por qué se ajusta el stock: el motivo es obligatorio y la observación, opcional.
-export function MotivoAjuste({
+// Por qué cambia el stock: el motivo es obligatorio y la observación, opcional. En una
+// merma es su tipo.
+export function MotivoAjuste<T extends string = MotivoDeAjuste>({
   id,
   motivo,
   observacion,
   error,
+  titulo = 'Motivo',
+  vacio = 'Elegí un motivo',
+  opciones = MOTIVOS_AJUSTE as Record<string, string>,
   onMotivo,
   onObservacion,
 }: {
   id: string
-  motivo: Motivo | ''
+  motivo: T | ''
   observacion: string
   error?: string
-  onMotivo: (motivo: Motivo | '') => void
+  titulo?: string
+  vacio?: string
+  opciones?: Record<string, string>
+  onMotivo: (motivo: T | '') => void
   onObservacion: (observacion: string) => void
 }) {
   return (
     <>
       <div className="grid content-start gap-1">
-        <Label htmlFor={`${id}-motivo`}>Motivo</Label>
+        <Label htmlFor={`${id}-motivo`}>{titulo}</Label>
         <select
           id={`${id}-motivo`}
           className={ESTILO_SELECT}
           aria-invalid={!!error}
           value={motivo}
-          onChange={(e) => onMotivo(e.target.value as Motivo | '')}
+          onChange={(e) => onMotivo(e.target.value as T | '')}
         >
-          <option value="">Elegí un motivo</option>
-          {Object.entries(MOTIVOS).map(([codigo, nombre]) => (
+          <option value="">{vacio}</option>
+          {Object.entries(opciones).map(([codigo, nombre]) => (
             <option key={codigo} value={codigo}>
               {nombre}
             </option>

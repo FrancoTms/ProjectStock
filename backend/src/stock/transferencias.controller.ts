@@ -13,9 +13,11 @@ import type { SesionActiva } from '../auth/sesiones.service.js';
 import { RequierePermiso } from '../permisos/requiere-permiso.decorator.js';
 import { RequiereFuncion } from '../planes/requiere-funcion.decorator.js';
 import { AjusteStockService } from './ajuste-stock.service.js';
-import { ProductoPorCodigoDto } from './dto/ajustar-stock.dto.js';
 import {
-  BuscarParaTransferirDto,
+  BuscarParaMoverDto,
+  ProductoPorCodigoDto,
+} from './dto/ajustar-stock.dto.js';
+import {
   EnviarTransferenciaDto,
   ListarTransferenciasDto,
 } from './dto/transferencias.dto.js';
@@ -59,9 +61,9 @@ export class TransferenciasController {
   productos(
     @EmpresaActual() negocioId: string,
     @SesionActual() sesion: SesionActiva,
-    @Query() dto: BuscarParaTransferirDto,
+    @Query() dto: BuscarParaMoverDto,
   ) {
-    return this.transferencias.productos(negocioId, sesion.usuario.id, dto);
+    return this.ajustes.buscar(negocioId, sesion.usuario.id, dto);
   }
 
   // El que se escaneó, con lo que hay en el origen (HU-02-20).

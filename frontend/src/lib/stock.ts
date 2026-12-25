@@ -16,13 +16,28 @@ export type Nivel = keyof typeof NIVELES
 // Un stock negativo también es "sin stock", pero se marca aparte (HU-02-28).
 export const EN_NEGATIVO = { nombre: 'Negativo', estilo: 'bg-red-700 text-white' }
 
-// Por qué se ajusta a mano (HU-02-25). Los mismos que el backend (MotivoMovimiento).
-export const MOTIVOS = {
+// Por qué se ajusta a mano (HU-02-25). Los mismos que el backend (ajustar-stock.dto.ts).
+export const MOTIVOS_AJUSTE = {
   ERROR_DE_CARGA: 'Error de carga',
   DIFERENCIA_DE_RECUENTO: 'Diferencia de recuento',
   DEVOLUCION: 'Devolución',
   OTRO: 'Otro',
 } as const
+
+export type MotivoDeAjuste = keyof typeof MOTIVOS_AJUSTE
+
+// Qué se perdió o se usó (HU-02-26). Los mismos que el backend (mermas.dto.ts).
+export const TIPOS_MERMA = {
+  ROTURA: 'Rotura',
+  VENCIDO: 'Vencido',
+  ROBO: 'Robo',
+  CONSUMO_INTERNO: 'Consumo interno',
+} as const
+
+export type TipoMerma = keyof typeof TIPOS_MERMA
+
+// Los de cualquier movimiento (MotivoMovimiento).
+export const MOTIVOS = { ...MOTIVOS_AJUSTE, ...TIPOS_MERMA }
 
 export type Motivo = keyof typeof MOTIVOS
 
@@ -33,6 +48,7 @@ export const TIPOS_MOVIMIENTO = {
   TRANSFERENCIA_SALIDA: 'Transferencia enviada',
   TRANSFERENCIA_ENTRADA: 'Transferencia recibida',
   TRANSFERENCIA_CANCELADA: 'Transferencia cancelada',
+  MERMA: 'Merma',
 } as const
 
 export type TipoMovimiento = keyof typeof TIPOS_MOVIMIENTO

@@ -81,7 +81,8 @@ export const PERMISOS = [
   {
     codigo: 'stock.ajustar',
     modulo: 'Stock',
-    descripcion: 'Ajustar el stock y definir su mínimo y máximo',
+    descripcion:
+      'Ajustar el stock, registrar mermas y definir su mínimo y máximo',
     requiere: ['stock.ver'],
   },
   {

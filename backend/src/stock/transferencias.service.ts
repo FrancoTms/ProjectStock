@@ -12,16 +12,14 @@ import { publicarAviso } from '../avisos/publicar-aviso.js';
 import {
   type EstadoTransferencia,
   Prisma,
-  type UnidadMedida,
 } from '../generated/prisma/client.js';
 import { PermisosService } from '../permisos/permisos.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { coincide, POR_PAGINA } from '../productos/busqueda.js';
+import { POR_PAGINA } from '../productos/busqueda.js';
 import { errorDeCantidad, textoCantidad } from '../productos/unidades.js';
 import { conVariante } from '../productos/variantes.js';
 import { AccesoSucursalesService } from '../sucursales/acceso-sucursales.service.js';
 import type {
-  BuscarParaTransferirDto,
   EnviarTransferenciaDto,
   ListarTransferenciasDto,
 } from './dto/transferencias.dto.js';
@@ -30,9 +28,6 @@ import {
   productoNoDisponible,
   registrarMovimientos,
 } from './registrar-movimientos.js';
-
-// Los que se ofrecen al buscar: si no aparece, se escribe algo más.
-const MAXIMO_BUSQUEDA = 10;
 
 const DATOS = {
   id: true,
@@ -154,37 +149,6 @@ export class TransferenciasService {
       orderBy: [{ esPrincipal: 'desc' }, { nombre: 'asc' }],
       select: { id: true, nombre: true },
     });
-  }
-
-  // Los productos activos que se venden, primero los que tienen stock en el origen.
-  async productos(
-    negocioId: string,
-    usuarioId: string,
-    { sucursalId, buscar }: BuscarParaTransferirDto,
-  ) {
-    await this.acceso.exigirParaOperar(usuarioId, [sucursalId]);
-    // Por el SKU del producto que las agrupa aparecen todas sus variantes.
-    const filtro = buscar
-      ? Prisma.sql`AND ((${coincide(buscar, 'v')}) OR (${coincide(buscar, 'p')}))`
-      : Prisma.empty;
-    return this.prisma.deEmpresa(negocioId).$queryRaw<
-      {
-        id: string;
-        sku: string;
-        nombre: string;
-        variante: string | null;
-        unidadMedida: UnidadMedida;
-        cantidad: Prisma.Decimal;
-      }[]
-    >(Prisma.sql`
-      SELECT v.id, v.sku, v.nombre, v.variante, v.unidad_medida AS unidadMedida,
-        s.cantidad
-      FROM productos v
-      JOIN productos p ON p.id = COALESCE(v.producto_padre_id, v.id)
-      JOIN stock s ON s.producto_id = v.id AND s.sucursal_id = ${sucursalId}
-      WHERE v.negocio_id = ${negocioId} AND v.activo = true ${filtro}
-      ORDER BY s.cantidad > 0 DESC, p.nombre, p.id, v.orden_variante, v.id
-      LIMIT ${MAXIMO_BUSQUEDA}`);
   }
 
   // Se envían todos o ninguno. Si no alcanza y la empresa lo permite, devuelve los que

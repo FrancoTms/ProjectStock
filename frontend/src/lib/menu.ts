@@ -17,6 +17,7 @@ import {
   ShoppingCart,
   Store,
   Tags,
+  Trash2,
   TriangleAlert,
   Truck,
   Users,
@@ -97,6 +98,14 @@ export const MENU: SeccionMenu[] = [
         permisos: ['recuentos.hacer'],
         funcion: 'CONTROL_INVENTARIO',
         descripcionFuncion: 'los recuentos de inventario',
+      },
+      {
+        titulo: 'Mermas',
+        ruta: '/stock/mermas',
+        icono: Trash2,
+        permisos: ['stock.reportes'],
+        funcion: 'CONTROL_INVENTARIO',
+        descripcionFuncion: 'el registro de mermas',
       },
       {
         titulo: 'Reportes de inventario',

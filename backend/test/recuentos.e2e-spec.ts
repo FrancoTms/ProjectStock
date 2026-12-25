@@ -768,6 +768,20 @@ describe('Recuentos de inventario (e2e)', () => {
       expect(await stockDe(yerba)).toBe(8);
     });
 
+    it('avisa también si lo que faltaba ya se registró como merma', async () => {
+      const { id, yerba } = await finalizado();
+      await como(dueno)
+        .post('/stock/mermas', {
+          sucursalId: central,
+          tipo: 'ROTURA',
+          productos: [{ productoId: yerba, cantidad: 2 }],
+        })
+        .expect(204);
+      expect(await nombres(id, 'avance=AJUSTADOS')).toEqual(['Yerba']);
+      expect((await aprobar(id)).body.codigo).toBe('PRODUCTOS_AJUSTADOS');
+      expect(await stockDe(yerba)).toBe(8);
+    });
+
     it('respeta la regla de stock negativo y no ajusta ninguno', async () => {
       const yerba = await conStock('Yerba', 10);
       const azucar = await conStock('Azúcar', 5);

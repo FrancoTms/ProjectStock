@@ -454,6 +454,7 @@ Enum tipo_movimiento {
   TRANSFERENCIA_ENTRADA
   TRANSFERENCIA_CANCELADA
   DEVOLUCION
+  MERMA
 }
 
 Enum origen_precio {
@@ -468,6 +469,10 @@ Enum motivo_movimiento {
   DIFERENCIA_DE_RECUENTO
   DEVOLUCION
   OTRO
+  ROTURA [note: 'desde acá, los tipos de merma']
+  VENCIDO
+  ROBO
+  CONSUMO_INTERNO
 }
 
 Table movimientos_stock {
@@ -480,8 +485,9 @@ Table movimientos_stock {
   tipo tipo_movimiento [not null]
   cantidad decimal(12,3) [not null, note: '+ entra / - sale']
   stock_resultante decimal(12,3) [not null, note: 'lo que quedó en esa sucursal']
-  motivo motivo_movimiento [note: 'solo en los que se cargan a mano']
+  motivo motivo_movimiento [note: 'solo en los que se cargan a mano; en una merma, su tipo']
   observacion varchar(300)
+  costo_unitario decimal(12,2) [note: 'el costo del momento, solo en las mermas; null = no tenía']
   compra_id varchar [ref: > compras.id]
   venta_id varchar [ref: > ventas.id]
   transferencia_id varchar [ref: > transferencias.id, note: 'FK compuesta con negocio_id']
@@ -489,6 +495,7 @@ Table movimientos_stock {
   creado_en datetime
   indexes {
     (negocio_id, producto_id, creado_en)
+    (negocio_id, tipo, creado_en)
     (producto_id, sucursal_id)
   }
   Note: 'Historial: de acá sale el stock y lo usa la IA para predecir. No se edita ni se borra'

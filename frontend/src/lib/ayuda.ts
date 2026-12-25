@@ -196,6 +196,20 @@ export const PREGUNTAS: Pregunta[] = [
     permisos: ['recuentos.hacer', 'recuentos.aprobar'],
   },
   {
+    pregunta: '¿Cómo registro algo que se rompió, venció, robaron o usamos?',
+    respuesta:
+      'Con los planes Intermedio y Completo, desde Inventario → Registrar merma. Escaneá o buscá los productos, escribí cuánto se perdió de cada uno y elegí si fue rotura, vencido, robo o consumo interno. Se descuenta del stock y queda guardado el costo de ese momento. No se puede registrar más de lo que hay.',
+    enlace: { texto: 'Registrar una merma', ruta: '/stock/mermas/nueva' },
+    permisos: ['stock.ver', 'stock.ajustar'],
+  },
+  {
+    pregunta: '¿Cómo veo cuánto pierdo en mermas?',
+    respuesta:
+      'Con los planes Intermedio y Completo, desde Mermas. Ves cuántas unidades se perdieron de cada tipo y, si podés ver los costos, cuánto valen. Podés elegir las fechas y el tipo. Si tenés varias sucursales, también ves el total de cada una.',
+    enlace: { texto: 'Ir a Mermas', ruta: '/stock/mermas' },
+    permisos: ['stock.reportes'],
+  },
+  {
     pregunta: '¿Cómo sé por qué un producto tiene esa cantidad?',
     respuesta:
       'Desde Movimientos ves todas las entradas y salidas: cuándo fue, qué producto, cuánto se movió, cuánto quedó, el motivo y quién lo hizo. Podés filtrar por producto, sucursal, tipo, usuario y fechas, y descargar el resultado en Excel. No se pueden editar ni eliminar: un error se corrige con un ajuste.',

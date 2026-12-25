@@ -122,6 +122,7 @@ export const ACCIONES = {
     nombre: 'Cargó el stock inicial',
   },
   'stock.ajustar': { modulo: 'STOCK', nombre: 'Ajustó el stock' },
+  'stock.registrar_merma': { modulo: 'STOCK', nombre: 'Registró una merma' },
   'transferencia.enviar': {
     modulo: 'STOCK',
     nombre: 'Envió una transferencia',

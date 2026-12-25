@@ -20,8 +20,14 @@ type NuevosMovimientos = {
   // La operación que los originó, para abrirla desde el historial.
   transferenciaId?: string;
   recuentoId?: string;
-  // + entra, - sale.
-  movimientos: { productoId: string; cantidad: Prisma.Decimal | number }[];
+  // true = no puede salir más de lo que hay, aunque la empresa permita el stock negativo.
+  exigirDisponible?: boolean;
+  // + entra, - sale. costoUnitario: el de ese momento, solo en las mermas.
+  movimientos: {
+    productoId: string;
+    cantidad: Prisma.Decimal | number;
+    costoUnitario?: Prisma.Decimal | null;
+  }[];
 };
 
 // Bloquea el stock de esos productos en una sucursal y devuelve cuánto hay de cada
@@ -63,12 +69,13 @@ async function exigirAlcance(
   sucursalId: string,
   // De los que no alcanzan, cuánto había.
   faltantes: Map<string, Prisma.Decimal>,
+  exigirDisponible: boolean,
 ) {
   const { stockNegativo } = await tx.negocio.findUniqueOrThrow({
     where: { id: negocioId },
     select: { stockNegativo: true },
   });
-  if (stockNegativo === 'PERMITIR_CON_AVISO') return;
+  if (stockNegativo === 'PERMITIR_CON_AVISO' && !exigirDisponible) return;
   const sucursal = await tx.sucursal.findUniqueOrThrow({
     where: { id: sucursalId },
     select: { nombre: true },
@@ -110,6 +117,7 @@ export async function registrarMovimientos(
     observacion,
     transferenciaId,
     recuentoId,
+    exigirDisponible = false,
     movimientos,
   }: NuevosMovimientos,
 ): Promise<{ enNegativo: string[] }> {
@@ -123,7 +131,7 @@ export async function registrarMovimientos(
   const habia = new Map(stock);
   const autor = await autorDe(tx, negocioId, usuarioId);
 
-  const filas = movimientos.map(({ productoId, cantidad }) => {
+  const filas = movimientos.map(({ productoId, cantidad, costoUnitario }) => {
     // Un producto puede venir más de una vez: cada una parte de la anterior.
     const stockResultante = stock.get(productoId)!.plus(cantidad);
     stock.set(productoId, stockResultante);
@@ -138,6 +146,7 @@ export async function registrarMovimientos(
       stockResultante,
       motivo,
       observacion,
+      costoUnitario,
       transferenciaId,
       recuentoId,
     };
@@ -152,6 +161,7 @@ export async function registrarMovimientos(
       negocioId,
       sucursalId,
       new Map(enNegativo.map((id) => [id, habia.get(id)!])),
+      exigirDisponible,
     );
   }
   await tx.movimientoStock.createMany({ data: filas });

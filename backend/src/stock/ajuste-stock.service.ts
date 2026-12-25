@@ -4,8 +4,9 @@ import {
   Injectable,
 } from '@nestjs/common';
 import { registrarActividad } from '../auditoria/registrar-actividad.js';
-import { Prisma } from '../generated/prisma/client.js';
+import { Prisma, type UnidadMedida } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { coincide } from '../productos/busqueda.js';
 import { buscarPorCodigo } from '../productos/por-codigo.js';
 import { errorDeCantidad, textoCantidad } from '../productos/unidades.js';
 import { conVariante } from '../productos/variantes.js';
@@ -13,6 +14,7 @@ import { AccesoSucursalesService } from '../sucursales/acceso-sucursales.service
 import {
   type AjustarStockDto,
   type AjustarVariosDto,
+  type BuscarParaMoverDto,
   type Operacion,
   type ProductoPorCodigoDto,
   STOCK_MAXIMO,
@@ -22,6 +24,9 @@ import {
   productoNoDisponible,
   registrarMovimientos,
 } from './registrar-movimientos.js';
+
+// Los que se ofrecen al buscar: si no aparece, se escribe algo más.
+const MAXIMO_BUSQUEDA = 10;
 
 // Lo que entra (+) o sale (-) para cumplir lo que se pidió.
 const diferenciaDe = (
@@ -98,6 +103,38 @@ export class AjusteStockService {
     });
     const { id, sku, nombre, variante, unidadMedida } = producto;
     return { id, sku, nombre, variante, unidadMedida, cantidad };
+  }
+
+  // Los productos activos que se venden, primero los que tienen stock en la
+  // sucursal.
+  async buscar(
+    negocioId: string,
+    usuarioId: string,
+    { sucursalId, buscar }: BuscarParaMoverDto,
+  ) {
+    await this.acceso.exigirParaOperar(usuarioId, [sucursalId]);
+    // Por el SKU del producto que las agrupa aparecen todas sus variantes.
+    const filtro = buscar
+      ? Prisma.sql`AND ((${coincide(buscar, 'v')}) OR (${coincide(buscar, 'p')}))`
+      : Prisma.empty;
+    return this.prisma.deEmpresa(negocioId).$queryRaw<
+      {
+        id: string;
+        sku: string;
+        nombre: string;
+        variante: string | null;
+        unidadMedida: UnidadMedida;
+        cantidad: Prisma.Decimal;
+      }[]
+    >(Prisma.sql`
+      SELECT v.id, v.sku, v.nombre, v.variante, v.unidad_medida AS unidadMedida,
+        s.cantidad
+      FROM productos v
+      JOIN productos p ON p.id = COALESCE(v.producto_padre_id, v.id)
+      JOIN stock s ON s.producto_id = v.id AND s.sucursal_id = ${sucursalId}
+      WHERE v.negocio_id = ${negocioId} AND v.activo = true ${filtro}
+      ORDER BY s.cantidad > 0 DESC, p.nombre, p.id, v.orden_variante, v.id
+      LIMIT ${MAXIMO_BUSQUEDA}`);
   }
 
   async ajustar(

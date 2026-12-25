@@ -161,7 +161,7 @@ function Resolver({
           ? `¿Ajustar el stock de ${cuantos(conDiferencia)}?`
           : '¿Aprobar el recuento?',
       detalle: ajustados
-        ? 'Mirá abajo de qué se trata. Si ese ajuste ya corrigió la diferencia, al aprobar se ajustaría dos veces: en ese caso, conviene volver a contar.'
+        ? 'Mirá abajo de qué se trata. Si ese ajuste o esa merma ya corrigió la diferencia, al aprobar se ajustaría dos veces: en ese caso, conviene volver a contar.'
         : conDiferencia
           ? 'Se suma o se resta la diferencia de cada uno. Lo que se movió después de contarlo se tiene en cuenta. No se puede deshacer.'
           : 'Todo lo contado coincide: el stock no cambia.',

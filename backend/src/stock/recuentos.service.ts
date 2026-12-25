@@ -806,8 +806,8 @@ export const DIFERENCIA = Prisma.sql`(i.contado - i.stock_al_contar)`;
 const costoDe = ({ estado }: RecuentoBuscado) =>
   estado === 'APROBADO' ? Prisma.sql`i.costo` : Prisma.sql`v.precio_costo`;
 
-// Si después de contarlo se corrigió con un ajuste, puede haber sido por esta misma
-// diferencia: al aprobarlo se ajustaría dos veces. Una devolución es mercadería que entró.
+// Si después de contarlo se corrigió con un ajuste o una merma, puede haber sido por esta
+// misma diferencia: al aprobarlo se ajustaría dos veces. Una devolución es mercadería que entró.
 export const ajustadoDespues = (
   negocioId: string,
   recuento: Pick<RecuentoBuscado, 'estado' | 'sucursal'>,
@@ -816,7 +816,8 @@ export const ajustadoDespues = (
     ? Prisma.sql`EXISTS (
         SELECT 1 FROM movimientos_stock m
         WHERE m.negocio_id = ${negocioId} AND m.producto_id = i.producto_id
-          AND m.sucursal_id = ${recuento.sucursal.id} AND m.tipo = 'AJUSTE'
+          AND m.sucursal_id = ${recuento.sucursal.id}
+          AND m.tipo IN ('AJUSTE', 'MERMA')
           AND m.motivo <> 'DEVOLUCION' AND m.creado_en > i.contado_en)`
     : Prisma.sql`FALSE`;
 

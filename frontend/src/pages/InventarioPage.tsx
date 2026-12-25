@@ -7,6 +7,7 @@ import {
   Pencil,
   Plus,
   ScanBarcode,
+  Trash2,
 } from 'lucide-react'
 import { Fragment, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
@@ -250,7 +251,7 @@ export function InventarioPage() {
   const filtros = leerFiltrosStock(params)
   const stock = useStock(filtros)
   const { data: activa } = useSucursalActiva()
-  const { puede } = usePermisos()
+  const { puede, data: mios } = usePermisos()
   const operables = puede('stock.ajustar')
     ? (activa?.disponibles.filter((s) => !s.soloConsulta) ?? [])
     : []
@@ -299,6 +300,13 @@ export function InventarioPage() {
                     <ScanBarcode aria-hidden /> Ajustar varios
                   </Link>
                 </Button>
+                {mios?.plan?.funciones.includes('CONTROL_INVENTARIO') && (
+                  <Button variant="outline" asChild>
+                    <Link to="/stock/mermas/nueva">
+                      <Trash2 aria-hidden /> Registrar merma
+                    </Link>
+                  </Button>
+                )}
                 <Button variant="outline" asChild>
                   <Link to="/stock/inicial">
                     <ClipboardList aria-hidden /> Cargar stock inicial
