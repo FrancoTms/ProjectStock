@@ -8,13 +8,11 @@ import {
   ValidateIf,
 } from 'class-validator';
 import { SiTieneValor, vacioANull } from '../../auth/dto/opcionales.js';
-
-const limpiar = ({ value }: { value: unknown }) =>
-  typeof value === 'string' ? value.trim().replace(/\s+/g, ' ') : value;
+import { unirEspacios } from '../../auth/dto/recortar.js';
 
 const NombreCategoria = () =>
   applyDecorators(
-    Transform(limpiar),
+    Transform(unirEspacios),
     IsString({ message: 'El nombre de la categoría es obligatorio' }),
     IsNotEmpty({ message: 'El nombre de la categoría es obligatorio' }),
     MaxLength(60, {

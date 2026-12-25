@@ -6,6 +6,7 @@ import {
   nombreCompletoCategoria,
 } from '../categorias/categorias.js';
 import { Prisma } from '../generated/prisma/client.js';
+import { DATOS_MARCA, elegirMarca } from '../marcas/marcas.js';
 import { PermisosService } from '../permisos/permisos.service.js';
 import { ControlPlanService } from '../planes/control-plan.service.js';
 import { exigirVerificadores } from './codigos-barras.js';
@@ -41,6 +42,7 @@ const DATOS_PRODUCTO = {
   alicuotaIva: true,
   activo: true,
   categoriaId: true,
+  marca: { select: DATOS_MARCA },
   creadoEn: true,
 } satisfies Prisma.ProductoSelect;
 
@@ -61,6 +63,7 @@ export class ProductosService {
       codigosBarras: codigosPedidos,
       variantes,
       aunqueBajoCosto,
+      marca: nombreMarca,
       ...datos
     }: CrearProductoDto,
   ) {
@@ -105,10 +108,19 @@ export class ProductosService {
       const categoria = datos.categoriaId
         ? await buscarCategoria(tx, datos.categoriaId)
         : null;
+      const marca = nombreMarca
+        ? await elegirMarca(tx, negocioId, actorId, nombreMarca)
+        : null;
       const sku = skuElegido ?? (await siguienteSku(tx, negocioId));
 
       const producto = await tx.producto.create({
-        data: { ...datos, negocioId, sku, conVariantes: !!variantes },
+        data: {
+          ...datos,
+          negocioId,
+          sku,
+          marcaId: marca?.id,
+          conVariantes: !!variantes,
+        },
         select: DATOS_PRODUCTO,
       });
       await tx.codigoBarras.createMany({
@@ -140,6 +152,7 @@ export class ProductosService {
           codigoBarras: codigosBarras,
           unidadMedida: producto.unidadMedida,
           categoria: categoria && nombreCompletoCategoria(categoria),
+          marca: marca?.nombre,
           precioVenta: Number(producto.precioVenta),
           alicuotaIva: producto.alicuotaIva && Number(producto.alicuotaIva),
           variantes: creadas.map((v) => v.variante),

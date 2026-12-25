@@ -86,12 +86,13 @@ export function NuevoProductoPage() {
   const crear = useMutation({
     mutationFn: async (datos: NuevoProducto) =>
       (await api.post<ProductoCreado>('/productos', datos)).data,
-    onSuccess: (_, { unidadMedida, categoriaId, alicuotaIva }) => {
-      // La unidad, la categoría y el IVA suelen repetirse de un producto al siguiente.
+    onSuccess: (_, { unidadMedida, categoriaId, marca, alicuotaIva }) => {
+      // La unidad, la categoría, la marca y el IVA suelen repetirse de un producto al siguiente.
       reset({
         ...PRODUCTO_VACIO,
         unidadMedida,
         categoriaId,
+        marca,
         alicuotaIva: aAlicuota(alicuotaIva),
       })
       // Los atributos también; los valores se vuelven a elegir.
@@ -106,6 +107,8 @@ export function NuevoProductoPage() {
       window.scrollTo({ top: 0 })
       // Con el primer producto se completa un paso y la moneda queda fija.
       void queryClient.invalidateQueries({ queryKey: ['empresa'] })
+      // Puede haber creado una.
+      void queryClient.invalidateQueries({ queryKey: ['marcas'] })
     },
     onError: (error) => {
       // Puede que la categoría elegida se haya eliminado mientras tanto.

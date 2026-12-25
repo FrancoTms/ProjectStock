@@ -1,6 +1,7 @@
 import type { LucideIcon } from 'lucide-react'
 import {
   ArrowLeftRight,
+  Award,
   Boxes,
   Building2,
   ChartColumn,
@@ -54,6 +55,12 @@ export const MENU: SeccionMenu[] = [
         ruta: '/productos/categorias',
         icono: Tags,
         permisos: ['productos.ver', 'categorias.gestionar'],
+      },
+      {
+        titulo: 'Marcas',
+        ruta: '/productos/marcas',
+        icono: Award,
+        permisos: ['productos.ver', 'productos.editar'],
       },
       {
         titulo: 'Inventario',

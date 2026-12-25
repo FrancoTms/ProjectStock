@@ -350,6 +350,17 @@ Table categorias {
   }
 }
 
+Table marcas {
+  id varchar [pk]
+  negocio_id varchar [not null, ref: > negocios.id]
+  nombre varchar(60) [not null, note: 'no se repite en la empresa, sin distinguir mayúsculas ni tildes']
+  creado_en datetime
+  actualizado_en datetime
+  indexes {
+    (negocio_id, nombre) [unique]
+  }
+}
+
 Enum unidad_medida {
   UNIDAD
   KG
@@ -363,6 +374,7 @@ Table productos {
   id varchar [pk]
   negocio_id varchar [not null, ref: > negocios.id]
   categoria_id varchar [ref: > categorias.id, note: 'null = sin categoría. En las variantes va siempre null. FK compuesta con negocio_id']
+  marca_id varchar [ref: > marcas.id, note: 'null = sin marca. En las variantes va siempre null. FK compuesta con negocio_id']
   proveedor_principal_id varchar [ref: > proveedores.id, note: 'se agrega con MOD-03']
   sku varchar(50) [not null, note: 'si queda vacío en el alta se genera: P-00001']
   nombre varchar(150) [not null]

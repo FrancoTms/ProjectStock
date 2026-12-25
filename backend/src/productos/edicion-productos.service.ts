@@ -11,6 +11,7 @@ import {
   nombreCompletoCategoria,
 } from '../categorias/categorias.js';
 import { Prisma, type UnidadMedida } from '../generated/prisma/client.js';
+import { DATOS_MARCA, elegirMarca } from '../marcas/marcas.js';
 import { PermisosService } from '../permisos/permisos.service.js';
 import { ControlPlanService } from '../planes/control-plan.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -52,6 +53,7 @@ const DATOS_EDITABLES = {
   conVariantes: true,
   actualizadoEn: true,
   categoria: { select: DATOS_CATEGORIA },
+  marca: { select: DATOS_MARCA },
   codigosBarras: CODIGOS,
   variantes: {
     orderBy: { ordenVariante: 'asc' },
@@ -147,6 +149,7 @@ export class EdicionProductosService {
       variantes: pedidas,
       actualizadoEn,
       aunqueBajoCosto,
+      marca: nombreMarca,
       ...datos
     }: EditarProductoDto,
   ) {
@@ -185,6 +188,11 @@ export class EdicionProductosService {
         : datos.categoriaId === null
           ? null
           : antes.categoria;
+      const marca = nombreMarca
+        ? await elegirMarca(tx, negocioId, actorId, nombreMarca)
+        : nombreMarca === null
+          ? null
+          : antes.marca;
 
       const variantes = this.combinar(antes, pedidas, datos.precioVenta);
       // Cambiar un precio lleva su propio permiso (HU-02-11).
@@ -256,7 +264,11 @@ export class EdicionProductosService {
       const producto = await tx.producto.update({
         where: { id },
         // La fecha es la versión: cambia aunque solo se haya tocado una variante.
-        data: { ...datos, actualizadoEn: new Date() },
+        data: {
+          ...datos,
+          marcaId: marca?.id ?? null,
+          actualizadoEn: new Date(),
+        },
         select: DATOS_EDITABLES,
       });
       if (antes.conVariantes) {
@@ -275,12 +287,14 @@ export class EdicionProductosService {
           codigoBarras: codigosDe(antes),
           categoria:
             antes.categoria && nombreCompletoCategoria(antes.categoria),
+          marca: antes.marca?.nombre,
         },
         despues: {
           ...this.paraElRegistro(producto),
           sku,
           codigoBarras: codigos,
           categoria: categoria && nombreCompletoCategoria(categoria),
+          marca: marca?.nombre,
         },
       });
       // De las variantes, solo lo que se les cambió a ellas: el precio que siguen del

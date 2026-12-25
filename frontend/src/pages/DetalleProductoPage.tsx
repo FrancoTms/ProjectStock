@@ -53,7 +53,8 @@ function Dato({ nombre, children }: { nombre: string; children: ReactNode }) {
 }
 
 function Datos({ producto }: { producto: ProductoDetallado }) {
-  const { categoria, codigosBarras, conVariantes, descripcion, sku, unidadMedida } = producto
+  const { categoria, codigosBarras, conVariantes, descripcion, marca, sku, unidadMedida } =
+    producto
   return (
     <Card>
       <CardHeader>
@@ -66,6 +67,7 @@ function Datos({ producto }: { producto: ProductoDetallado }) {
             <Dato nombre="Códigos de barras">{codigosBarras.join(', ') || '—'}</Dato>
           )}
           <Dato nombre="Categoría">{categoria ? nombreCompleto(categoria) : '—'}</Dato>
+          <Dato nombre="Marca">{marca?.nombre ?? '—'}</Dato>
           <Dato nombre="Unidad de medida">{UNIDADES[unidadMedida].nombre}</Dato>
           <div className="sm:col-span-2">
             <Dato nombre="Descripción">

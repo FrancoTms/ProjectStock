@@ -93,7 +93,7 @@ export const PREGUNTAS: Pregunta[] = [
   {
     pregunta: '¿Cómo encuentro un producto?',
     respuesta:
-      'Desde Productos, buscá por nombre, SKU o código de barras. Podés filtrar por categoría, por estado y por stock, y tocar el título de una columna para ordenar. El stock es el de la sucursal que elegiste arriba.',
+      'Desde Productos, buscá por nombre, SKU o código de barras. Podés filtrar por categoría, por marca, por estado y por stock, y tocar el título de una columna para ordenar. El stock es el de la sucursal que elegiste arriba.',
     enlace: { texto: 'Ir a Productos', ruta: '/productos' },
     permisos: ['productos.ver'],
   },
@@ -152,6 +152,13 @@ export const PREGUNTAS: Pregunta[] = [
       'Creá las categorías desde Categorías; cada una puede tener subcategorías, como Remeras dentro de Ropa. Después elegí la de cada producto al cargarlo o al editarlo. Para eliminar una que tiene productos, primero elegís a cuál pasan.',
     enlace: { texto: 'Ir a Categorías', ruta: '/productos/categorias' },
     permisos: ['productos.ver', 'categorias.gestionar'],
+  },
+  {
+    pregunta: '¿Cómo cargo la marca de un producto?',
+    respuesta:
+      'Escribila en el campo Marca al cargarlo o al editarlo: si ya existe, la elegís de la lista; si no, se crea al guardar. Desde Marcas podés corregirle el nombre o eliminarla, si no tiene productos.',
+    enlace: { texto: 'Ir a Marcas', ruta: '/productos/marcas' },
+    permisos: ['productos.ver', 'productos.editar'],
   },
   {
     pregunta: '¿Cómo cambio de plan?',

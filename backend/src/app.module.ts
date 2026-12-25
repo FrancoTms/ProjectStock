@@ -6,6 +6,7 @@ import { AuthModule } from './auth/auth.module.js';
 import { CategoriasModule } from './categorias/categorias.module.js';
 import { EmpresasModule } from './empresas/empresas.module.js';
 import { InvitacionesModule } from './invitaciones/invitaciones.module.js';
+import { MarcasModule } from './marcas/marcas.module.js';
 import { PerfilModule } from './perfil/perfil.module.js';
 import { PlanesModule } from './planes/planes.module.js';
 import { PlataformaModule } from './plataforma/plataforma.module.js';
@@ -29,6 +30,7 @@ import { ConfigModule } from '@nestjs/config';
     SucursalesModule,
     ProductosModule,
     CategoriasModule,
+    MarcasModule,
     StockModule,
     AvisosModule,
     AuditoriaModule,

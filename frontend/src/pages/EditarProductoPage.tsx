@@ -65,6 +65,7 @@ const enTextos = (p: ProductoEditable, importe: Importe): [string, string][] => 
   ['Unidad de medida', UNIDADES[p.unidadMedida].nombre],
   ['Precio de venta', importe(p.precioVenta)],
   ['Categoría', p.categoria ? nombreCompleto(p.categoria) : ''],
+  ['Marca', p.marca?.nombre ?? ''],
   ['SKU', p.sku],
   ['Códigos de barras', p.codigosBarras.join(', ')],
   ['Costo', p.precioCosto ? importe(p.precioCosto) : ''],
@@ -165,6 +166,8 @@ function Formulario({
       (
         await api.patch<ProductoEditable>(`/productos/${producto.id}`, {
           ...aDatos(datos),
+          // Sin cambios no se manda: si le cambiaron el nombre a la marca, no se crea otra.
+          marca: datos.marca === ((actual ?? producto).marca?.nombre ?? '') ? undefined : datos.marca,
           // Sin permiso para verlo no se manda: queda como estaba.
           ...(producto.precioCosto !== undefined && {
             precioCosto: leerImporte(datos.precioCosto),
@@ -187,6 +190,7 @@ function Formulario({
       void queryClient.invalidateQueries({ queryKey: ['stock'] })
       // Cuántos productos tiene cada una.
       void queryClient.invalidateQueries({ queryKey: ['categorias'] })
+      void queryClient.invalidateQueries({ queryKey: ['marcas'] })
       // Al volver, que no muestre por un momento los datos anteriores.
       queryClient.removeQueries({ queryKey: ['productos'] })
       queryClient.removeQueries({ queryKey: ['stock', 'detalle', producto.id] })

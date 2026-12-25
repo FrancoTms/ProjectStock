@@ -53,6 +53,7 @@ model Negocio {
   actividad    Auditoria[]
   productos    Producto[]
   categorias   Categoria[]
+  marcas       Marca[]
   movimientos  MovimientoStock[]
 
   @@map("negocios")
@@ -461,6 +462,24 @@ model Categoria {
   @@map("categorias")
 }
 
+// Marcas de los productos (HU-02-07). La comparación de la base no distingue
+// mayúsculas ni tildes: "Nike" y "NIKE" son la misma.
+model Marca {
+  id            String   @id @default(uuid())
+  negocioId     String   @map("negocio_id")
+  nombre        String   @db.VarChar(60)
+  creadoEn      DateTime @default(now()) @map("creado_en")
+  actualizadoEn DateTime @updatedAt @map("actualizado_en")
+
+  negocio   Negocio    @relation(fields: [negocioId], references: [id], onDelete: Cascade)
+  // Con productos no se puede borrar.
+  productos Producto[]
+
+  @@unique([negocioId, nombre])
+  @@unique([id, negocioId]) // destino de las FK compuestas
+  @@map("marcas")
+}
+
 // El catálogo es de la empresa; las cantidades son de cada sucursal (Stock).
 model Producto {
   id            String       @id @default(uuid())
@@ -479,6 +498,8 @@ model Producto {
   alicuotaIva   Decimal?     @map("alicuota_iva") @db.Decimal(5, 2)
   // null = sin categoría. En las variantes va siempre null: vale la del que las agrupa.
   categoriaId   String?      @map("categoria_id")
+  // null = sin marca. En las variantes, igual que la categoría.
+  marcaId       String?      @map("marca_id")
   activo        Boolean      @default(true)
   // true = agrupa variantes (HU-02-17): se venden y se cuentan ellas, así que no
   // tiene stock ni códigos de barras propios.
@@ -500,6 +521,7 @@ model Producto {
   productoPadre   Producto?          @relation("Variantes", fields: [productoPadreId, negocioId], references: [id, negocioId], onDelete: Cascade)
   variantes       Producto[]         @relation("Variantes")
   categoria       Categoria?         @relation(fields: [categoriaId, negocioId], references: [id, negocioId], onDelete: Restrict)
+  marca           Marca?             @relation(fields: [marcaId, negocioId], references: [id, negocioId], onDelete: Restrict)
   atributos       AtributoProducto[]
   valoresVariante ValorVariante[]
   codigosBarras   CodigoBarras[]

@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { DATOS_CATEGORIA } from '../categorias/categorias.js';
 import { Prisma } from '../generated/prisma/client.js';
+import { DATOS_MARCA } from '../marcas/marcas.js';
 import { PermisosService } from '../permisos/permisos.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { nivelDe } from '../stock/niveles.js';
@@ -53,6 +54,7 @@ export class ListadoProductosService {
     {
       buscar,
       categoria,
+      marca,
       estado,
       stock,
       orden,
@@ -72,6 +74,7 @@ export class ListadoProductosService {
       Prisma.sql`p.producto_padre_id IS NULL`,
     ];
     if (categoria) filtros.push(enCategoria(negocioId, categoria));
+    if (marca) filtros.push(Prisma.sql`p.marca_id = ${marca}`);
     if (estado !== 'todos') {
       filtros.push(Prisma.sql`p.activo = ${estado !== 'inactivos'}`);
     }
@@ -170,6 +173,7 @@ export class ListadoProductosService {
           unidadMedida: true,
           activo: true,
           categoria: { select: DATOS_CATEGORIA },
+          marca: { select: DATOS_MARCA },
           variantes: {
             orderBy: { ordenVariante: 'asc' },
             select: {

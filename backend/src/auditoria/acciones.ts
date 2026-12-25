@@ -94,6 +94,9 @@ export const ACCIONES = {
     modulo: 'PRODUCTOS',
     nombre: 'Pasó los productos de una categoría a otra',
   },
+  'marca.crear': { modulo: 'PRODUCTOS', nombre: 'Creó una marca' },
+  'marca.editar': { modulo: 'PRODUCTOS', nombre: 'Editó una marca' },
+  'marca.eliminar': { modulo: 'PRODUCTOS', nombre: 'Eliminó una marca' },
   'stock.definir_limites': {
     modulo: 'STOCK',
     nombre: 'Definió el stock mínimo y máximo',
@@ -139,6 +142,7 @@ export const CAMPOS = {
   categoria: 'Categoría',
   categoriaPadre: 'Categoría principal',
   productosMovidos: 'Productos que cambiaron de categoría',
+  marca: 'Marca',
   // El costo no va: el registro lo puede leer quien no tiene permiso para verlo.
   precioVenta: 'Precio de venta',
   alicuotaIva: 'Alícuota de IVA',
