@@ -138,6 +138,15 @@ Cada empresa tiene las suyas (HU-02-07):
 - Igual que la categoría, va solo en el producto. En las variantes queda en `null`: vale la del producto que las agrupa
 - Las corrige y las elimina quien tiene el permiso `productos.editar`. Con productos, aunque estén inactivos, no se puede eliminar
 
+## Imágenes de productos
+Cada producto puede tener una (HU-02-10):
+- Los archivos los guarda `AlmacenService` (`backend/src/archivos/almacen.service.ts`) en la carpeta `ARCHIVOS_DIR` del servidor (sin valor, `backend/archivos`, que no se sube al repositorio). En la base va solo la ruta. Para pasar a un servicio externo alcanza con cambiar esa clase
+- En producción, `ARCHIVOS_DIR` tiene que ser una carpeta que se conserve entre versiones y entre en el backup
+- Al subirla, `ImagenProductosService` controla el contenido y guarda dos tamaños en WebP: el grande y la miniatura del listado. El archivo original no se guarda
+- Se muestra con `<ImagenProducto>` (`frontend/src/components/ImagenProducto.tsx`), que pide la imagen con la sesión y, si no hay, pone el ícono
+- Igual que la categoría, va solo en el producto. En las variantes queda en `null`: vale la del producto que las agrupa
+- Cambiarla no modifica `actualizadoEn`: la edición no la toca, así que no hay nada que pisar
+
 ## Avisos
 La campana de la barra superior muestra los avisos del sistema. Para avisar algo desde un módulo:
 - Agregá el tipo en `backend/src/avisos/tipos.ts`, con el nombre y la descripción que se ven en las preferencias, el permiso que hace falta para recibirlo y la pantalla que abre. No lleva migración

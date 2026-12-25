@@ -6,6 +6,7 @@ import {
   NotFoundException,
   PayloadTooLargeException,
 } from '@nestjs/common';
+import { tipoDeImagen } from '../archivos/imagenes.js';
 import type { Accion } from '../auditoria/acciones.js';
 import {
   bloquearFila,
@@ -21,10 +22,10 @@ import { formatearCuit } from './cuit.js';
 import { CrearEmpresaDto } from './dto/crear-empresa.dto.js';
 import { EditarEmpresaDto } from './dto/editar-empresa.dto.js';
 import { EditarPreferenciasDto } from './dto/editar-preferencias.dto.js';
-import { MENSAJE_LOGO_GRANDE, tipoDeImagen } from './logo.js';
 
 const NOMBRE_SUCURSAL_PRINCIPAL = 'Casa central';
 export const LOGO_MAXIMO = 1024 * 1024;
+export const MENSAJE_LOGO_GRANDE = 'El logo no puede pesar más de 1 MB';
 
 const RESUMEN_PLAN = { codigo: true, nombre: true } satisfies Prisma.PlanSelect;
 

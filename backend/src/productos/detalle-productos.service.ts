@@ -48,6 +48,7 @@ export class DetalleProductosService {
         precioCosto: true,
         precioVenta: true,
         alicuotaIva: true,
+        imagen: true,
         activo: true,
         conVariantes: true,
         categoria: { select: DATOS_CATEGORIA },

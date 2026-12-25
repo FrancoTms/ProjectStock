@@ -1,13 +1,23 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
+  Header,
+  HttpCode,
   Param,
   ParseUUIDPipe,
   Patch,
   Post,
+  Put,
   Query,
+  StreamableFile,
+  UploadedFile,
+  UseFilters,
+  UseInterceptors,
 } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
+import { ImagenMuyGrandeFilter } from '../archivos/imagenes.js';
 import { EmpresaActual } from '../auth/empresa-actual.decorator.js';
 import { SesionActual } from '../auth/sesion-actual.decorator.js';
 import type { SesionActiva } from '../auth/sesiones.service.js';
@@ -19,10 +29,19 @@ import { CrearProductoDto } from './dto/crear-producto.dto.js';
 import { EditarProductoDto } from './dto/editar-producto.dto.js';
 import { PaginaDto } from './dto/filtros-de-listado.dto.js';
 import { ListarProductosDto } from './dto/listar-productos.dto.js';
+import { VerImagenDto } from './dto/ver-imagen.dto.js';
 import { EdicionProductosService } from './edicion-productos.service.js';
 import { EstadoProductosService } from './estado-productos.service.js';
+import {
+  IMAGEN_MAXIMA,
+  ImagenProductosService,
+  MENSAJE_IMAGEN_GRANDE,
+} from './imagen-productos.service.js';
 import { ListadoProductosService } from './listado-productos.service.js';
 import { ProductosService } from './productos.service.js';
+
+// Lo que usa de lo que entrega multer.
+type Archivo = { buffer: Buffer };
 
 // Un id que no es UUID responde igual que uno que no existe.
 const idProducto = new ParseUUIDPipe({ errorHttpStatusCode: 404 });
@@ -37,6 +56,7 @@ export class ProductosController {
     private readonly detalle: DetalleProductosService,
     private readonly edicion: EdicionProductosService,
     private readonly estado: EstadoProductosService,
+    private readonly imagenes: ImagenProductosService,
   ) {}
 
   // Con el stock de la sucursal elegida en la barra superior (HU-02-02).
@@ -130,5 +150,50 @@ export class ProductosController {
     @Body() dto: CambiarEstadoProductoDto,
   ) {
     return this.estado.cambiar(negocioId, sesion.usuario.id, id, dto);
+  }
+
+  // Imagen del producto (HU-02-10).
+  @Get(':id/imagen')
+  @Header('Cache-Control', 'private, no-cache')
+  async imagen(
+    @EmpresaActual() negocioId: string,
+    @Param('id', idProducto) id: string,
+    @Query() { tamano }: VerImagenDto,
+  ) {
+    const imagen = await this.imagenes.leer(negocioId, id, tamano);
+    return new StreamableFile(imagen, { type: 'image/webp' });
+  }
+
+  @RequierePermiso('productos.editar')
+  @Put(':id/imagen')
+  @UseInterceptors(
+    FileInterceptor('imagen', {
+      limits: { fileSize: IMAGEN_MAXIMA, files: 1 },
+    }),
+  )
+  @UseFilters(new ImagenMuyGrandeFilter(MENSAJE_IMAGEN_GRANDE))
+  guardarImagen(
+    @EmpresaActual() negocioId: string,
+    @SesionActual() sesion: SesionActiva,
+    @Param('id', idProducto) id: string,
+    @UploadedFile() archivo: Archivo | undefined,
+  ) {
+    return this.imagenes.guardar(
+      negocioId,
+      sesion.usuario.id,
+      id,
+      archivo?.buffer,
+    );
+  }
+
+  @RequierePermiso('productos.editar')
+  @Delete(':id/imagen')
+  @HttpCode(204)
+  quitarImagen(
+    @EmpresaActual() negocioId: string,
+    @SesionActual() sesion: SesionActiva,
+    @Param('id', idProducto) id: string,
+  ) {
+    return this.imagenes.quitar(negocioId, sesion.usuario.id, id);
   }
 }
