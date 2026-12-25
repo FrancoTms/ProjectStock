@@ -13,6 +13,7 @@ import { SesionActual } from '../auth/sesion-actual.decorator.js';
 import type { SesionActiva } from '../auth/sesiones.service.js';
 import { RequierePermiso } from '../permisos/requiere-permiso.decorator.js';
 import { DetalleProductosService } from './detalle-productos.service.js';
+import { BuscarCodigoDto } from './dto/buscar-codigo.dto.js';
 import { CambiarEstadoProductoDto } from './dto/cambiar-estado-producto.dto.js';
 import { CrearProductoDto } from './dto/crear-producto.dto.js';
 import { EditarProductoDto } from './dto/editar-producto.dto.js';
@@ -46,6 +47,16 @@ export class ProductosController {
     @Query() filtros: ListarProductosDto,
   ) {
     return this.listado.listar(negocioId, sesion.usuario.id, filtros);
+  }
+
+  // El que coincide exactamente con lo que se escaneó, también si está inactivo
+  // (HU-02-20). Va antes de ':id'.
+  @Get('por-codigo')
+  porCodigo(
+    @EmpresaActual() negocioId: string,
+    @Query() { codigo }: BuscarCodigoDto,
+  ) {
+    return this.listado.porCodigo(negocioId, codigo);
   }
 
   @RequierePermiso('productos.editar')

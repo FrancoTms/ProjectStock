@@ -15,7 +15,11 @@ import { FiltrosDeListadoDto } from '../productos/dto/filtros-de-listado.dto.js'
 import { AjusteStockService } from './ajuste-stock.service.js';
 import { CargaInicialService } from './carga-inicial.service.js';
 import { ConsultaStockService } from './consulta-stock.service.js';
-import { AjustarStockDto } from './dto/ajustar-stock.dto.js';
+import {
+  AjustarStockDto,
+  AjustarVariosDto,
+  ProductoPorCodigoDto,
+} from './dto/ajustar-stock.dto.js';
 import {
   CargarStockInicialDto,
   ListarCargaInicialDto,
@@ -101,5 +105,29 @@ export class StockController {
     @Body() dto: AjustarStockDto,
   ) {
     return this.ajustes.ajustar(negocioId, sesion.usuario.id, dto);
+  }
+
+  // El producto que se escaneó, con lo que hay en esa sucursal (HU-02-20). También
+  // les sirve a las transferencias y a los recuentos.
+  @RequierePermiso('stock.ajustar')
+  @Get('por-codigo')
+  porCodigo(
+    @EmpresaActual() negocioId: string,
+    @SesionActual() sesion: SesionActiva,
+    @Query() dto: ProductoPorCodigoDto,
+  ) {
+    return this.ajustes.porCodigo(negocioId, sesion.usuario.id, dto);
+  }
+
+  // Varios productos con la misma operación y el mismo motivo: todos o ninguno.
+  @RequierePermiso('stock.ajustar')
+  @HttpCode(200)
+  @Post('ajustes/varios')
+  ajustarVarios(
+    @EmpresaActual() negocioId: string,
+    @SesionActual() sesion: SesionActiva,
+    @Body() dto: AjustarVariosDto,
+  ) {
+    return this.ajustes.ajustarVarios(negocioId, sesion.usuario.id, dto);
   }
 }

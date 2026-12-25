@@ -422,4 +422,64 @@ describe('Listado de productos (e2e)', () => {
     const res = await pedir(filtros).expect(400);
     expect(res.body.message.join()).toContain(mensaje);
   });
+
+  // Lo que se escanea en el buscador (HU-02-20).
+  describe('por código', () => {
+    const escanear = (codigo: unknown, token = dueno) =>
+      servidor()
+        .get('/api/productos/por-codigo')
+        .query({ codigo })
+        .set('Authorization', `Bearer ${token}`);
+
+    it('encuentra el que coincide exactamente, no los parecidos', async () => {
+      const yerba = await crear('Yerba', { codigosBarras: ['779', '779A'] });
+      await crear('Yerba grande', { codigosBarras: ['7790'] });
+      expect((await escanear('779').expect(200)).body).toEqual({
+        id: yerba.id,
+      });
+      expect((await escanear(' 779a ').expect(200)).body.id).toBe(yerba.id);
+      const nada = await escanear('77').expect(404);
+      expect(nada.body).toMatchObject({
+        codigo: 'CODIGO_SIN_PRODUCTO',
+        message: 'Ningún producto tiene el código 77',
+      });
+    });
+
+    it('con el de una variante, lleva al producto que la agrupa', async () => {
+      const remera = await crear('Remera', REMERA);
+      expect((await escanear('7790002')).body.id).toBe(remera.id);
+      expect((await escanear('REM-ROJA')).body.id).toBe(remera.id);
+    });
+
+    it('si ningún código coincide, busca por SKU', async () => {
+      const yerba = await crear('Yerba', { sku: 'YER' });
+      expect((await escanear('YER')).body.id).toBe(yerba.id);
+      const te = await crear('Té', { codigosBarras: ['YER'] });
+      expect((await escanear('YER')).body.id).toBe(te.id);
+    });
+
+    it('entre uno inactivo y uno activo, va el activo', async () => {
+      const viejo = await crear('Viejo', { codigosBarras: ['ABC1'] });
+      await prisma.producto.update({
+        where: { id: viejo.id },
+        data: { activo: false },
+      });
+      expect((await escanear('ABC1')).body.id).toBe(viejo.id);
+      const nuevo = await crear('Nuevo', { codigosBarras: ['ABC1'] });
+      await prisma.producto.update({
+        where: { id: viejo.id },
+        data: { descripcion: 'Modificado después' },
+      });
+      expect((await escanear('ABC1')).body.id).toBe(nuevo.id);
+    });
+
+    it('no busca en otras empresas ni acepta un código vacío', async () => {
+      await crear('Yerba', { codigosBarras: ['779'] });
+      const otro = await registrar('otro');
+      await crearEmpresa(otro, 'Kiosco');
+      await escanear('779', otro).expect(404);
+      await escanear('  ').expect(400);
+      await escanear(undefined).expect(400);
+    });
+  });
 });
