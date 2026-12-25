@@ -131,6 +131,13 @@ Agrupan los productos en dos niveles como máximo: categoría y subcategoría (H
 - Al filtrar por una categoría principal, incluí también los productos de sus subcategorías
 - Todo lo que asigne o cambie categorías va dentro de `conCupo()`: así no se repite un nombre ni se usa una que se está eliminando. Para validar la elegida, `buscarCategoria()` (`backend/src/categorias/categorias.ts`)
 
+## Marcas
+Cada empresa tiene las suyas (HU-02-07):
+- No hay un alta aparte: el producto lleva el nombre en `marca` y, si no existe, `elegirMarca()` (`backend/src/marcas/marcas.ts`) la crea en la misma transacción. Todo lo que asigne marcas (como la importación) tiene que usarla, dentro de `conCupo()`
+- No se repiten, sin distinguir mayúsculas ni tildes: lo controla también la base
+- Igual que la categoría, va solo en el producto. En las variantes queda en `null`: vale la del producto que las agrupa
+- Las corrige y las elimina quien tiene el permiso `productos.editar`. Con productos, aunque estén inactivos, no se puede eliminar
+
 ## Avisos
 La campana de la barra superior muestra los avisos del sistema. Para avisar algo desde un módulo:
 - Agregá el tipo en `backend/src/avisos/tipos.ts`, con el nombre y la descripción que se ven en las preferencias, el permiso que hace falta para recibirlo y la pantalla que abre. No lleva migración

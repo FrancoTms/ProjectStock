@@ -1,6 +1,7 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { DATOS_CATEGORIA } from '../categorias/categorias.js';
 import { Prisma } from '../generated/prisma/client.js';
+import { DATOS_MARCA } from '../marcas/marcas.js';
 import { PermisosService } from '../permisos/permisos.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { A_REPONER, type Nivel, nivelDe } from '../stock/niveles.js';
@@ -50,6 +51,7 @@ export class DetalleProductosService {
         activo: true,
         conVariantes: true,
         categoria: { select: DATOS_CATEGORIA },
+        marca: { select: DATOS_MARCA },
         codigosBarras: CODIGOS,
         variantes: {
           orderBy: { ordenVariante: 'asc' },

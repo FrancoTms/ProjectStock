@@ -12,6 +12,7 @@ import {
 } from 'class-validator';
 import { SiTieneValor, vacioANull } from '../../auth/dto/opcionales.js';
 import { recortar } from '../../auth/dto/recortar.js';
+import { MarcaOpcional } from '../../marcas/dto/marca.dto.js';
 import type { UnidadMedida } from '../../generated/prisma/client.js';
 import { UNIDADES } from '../unidades.js';
 import { CodigosBarrasOpcionales, Importe, SkuOpcional } from './campos.js';
@@ -54,6 +55,10 @@ export class DatosProductoDto {
   @SiTieneValor()
   @IsUUID(undefined, { message: 'Elegí una categoría de la lista' })
   categoriaId?: string | null;
+
+  // El nombre: si todavía no existe, se crea al guardar (HU-02-07).
+  @MarcaOpcional()
+  marca?: string | null;
 
   // Con IVA incluido, como el precio. Solo con el permiso costos.ver.
   @SiTieneValor()

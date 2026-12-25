@@ -1,4 +1,4 @@
-import { IsIn } from 'class-validator';
+import { IsIn, IsUUID } from 'class-validator';
 import { Filtro, FiltrosDeListadoDto } from './filtros-de-listado.dto.js';
 
 const ESTADOS = ['activos', 'inactivos', 'todos'] as const;
@@ -10,6 +10,10 @@ const DIRECCIONES = ['asc', 'desc'] as const;
 export type Orden = (typeof ORDENES)[number];
 
 export class ListarProductosDto extends FiltrosDeListadoDto {
+  @Filtro()
+  @IsUUID(undefined, { message: 'La marca no es válida' })
+  marca?: string | null;
+
   // Sin indicar, solo los activos.
   @Filtro()
   @IsIn(ESTADOS, { message: 'El estado no es válido' })
