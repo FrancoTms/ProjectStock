@@ -14,6 +14,7 @@ import {
   ShoppingCart,
   Store,
   Tags,
+  TriangleAlert,
   Truck,
   Users,
   Wallet,
@@ -58,6 +59,12 @@ export const MENU: SeccionMenu[] = [
         titulo: 'Inventario',
         ruta: '/stock',
         icono: Boxes,
+        permisos: ['stock.ver'],
+      },
+      {
+        titulo: 'Stock crítico',
+        ruta: '/stock/critico',
+        icono: TriangleAlert,
         permisos: ['stock.ver'],
       },
       {

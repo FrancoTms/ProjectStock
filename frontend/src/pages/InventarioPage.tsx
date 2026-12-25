@@ -2,6 +2,7 @@ import { ChevronDown, ChevronRight, ClipboardList, Diff, Pencil, Plus } from 'lu
 import { Fragment, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { AjusteStock } from '@/components/AjusteStock'
+import { CeldasStock } from '@/components/CeldasStock'
 import { ConPermiso } from '@/components/ConPermiso'
 import { LimitesStock, type ProductoElegido } from '@/components/LimitesStock'
 import { Buscador, FiltroCategoria, Paginas, Vacio } from '@/components/Listado'
@@ -11,18 +12,15 @@ import { Label } from '@/components/ui/label'
 import { nombreCompleto } from '@/lib/categorias'
 import { ESTILO_SELECT } from '@/lib/estilos'
 import { mensajeDeError, usePermisos } from '@/lib/permisos'
-import { formatearCantidad, type UnidadMedida } from '@/lib/productos'
+import { formatearCantidad } from '@/lib/productos'
 import {
   aDireccionStock,
   CODIGOS_NIVEL,
   conVariante,
-  EN_NEGATIVO,
   type FiltrosStock,
   leerFiltrosStock,
-  type Nivel,
   NIVELES,
   type ProductoEnStock,
-  type StockDeSucursal,
   useStock,
 } from '@/lib/stock'
 import { useSucursalActiva } from '@/lib/sucursales'
@@ -36,71 +34,6 @@ type Sucursal = { id: string; nombre: string }
 type Actuales = Pick<ProductoEnStock, 'cantidad' | 'minimo' | 'maximo'>
 // advertencia: se guardó, pero hay algo para revisar.
 type Aviso = { texto: string; advertencia?: boolean }
-
-function EstadoStock({ cantidad, nivel }: { cantidad: string; nivel: Nivel }) {
-  const { nombre, estilo } = Number(cantidad) < 0 ? EN_NEGATIVO : NIVELES[nivel]
-  return (
-    <span
-      className={`inline-block rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap ${estilo}`}
-    >
-      {nombre}
-    </span>
-  )
-}
-
-// Cantidad, mínimo, máximo y estado. En pantallas chicas los límites van debajo de la
-// cantidad.
-function CeldasStock({
-  stock: { cantidad, minimo, maximo, reponer, nivel },
-  unidad,
-  alto,
-  conReponer = true,
-}: {
-  stock: Omit<StockDeSucursal, 'id' | 'nombre'>
-  unidad: UnidadMedida
-  alto: string
-  // En un total de varias no va: cada una repone lo suyo.
-  conReponer?: boolean
-}) {
-  const limites = [
-    { nombre: 'mínimo', valor: minimo },
-    { nombre: 'máximo', valor: maximo },
-  ].map(({ nombre, valor }) => ({
-    nombre,
-    texto: valor === null ? null : formatearCantidad(valor, unidad),
-  }))
-  return (
-    <>
-      <td className={`${alto} pr-4 text-right tabular-nums`}>
-        {formatearCantidad(cantidad, unidad)}
-        {limites.map(
-          ({ nombre, texto }) =>
-            texto && (
-              <span key={nombre} className="block text-xs text-muted-foreground sm:hidden">
-                {nombre} {texto}
-              </span>
-            ),
-        )}
-      </td>
-      {limites.map(({ nombre, texto }) => (
-        <td
-          key={nombre}
-          className={`hidden ${alto} pr-4 text-right tabular-nums sm:table-cell`}
-        >
-          {texto ?? <span className="text-muted-foreground">—</span>}
-        </td>
-      ))}
-      <td className={alto}>
-        <EstadoStock cantidad={cantidad} nivel={nivel} />
-        {conReponer && reponer !== null && (
-          <span className="mt-0.5 block text-xs text-muted-foreground">
-            Reponer {formatearCantidad(reponer, unidad)}
-          </span>
-        )}
-      </td>
-    </>
-  )
-}
 
 // Para ajustar el stock de un producto en una sucursal, o su mínimo y su máximo.
 type Edicion = {

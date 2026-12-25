@@ -1,0 +1,67 @@
+import { formatearCantidad, type UnidadMedida } from '@/lib/productos'
+import { EN_NEGATIVO, type Nivel, NIVELES, type StockDeSucursal } from '@/lib/stock'
+
+function EstadoStock({ cantidad, nivel }: { cantidad: string; nivel: Nivel }) {
+  const { nombre, estilo } = Number(cantidad) < 0 ? EN_NEGATIVO : NIVELES[nivel]
+  return (
+    <span
+      className={`inline-block rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap ${estilo}`}
+    >
+      {nombre}
+    </span>
+  )
+}
+
+// Cantidad, mínimo, máximo y estado. En pantallas chicas los límites van debajo de la
+// cantidad.
+export function CeldasStock({
+  stock: { cantidad, minimo, maximo, reponer, nivel },
+  unidad,
+  alto,
+  conReponer = true,
+}: {
+  stock: Omit<StockDeSucursal, 'id' | 'nombre'>
+  unidad: UnidadMedida
+  alto: string
+  // En un total de varias no va: cada una repone lo suyo.
+  conReponer?: boolean
+}) {
+  const limites = [
+    { nombre: 'mínimo', valor: minimo },
+    { nombre: 'máximo', valor: maximo },
+  ].map(({ nombre, valor }) => ({
+    nombre,
+    texto: valor === null ? null : formatearCantidad(valor, unidad),
+  }))
+  return (
+    <>
+      <td className={`${alto} pr-4 text-right tabular-nums`}>
+        {formatearCantidad(cantidad, unidad)}
+        {limites.map(
+          ({ nombre, texto }) =>
+            texto && (
+              <span key={nombre} className="block text-xs text-muted-foreground sm:hidden">
+                {nombre} {texto}
+              </span>
+            ),
+        )}
+      </td>
+      {limites.map(({ nombre, texto }) => (
+        <td
+          key={nombre}
+          className={`hidden ${alto} pr-4 text-right tabular-nums sm:table-cell`}
+        >
+          {texto ?? <span className="text-muted-foreground">—</span>}
+        </td>
+      ))}
+      <td className={alto}>
+        <EstadoStock cantidad={cantidad} nivel={nivel} />
+        {conReponer && reponer !== null && (
+          <span className="mt-0.5 block text-xs text-muted-foreground">
+            Reponer {formatearCantidad(reponer, unidad)}
+          </span>
+        )}
+      </td>
+    </>
+  )
+}
