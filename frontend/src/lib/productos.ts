@@ -205,7 +205,7 @@ export type FiltrosProductos = {
   pagina: number
 }
 
-const leerId = (params: URLSearchParams, campo: string) =>
+export const leerId = (params: URLSearchParams, campo: string) =>
   /^[\da-f-]{36}$/i.exec(params.get(campo) ?? '')?.[0] ?? ''
 
 // Los que también tiene el inventario. Lo que no es válido se ignora.

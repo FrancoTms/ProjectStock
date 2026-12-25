@@ -1,0 +1,260 @@
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { crearExcel } from '../archivos/excel.js';
+import {
+  AUTOR_COMPARTIDO,
+  nombreCompleto,
+} from '../auditoria/registrar-actividad.js';
+import {
+  type MotivoMovimiento,
+  Prisma,
+  type TipoMovimiento,
+  type UnidadMedida,
+} from '../generated/prisma/client.js';
+import { finDelDia, sumarDias } from '../planes/vencimiento.js';
+import { PrismaService } from '../prisma/prisma.service.js';
+import { coincide, POR_PAGINA } from '../productos/busqueda.js';
+import { conVariante } from '../productos/variantes.js';
+import { AccesoSucursalesService } from '../sucursales/acceso-sucursales.service.js';
+import type { FiltrosHistorialDto } from './dto/filtros-historial.dto.js';
+
+// Más que esto no se arma en un pedido: se pide acotar las fechas.
+const MAXIMO_EXCEL = 20_000;
+
+// Los mismos textos que frontend/src/lib/stock.ts.
+const TIPOS: Record<TipoMovimiento, string> = {
+  CARGA_INICIAL: 'Carga inicial',
+  AJUSTE: 'Ajuste',
+};
+const MOTIVOS: Record<MotivoMovimiento, string> = {
+  ERROR_DE_CARGA: 'Error de carga',
+  DIFERENCIA_DE_RECUENTO: 'Diferencia de recuento',
+  DEVOLUCION: 'Devolución',
+  OTRO: 'Otro',
+};
+const UNIDADES: Record<UnidadMedida, string> = {
+  UNIDAD: 'unidad',
+  KG: 'kg',
+  G: 'g',
+  LITRO: 'l',
+  ML: 'ml',
+  METRO: 'm',
+};
+
+type Fila = {
+  id: string;
+  creadoEn: Date;
+  tipo: TipoMovimiento;
+  cantidad: Prisma.Decimal;
+  stockResultante: Prisma.Decimal;
+  motivo: MotivoMovimiento | null;
+  observacion: string | null;
+  autor: string;
+  sucursal: string;
+  // El que se abre: en una variante, el que la agrupa.
+  productoId: string;
+  nombre: string;
+  variante: string | null;
+  sku: string;
+  unidadMedida: UnidadMedida;
+};
+
+// Historial de movimientos (HU-02-29). No hay forma de editarlos ni de borrarlos: se
+// escriben solo con registrarMovimientos().
+@Injectable()
+export class HistorialStockService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly acceso: AccesoSucursalesService,
+  ) {}
+
+  // Del más nuevo al más viejo.
+  async listar(
+    negocioId: string,
+    usuarioId: string,
+    filtros: FiltrosHistorialDto,
+  ) {
+    const { donde, producto } = await this.filtrar(
+      negocioId,
+      usuarioId,
+      filtros,
+    );
+    const total = await this.contar(negocioId, donde);
+    const paginas = Math.max(1, Math.ceil(total / POR_PAGINA));
+    // Si quedaron menos páginas que la pedida, se muestra la última.
+    const pagina = Math.min(filtros.pagina ?? 1, paginas);
+    const filas = total
+      ? await this.leer(negocioId, donde, POR_PAGINA, (pagina - 1) * POR_PAGINA)
+      : [];
+    return {
+      movimientos: filas.map(
+        ({ productoId, nombre, variante, sku, unidadMedida, ...datos }) => ({
+          ...datos,
+          producto: { id: productoId, nombre, variante, sku, unidadMedida },
+        }),
+      ),
+      total,
+      pagina,
+      paginas,
+      // El del filtro, para mostrar cuál es. null = no se eligió uno.
+      producto,
+    };
+  }
+
+  // Un Excel con todos los que coinciden, en el mismo orden.
+  async exportar(
+    negocioId: string,
+    usuarioId: string,
+    filtros: FiltrosHistorialDto,
+  ) {
+    const { donde, zonaHoraria } = await this.filtrar(
+      negocioId,
+      usuarioId,
+      filtros,
+    );
+    if ((await this.contar(negocioId, donde)) > MAXIMO_EXCEL) {
+      throw new BadRequestException(
+        `Son más de ${MAXIMO_EXCEL.toLocaleString('es-AR')} movimientos: elegí un rango de fechas más corto para exportarlos`,
+      );
+    }
+    const filas = await this.leer(negocioId, donde, MAXIMO_EXCEL);
+    return crearExcel(
+      'Movimientos',
+      zonaHoraria,
+      [
+        { titulo: 'Fecha', ancho: 17, valor: (m) => m.creadoEn },
+        { titulo: 'Producto', ancho: 36, valor: conVariante },
+        { titulo: 'SKU', ancho: 18, valor: (m) => m.sku },
+        { titulo: 'Sucursal', ancho: 20, valor: (m) => m.sucursal },
+        { titulo: 'Tipo', ancho: 14, valor: (m) => TIPOS[m.tipo] },
+        { titulo: 'Cantidad', ancho: 11, valor: (m) => Number(m.cantidad) },
+        {
+          titulo: 'Stock resultante',
+          ancho: 16,
+          valor: (m) => Number(m.stockResultante),
+        },
+        { titulo: 'Unidad', ancho: 9, valor: (m) => UNIDADES[m.unidadMedida] },
+        {
+          titulo: 'Motivo',
+          ancho: 23,
+          valor: (m) => m.motivo && MOTIVOS[m.motivo],
+        },
+        { titulo: 'Observación', ancho: 40, valor: (m) => m.observacion },
+        { titulo: 'Usuario', ancho: 24, valor: (m) => m.autor },
+      ],
+      filas,
+    );
+  }
+
+  // Solo quienes tienen algún movimiento en sus sucursales: puede no tener permiso
+  // para ver a los demás.
+  async usuarios(negocioId: string, usuarioId: string) {
+    const sucursales = await this.acceso.disponibles(usuarioId);
+    const usuarios = await this.prisma.deEmpresa(negocioId).usuario.findMany({
+      where: {
+        movimientosStock: {
+          some: { sucursalId: { in: sucursales.map((s) => s.id) } },
+        },
+      },
+      orderBy: [{ nombre: 'asc' }, { apellido: 'asc' }],
+      select: { id: true, nombre: true, apellido: true, esCompartida: true },
+    });
+    return usuarios.map((usuario) => ({
+      id: usuario.id,
+      nombre: usuario.esCompartida ? AUTOR_COMPARTIDO : nombreCompleto(usuario),
+    }));
+  }
+
+  private async filtrar(
+    negocioId: string,
+    usuarioId: string,
+    filtros: FiltrosHistorialDto,
+  ) {
+    const { buscar, sucursal, tipo, usuario, desde, hasta } = filtros;
+    const db = this.prisma.deEmpresa(negocioId);
+    if (sucursal) await this.acceso.exigir(usuarioId, sucursal);
+    const sucursales = sucursal
+      ? [sucursal]
+      : await this.acceso.paraConsultar(usuarioId);
+    const { zonaHoraria } = await db.negocio.findFirstOrThrow({
+      select: { zonaHoraria: true },
+    });
+    const producto = filtros.producto
+      ? await db.producto.findFirst({
+          where: { id: filtros.producto },
+          select: { id: true, nombre: true, variante: true },
+        })
+      : null;
+    if (filtros.producto && !producto) {
+      throw new NotFoundException('No encontrado');
+    }
+
+    const condiciones = [
+      Prisma.sql`m.negocio_id = ${negocioId}`,
+      // '' = en ninguna: todavía no le asignaron sucursales.
+      Prisma.sql`m.sucursal_id IN (${Prisma.join(sucursales.length ? sucursales : [''])})`,
+    ];
+    if (producto) {
+      condiciones.push(Prisma.sql`m.producto_id IN (
+        SELECT v.id FROM productos v
+        WHERE v.negocio_id = ${negocioId}
+          AND (v.id = ${producto.id} OR v.producto_padre_id = ${producto.id}))`);
+    }
+    if (buscar) {
+      // Por el SKU del producto que las agrupa aparecen todas sus variantes.
+      condiciones.push(Prisma.sql`m.producto_id IN (
+        SELECT v.id FROM productos v
+        JOIN productos p ON p.id = COALESCE(v.producto_padre_id, v.id)
+        WHERE v.negocio_id = ${negocioId}
+          AND ((${coincide(buscar, 'v')}) OR (${coincide(buscar, 'p')})))`);
+    }
+    if (tipo) condiciones.push(Prisma.sql`m.tipo = ${tipo}`);
+    if (usuario) condiciones.push(Prisma.sql`m.usuario_id = ${usuario}`);
+    // Los días son los de la empresa, completos.
+    if (desde) {
+      const anterior = finDelDia(sumarDias(desde, -1), zonaHoraria);
+      condiciones.push(Prisma.sql`m.creado_en > ${anterior}`);
+    }
+    if (hasta) {
+      condiciones.push(
+        Prisma.sql`m.creado_en <= ${finDelDia(hasta, zonaHoraria)}`,
+      );
+    }
+    return { donde: Prisma.join(condiciones, ' AND '), producto, zonaHoraria };
+  }
+
+  private async contar(negocioId: string, donde: Prisma.Sql) {
+    const [{ cuantos }] = await this.prisma
+      .deEmpresa(negocioId)
+      .$queryRaw<{ cuantos: bigint }[]>(
+        Prisma.sql`SELECT COUNT(*) AS cuantos FROM movimientos_stock m WHERE ${donde}`,
+      );
+    return Number(cuantos);
+  }
+
+  private leer(
+    negocioId: string,
+    donde: Prisma.Sql,
+    cuantos: number,
+    desde = 0,
+  ) {
+    // Primero se eligen los de la página y recién después se buscan sus datos.
+    return this.prisma.deEmpresa(negocioId).$queryRaw<Fila[]>(Prisma.sql`
+      SELECT m.id, m.creado_en AS creadoEn, m.tipo, m.cantidad,
+        m.stock_resultante AS stockResultante, m.motivo, m.observacion, m.autor,
+        s.nombre AS sucursal, COALESCE(v.producto_padre_id, v.id) AS productoId,
+        v.nombre, v.variante, v.sku, v.unidad_medida AS unidadMedida
+      FROM (
+        SELECT m.* FROM movimientos_stock m
+        WHERE ${donde}
+        ORDER BY m.creado_en DESC, m.id DESC
+        LIMIT ${cuantos} OFFSET ${desde}
+      ) m
+      JOIN productos v ON v.id = m.producto_id
+      JOIN sucursales s ON s.id = m.sucursal_id
+      ORDER BY m.creado_en DESC, m.id DESC`);
+  }
+}

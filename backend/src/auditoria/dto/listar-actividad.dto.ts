@@ -8,7 +8,7 @@ import { ACCIONES, MODULOS, type Accion, type Modulo } from '../acciones.js';
 const Filtro = () => applyDecorators(Transform(vacioANull), IsOptional());
 
 // Un día sin hora, en la zona horaria de la empresa: "2027-01-31".
-const Dia = () => {
+export const Dia = () => {
   const message = 'La fecha no es válida';
   return applyDecorators(
     Filtro(),

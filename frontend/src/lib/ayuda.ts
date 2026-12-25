@@ -140,6 +140,13 @@ export const PREGUNTAS: Pregunta[] = [
     permisos: ['stock.ver', 'stock.ajustar'],
   },
   {
+    pregunta: '¿Cómo sé por qué un producto tiene esa cantidad?',
+    respuesta:
+      'Desde Movimientos ves todas las entradas y salidas: cuándo fue, qué producto, cuánto se movió, cuánto quedó, el motivo y quién lo hizo. Podés filtrar por producto, sucursal, tipo, usuario y fechas, y descargar el resultado en Excel. No se pueden editar ni eliminar: un error se corrige con un ajuste.',
+    enlace: { texto: 'Ir a Movimientos', ruta: '/stock/movimientos' },
+    permisos: ['stock.ver'],
+  },
+  {
     pregunta: '¿Cómo defino el stock mínimo y máximo?',
     respuesta:
       'Desde Inventario, con el lápiz de cada producto. Para usar los mismos valores en varios, marcalos y tocá "Definir mínimo y máximo". El mínimo marca cuándo reponer y el máximo, hasta cuánto. Son propios de cada sucursal y de cada talle o color.',

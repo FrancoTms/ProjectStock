@@ -75,15 +75,17 @@ export function Buscador({
   )
 }
 
-function FiltroLista({
+export function FiltroLista({
   id,
   titulo,
+  todas = 'Todas',
   elegida,
   opciones,
   onElegir,
 }: {
   id: string
   titulo: string
+  todas?: string
   // El id; "" = todas.
   elegida: string
   // undefined = todavía no se cargaron.
@@ -100,7 +102,7 @@ function FiltroLista({
         value={elegida}
         onChange={(e) => onElegir(e.target.value)}
       >
-        <option value="">Todas</option>
+        <option value="">{todas}</option>
         {/* La dirección puede traer una que ya se eliminó. */}
         {elegida && !opciones?.some((opcion) => opcion.id === elegida) && (
           <option value={elegida}>{opciones ? 'Ya no existe' : 'Cargando…'}</option>
@@ -156,9 +158,14 @@ export function FiltroMarca({
 
 export function Paginas({
   lista: { pagina, paginas, total },
+  uno = 'producto',
+  varios = 'productos',
   onIr,
 }: {
   lista: { pagina: number; paginas: number; total: number }
+  // Cómo se llama lo que se lista.
+  uno?: string
+  varios?: string
   onIr: (pagina: number) => void
 }) {
   const ir = (nueva: number) => {
@@ -168,7 +175,7 @@ export function Paginas({
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
       <p role="status" className="text-muted-foreground">
-        {total} {total === 1 ? 'producto' : 'productos'}
+        {total} {total === 1 ? uno : varios}
         {paginas > 1 && ` · Página ${pagina} de ${paginas}`}
       </p>
       {paginas > 1 && (

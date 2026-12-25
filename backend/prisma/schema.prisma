@@ -648,6 +648,7 @@ model MovimientoStock {
   sucursal Sucursal @relation(fields: [sucursalId, negocioId], references: [id, negocioId], onDelete: Cascade)
   usuario  Usuario? @relation(fields: [usuarioId], references: [id], onDelete: SetNull)
 
+  @@index([negocioId, creadoEn]) // el historial de la empresa, por fecha
   @@index([negocioId, productoId, creadoEn])
   @@index([productoId, sucursalId])
   @@index([usuarioId])

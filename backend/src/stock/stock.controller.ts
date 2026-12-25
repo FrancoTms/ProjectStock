@@ -6,10 +6,12 @@ import {
   Post,
   Put,
   Query,
+  StreamableFile,
 } from '@nestjs/common';
 import { EmpresaActual } from '../auth/empresa-actual.decorator.js';
 import { SesionActual } from '../auth/sesion-actual.decorator.js';
 import type { SesionActiva } from '../auth/sesiones.service.js';
+import { TIPO_EXCEL } from '../archivos/excel.js';
 import { RequierePermiso } from '../permisos/requiere-permiso.decorator.js';
 import { FiltrosDeListadoDto } from '../productos/dto/filtros-de-listado.dto.js';
 import { AjusteStockService } from './ajuste-stock.service.js';
@@ -26,6 +28,8 @@ import {
 } from './dto/carga-inicial.dto.js';
 import { ConsultarStockDto } from './dto/consultar-stock.dto.js';
 import { DefinirLimitesDto } from './dto/definir-limites.dto.js';
+import { FiltrosHistorialDto } from './dto/filtros-historial.dto.js';
+import { HistorialStockService } from './historial-stock.service.js';
 import { LimitesStockService } from './limites-stock.service.js';
 
 @RequierePermiso('stock.ver')
@@ -36,6 +40,7 @@ export class StockController {
     private readonly limites: LimitesStockService,
     private readonly inicial: CargaInicialService,
     private readonly ajustes: AjusteStockService,
+    private readonly historial: HistorialStockService,
   ) {}
 
   // El de la sucursal elegida en la barra superior o, con "todas", el total y el
@@ -57,6 +62,44 @@ export class StockController {
     @Query() filtros: FiltrosDeListadoDto,
   ) {
     return this.consulta.critico(negocioId, sesion.usuario.id, filtros);
+  }
+
+  // Todas las entradas y salidas en esas mismas sucursales, primero las últimas
+  // (HU-02-29). Solo lectura, a propósito.
+  @Get('movimientos')
+  movimientos(
+    @EmpresaActual() negocioId: string,
+    @SesionActual() sesion: SesionActiva,
+    @Query() filtros: FiltrosHistorialDto,
+  ) {
+    return this.historial.listar(negocioId, sesion.usuario.id, filtros);
+  }
+
+  // Quiénes movieron stock, para elegir en el filtro.
+  @Get('movimientos/usuarios')
+  usuariosConMovimientos(
+    @EmpresaActual() negocioId: string,
+    @SesionActual() sesion: SesionActiva,
+  ) {
+    return this.historial.usuarios(negocioId, sesion.usuario.id);
+  }
+
+  // Los que coinciden con los filtros, no solo los de una página.
+  @Get('movimientos/excel')
+  async exportarMovimientos(
+    @EmpresaActual() negocioId: string,
+    @SesionActual() sesion: SesionActiva,
+    @Query() filtros: FiltrosHistorialDto,
+  ) {
+    const archivo = await this.historial.exportar(
+      negocioId,
+      sesion.usuario.id,
+      filtros,
+    );
+    return new StreamableFile(archivo, {
+      type: TIPO_EXCEL,
+      disposition: 'attachment; filename="movimientos.xlsx"',
+    });
   }
 
   // Mínimo y máximo, en uno o varios productos y sucursales (HU-02-35).

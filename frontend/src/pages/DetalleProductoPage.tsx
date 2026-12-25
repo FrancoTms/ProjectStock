@@ -434,6 +434,11 @@ function Movimientos({
             >
               {completo ? 'Ver solo los últimos' : `Ver historial completo (${data.total})`}
             </Button>
+            {completo && (
+              <Button variant="outline" size="sm" asChild>
+                <Link to={`/stock/movimientos?producto=${id}`}>Filtrar o exportar</Link>
+              </Button>
+            )}
             {completo && data.paginas > 1 && (
               <nav aria-label="Páginas del historial" className="ml-auto flex items-center gap-2">
                 <span role="status" className="text-muted-foreground">
