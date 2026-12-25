@@ -26,6 +26,14 @@ export const MOTIVOS = {
 
 export type Motivo = keyof typeof MOTIVOS
 
+// Los mismos que el backend (TipoMovimiento).
+export const TIPOS_MOVIMIENTO = {
+  CARGA_INICIAL: 'Carga inicial',
+  AJUSTE: 'Ajuste',
+} as const
+
+export type TipoMovimiento = keyof typeof TIPOS_MOVIMIENTO
+
 export const CODIGOS_NIVEL = Object.keys(NIVELES) as Nivel[]
 
 type Cantidades = {

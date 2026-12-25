@@ -164,7 +164,13 @@ function Fila({
     <>
       <tr className="border-t align-top">
         <td className="py-3 pr-4">
-          <span className="font-medium wrap-anywhere">{producto.nombre}</span>
+          <Link
+            to={`/productos/${producto.id}`}
+            state={{ listado: search }}
+            className="rounded-sm font-medium wrap-anywhere outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
+          >
+            {producto.nombre}
+          </Link>
           <span className="block text-xs wrap-anywhere text-muted-foreground sm:hidden">
             {producto.sku}
             {!producto.activo && ' · Inactivo'}

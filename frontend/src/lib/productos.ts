@@ -274,7 +274,7 @@ export function useCambiarEstado(onCambiado: (producto: EstadoCambiado) => void)
 
 export type CambioEstado = ReturnType<typeof useCambiarEstado>
 
-// Lo que deja la edición para confirmar en el listado.
+// Lo que deja la edición para confirmar en el listado o en el detalle.
 export type EstadoListado = { guardado?: string } | null
 
 // Para volver al listado como estaba. Quien enlaza desde ahí pasa
@@ -282,4 +282,16 @@ export type EstadoListado = { guardado?: string } | null
 export function useRutaListado() {
   const { state } = useLocation() as { state: { listado?: string } | null }
   return `/productos${state?.listado ?? ''}`
+}
+
+// Adónde se vuelve después de editar: al detalle, si se abrió desde ahí
+// (state={{ listado, desdeDetalle: true }}), o al listado.
+export function useVueltaDeEdicion(id: string) {
+  const { state } = useLocation() as {
+    state: { listado?: string; desdeDetalle?: boolean } | null
+  }
+  const listado = useRutaListado()
+  return state?.desdeDetalle
+    ? { ruta: `/productos/${id}`, titulo: 'Volver al producto', state: { listado: state.listado } }
+    : { ruta: listado, titulo: 'Productos', state: {} }
 }
