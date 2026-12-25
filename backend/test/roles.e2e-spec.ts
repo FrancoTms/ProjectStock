@@ -4,7 +4,11 @@ import request from 'supertest';
 import { App } from 'supertest/types.js';
 import { AppModule } from './../src/app.module.js';
 import { CorreoService } from './../src/correo/correo.service.js';
-import { TODOS_LOS_PERMISOS } from './../src/permisos/catalogo.js';
+import {
+  permisoIncompleto,
+  ROLES_DE_SISTEMA,
+  TODOS_LOS_PERMISOS,
+} from './../src/permisos/catalogo.js';
 import { cargarPlanes } from './../src/planes/cargar-planes.js';
 import { PrismaService } from './../src/prisma/prisma.service.js';
 import { borrarEmpresas } from './borrar-empresas.js';
@@ -240,6 +244,57 @@ describe('Roles personalizados (e2e)', () => {
     });
   });
 
+  // HU-02-46: uno solo no serviría, porque las pantallas y las rutas piden los dos.
+  describe('permisos que necesitan otros', () => {
+    it.each([
+      ['productos.editar', ['productos.ver']],
+      ['productos.desactivar', ['productos.ver']],
+      ['categorias.gestionar', ['productos.ver']],
+      ['costos.ver', ['productos.ver']],
+      ['precios.editar', ['productos.ver', 'productos.editar']],
+      ['stock.ajustar', ['stock.ver']],
+      ['stock.transferir', ['stock.ver']],
+      ['recuentos.aprobar', ['stock.ver', 'recuentos.hacer']],
+    ])('%s no se guarda sin %j', async (permiso, necesarios) => {
+      const rol = await crearRol('Repositor', ['caja.operar']);
+      for (const falta of necesarios) {
+        const permisos = [permiso, ...necesarios.filter((p) => p !== falta)];
+        const alta = await pedir(dueno, 'post', 'roles', {
+          nombre: 'Otro',
+          permisos,
+        }).expect(400);
+        expect(alta.body.message).toMatch(/necesita también/);
+        await pedir(dueno, 'patch', `roles/${rol.id}`, { permisos }).expect(
+          400,
+        );
+      }
+      expect(await permisosDe(rol.id)).toEqual(['caja.operar']);
+
+      const completos = [permiso, ...necesarios];
+      await pedir(dueno, 'patch', `roles/${rol.id}`, {
+        permisos: completos,
+      }).expect(200);
+      expect(await permisosDe(rol.id)).toEqual(completos.toSorted());
+    });
+
+    it('los roles de sistema nacen con todos los que necesitan', () => {
+      for (const { permisos } of ROLES_DE_SISTEMA) {
+        expect(permisoIncompleto(permisos)).toBeUndefined();
+      }
+    });
+
+    it('también para la cuenta de empleado del plan Intermedio', async () => {
+      await ponerPlan('INTERMEDIO');
+      await pedir(dueno, 'patch', `roles/${roles.EMPLEADO}`, {
+        permisos: ['productos.ver', 'stock.ajustar'],
+      }).expect(400);
+      expect(await permisosDe(roles.EMPLEADO)).toEqual([
+        'productos.ver',
+        'stock.ver',
+      ]);
+    });
+  });
+
   describe('editar', () => {
     it('cambia nombre y permisos, y rige en el pedido siguiente', async () => {
       const rol = await crearRol('Cajero', ['caja.operar']);
@@ -274,7 +329,7 @@ describe('Roles personalizados (e2e)', () => {
       const rol = await crearRol('Repositor', ['stock.ver']);
       await pedir(dueno, 'patch', `roles/${rol.id}`, {
         nombre: 'Cajero',
-        permisos: ['stock.ajustar'],
+        permisos: ['stock.ver', 'stock.ajustar'],
       }).expect(409);
       expect(await permisosDe(rol.id)).toEqual(['stock.ver']);
     });

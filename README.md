@@ -70,6 +70,13 @@ Cada empresa ve solo sus datos. En todo módulo operativo del backend:
 - Todo modelo con datos de una empresa lleva `negocioId`: con eso alcanza para que quede aislado. Las relaciones entre esos modelos usan FK compuesta (`[rolId, negocioId]`), así la base impide mezclar empresas
 - Las rutas exigen tener empresa. `@SinEmpresa()` es solo para la cuenta propia y los pasos previos a crearla
 
+## Permisos
+Qué puede hacer cada rol se elige en Usuarios y roles. El catálogo está en `backend/src/permisos/catalogo.ts`:
+- Cada ruta declara los suyos con `@RequierePermiso()`, y el servidor los controla en cada pedido. El frontend solo oculta lo que no se puede usar
+- Si un permiso no sirve sin otro (ajustar el stock sin poder verlo), ponelo en `requiere`: el servidor no guarda un rol incompleto y la pantalla los marca juntos (HU-02-46)
+- Por defecto, el Empleado consulta productos y stock, y el Encargado además opera en sus sucursales. Un permiso nuevo no llega a los roles que ya existen: si les corresponde, lleva migración, como `20261225072000_permiso_desactivar_productos`
+- `backend/test/permisos-stock.e2e-spec.ts` recorre todas las rutas de Stock con cada permiso. Al sumar una ruta, agregala a su tabla; si el controlador es nuevo, sumalo también a `CONTROLADORES`
+
 ## Fechas e importes
 Cada empresa elige su moneda y su zona horaria (Empresa → Preferencias):
 - Las fechas se guardan en UTC. En el frontend, las pantallas de la empresa las muestran con `useFormato()` (`lib/preferencias.ts`), nunca con `toLocaleString()`. Los importes, igual

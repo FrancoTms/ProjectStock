@@ -2,6 +2,8 @@ import type { Funcion } from '../planes/funciones.js';
 
 // Catálogo global de permisos: lo define el código y se sincroniza con la tabla
 // permisos al arrancar. Para sumar uno, agregalo acá y usalo con @RequierePermiso().
+// requiere: los que hacen falta para que sirva (HU-02-46). Van todos, también los que
+// piden esos.
 export const PERMISOS = [
   // Administración
   {
@@ -49,29 +51,44 @@ export const PERMISOS = [
     codigo: 'productos.editar',
     modulo: 'Stock',
     descripcion: 'Crear y editar productos',
+    requiere: ['productos.ver'],
   },
   {
     codigo: 'productos.desactivar',
     modulo: 'Stock',
     descripcion: 'Desactivar y reactivar productos',
+    requiere: ['productos.ver'],
   },
   {
     codigo: 'categorias.gestionar',
     modulo: 'Stock',
     descripcion: 'Crear, editar y eliminar categorías',
+    requiere: ['productos.ver'],
   },
-  { codigo: 'costos.ver', modulo: 'Stock', descripcion: 'Ver los costos' },
-  { codigo: 'precios.editar', modulo: 'Stock', descripcion: 'Cambiar precios' },
+  {
+    codigo: 'costos.ver',
+    modulo: 'Stock',
+    descripcion: 'Ver y cargar los costos y los márgenes',
+    requiere: ['productos.ver'],
+  },
+  {
+    codigo: 'precios.editar',
+    modulo: 'Stock',
+    descripcion: 'Cambiar precios',
+    requiere: ['productos.ver', 'productos.editar'],
+  },
   { codigo: 'stock.ver', modulo: 'Stock', descripcion: 'Consultar el stock' },
   {
     codigo: 'stock.ajustar',
     modulo: 'Stock',
     descripcion: 'Ajustar el stock y definir su mínimo y máximo',
+    requiere: ['stock.ver'],
   },
   {
     codigo: 'stock.transferir',
     modulo: 'Stock',
     descripcion: 'Transferir stock entre sucursales',
+    requiere: ['stock.ver'],
   },
   {
     codigo: 'recuentos.hacer',
@@ -82,6 +99,7 @@ export const PERMISOS = [
     codigo: 'recuentos.aprobar',
     modulo: 'Stock',
     descripcion: 'Aprobar recuentos',
+    requiere: ['recuentos.hacer', 'stock.ver'],
   },
   {
     codigo: 'stock.reportes',
@@ -142,6 +160,18 @@ export type CodigoPermiso = (typeof PERMISOS)[number]['codigo'];
 export const TODOS_LOS_PERMISOS: CodigoPermiso[] = PERMISOS.map(
   (p) => p.codigo,
 );
+
+const requisitos = new Map<CodigoPermiso, readonly CodigoPermiso[]>(
+  PERMISOS.map((p) => [p.codigo, 'requiere' in p ? p.requiere : []]),
+);
+
+// El primero al que le falta otro para servir. undefined = están todos.
+export function permisoIncompleto(permisos: CodigoPermiso[]) {
+  for (const codigo of permisos) {
+    const falta = requisitos.get(codigo)?.find((r) => !permisos.includes(r));
+    if (falta) return { codigo, falta };
+  }
+}
 
 export type ClaveRol = 'DUENO' | 'ADMINISTRADOR' | 'ENCARGADO' | 'EMPLEADO';
 
