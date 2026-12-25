@@ -332,9 +332,9 @@ describe('Baja y reactivación de productos (e2e)', () => {
 
   describe('al reactivar, su código de barras', () => {
     it('no puede estar en otro activo, y dice en cuál está', async () => {
-      const { id } = await conTalles({ valores: ['M'], codigoBarras: '1' });
+      const { id } = await conTalles({ valores: ['M'], codigosBarras: ['1'] });
       await desactivar(id).expect(200);
-      const te = await alta({ nombre: 'Té', sku: 'TE', codigoBarras: '1' });
+      const te = await alta({ nombre: 'Té', sku: 'TE', codigosBarras: ['1'] });
       const res = await reactivar(id).expect(409);
       expect(res.body.codigo).toBe('CODIGO_BARRAS_REPETIDO');
       expect(res.body.message).toContain(
@@ -346,9 +346,9 @@ describe('Baja y reactivación de productos (e2e)', () => {
     });
 
     it('de dos con el mismo código, a la vez entra uno solo', async () => {
-      const a = await alta({ codigoBarras: '1' });
+      const a = await alta({ codigosBarras: ['1'] });
       await desactivar(a.id).expect(200);
-      const b = await alta({ codigoBarras: '1' });
+      const b = await alta({ codigosBarras: ['1'] });
       await desactivar(b.id).expect(200);
       const res = await Promise.all([reactivar(a.id), reactivar(b.id)]);
       expect(res.map((r) => r.status).sort((x, y) => x - y)).toEqual([

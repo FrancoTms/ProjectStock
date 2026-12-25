@@ -14,7 +14,7 @@ import { SiTieneValor, vacioANull } from '../../auth/dto/opcionales.js';
 import { recortar } from '../../auth/dto/recortar.js';
 import type { UnidadMedida } from '../../generated/prisma/client.js';
 import { UNIDADES } from '../unidades.js';
-import { CodigoBarrasOpcional, Importe, SkuOpcional } from './campos.js';
+import { CodigosBarrasOpcionales, Importe, SkuOpcional } from './campos.js';
 import { VariantesDto } from './variantes.dto.js';
 
 // Las alícuotas de IVA que existen en Argentina.
@@ -38,9 +38,9 @@ export class DatosProductoDto {
   @SkuOpcional()
   sku?: string | null;
 
-  // Con variantes no va: cada una lleva el suyo.
-  @CodigoBarrasOpcional()
-  codigoBarras?: string | null;
+  // Con variantes no van: cada una lleva los suyos.
+  @CodigosBarrasOpcionales()
+  codigosBarras?: string[];
 
   @Transform(vacioANull)
   @SiTieneValor()

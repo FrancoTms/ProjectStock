@@ -243,7 +243,7 @@ describe('Consulta de stock (e2e)', () => {
       variantes: {
         atributos: ['Talle', 'Color'],
         combinaciones: [
-          { valores: ['M', 'Rojo'], sku: 'ROJA', codigoBarras: '7790002' },
+          { valores: ['M', 'Rojo'], sku: 'ROJA', codigosBarras: ['7790002'] },
           { valores: ['L', 'Azul'], sku: 'AZUL' },
         ],
       },

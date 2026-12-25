@@ -6,6 +6,7 @@ import { AppModule } from './../src/app.module.js';
 import type { ClaveRol } from './../src/permisos/catalogo.js';
 import { cargarPlanes } from './../src/planes/cargar-planes.js';
 import { PrismaService } from './../src/prisma/prisma.service.js';
+import { verificadorCorrecto } from './../src/productos/codigos-barras.js';
 import { errorDeCantidad } from './../src/productos/unidades.js';
 import { borrarEmpresas } from './borrar-empresas.js';
 import { borrarUsuarios } from './borrar-usuarios.js';
@@ -152,7 +153,7 @@ describe('Alta de productos (e2e)', () => {
       precioVenta: 8999.99,
       precioCosto: 0,
       sku: ' QC-1 ',
-      codigoBarras: ' 7790001 ',
+      codigosBarras: [' 7790001 '],
       descripcion: ' Horma ',
       alicuotaIva: 10.5,
     }).expect(201);
@@ -187,7 +188,10 @@ describe('Alta de productos (e2e)', () => {
     [{ precioVenta: 1e10 }, 'El precio de venta es demasiado alto'],
     [{ precioCosto: -0.01 }, 'El costo tiene que ser un número'],
     [{ alicuotaIva: 20 }, 'Elegí una alícuota de IVA de la lista'],
-    [{ codigoBarras: '77 90' }, 'El código de barras no puede tener espacios'],
+    [
+      { codigosBarras: ['77 90'] },
+      'El código de barras no puede tener espacios',
+    ],
     [{ negocioId: 'otro' }, 'negocioId should not exist'],
   ])('no crea el producto con %o', async (cambio, mensaje) => {
     const res = await crear({ ...YERBA, ...cambio }).expect(400);
@@ -242,7 +246,7 @@ describe('Alta de productos (e2e)', () => {
   });
 
   describe('código de barras', () => {
-    const CODIGO = { codigoBarras: '7790001' };
+    const CODIGO = { codigosBarras: ['7790001'] };
 
     it('no puede estar en dos productos activos, y dice en cuál está', async () => {
       await crear({ ...YERBA, ...CODIGO }).expect(201);
@@ -251,7 +255,7 @@ describe('Alta de productos (e2e)', () => {
       );
       expect(res.body).toMatchObject({
         codigo: 'CODIGO_BARRAS_REPETIDO',
-        message: 'Ese código de barras ya lo usa "Yerba" (SKU P-00001)',
+        message: 'El código de barras 7790001 ya lo usa "Yerba" (SKU P-00001)',
       });
       expect(await cuantos()).toBe(1);
 
@@ -269,6 +273,57 @@ describe('Alta de productos (e2e)', () => {
       ]);
       expect(altas.map((res) => res.status).sort()).toEqual([201, 409]);
     });
+
+    it('un producto puede tener varios, y ninguno puede estar en otro', async () => {
+      const codigosBarras = ['7790895000997', ' INT-1 ', ''];
+      const { body } = await crear({ ...YERBA, codigosBarras }).expect(201);
+      expect(body.codigosBarras).toEqual(['7790895000997', 'INT-1']);
+      expect(
+        await prisma.codigoBarras.count({ where: { productoId: body.id } }),
+      ).toBe(2);
+      const res = await crear({
+        ...YERBA,
+        codigosBarras: ['OTRO', 'int-1'],
+      }).expect(409);
+      expect(res.body.message).toContain('INT-1 ya lo usa "Yerba"');
+      await crear({ ...YERBA, codigosBarras: ['X', 'x'] }).expect(409);
+      expect(await cuantos()).toBe(1);
+    });
+
+    it('hasta 20 por producto', async () => {
+      const codigos = (cuantosCodigos: number) =>
+        Array.from({ length: cuantosCodigos }, (_, i) => `C${i}`);
+      await crear({ ...YERBA, codigosBarras: codigos(21) }).expect(400);
+      await crear({ ...YERBA, codigosBarras: codigos(20) }).expect(201);
+      await crear({ ...YERBA, codigosBarras: 'C99' }).expect(400);
+      await crear({ ...YERBA, codigosBarras: [99] }).expect(400);
+    });
+
+    it('rechaza uno de fábrica con el verificador mal, y dice en qué variante', async () => {
+      const res = await crear({
+        ...YERBA,
+        codigosBarras: ['INT-1', '7790895000998'],
+      }).expect(400);
+      expect(res.body).toMatchObject({ codigo: 'CODIGO_BARRAS_INVALIDO' });
+      expect(res.body.message).toContain('7790895000998');
+      expect(await cuantos()).toBe(0);
+    });
+
+    it.each([
+      ['4006381333931', true], // EAN-13
+      ['4006381333932', false],
+      ['96385074', true], // EAN-8
+      ['96385075', false],
+      ['036000291452', true], // UPC
+      ['036000291453', false],
+      ['04252614', true], // UPC-E
+      ['04252615', false],
+      ['1234567', true], // Internos
+      ['12345678901234', true],
+      ['INT-12345678', true],
+    ])('verificador de %s: %s', (codigo, correcto) => {
+      expect(verificadorCorrecto(codigo)).toBe(correcto);
+    });
   });
 
   it('un producto y una sucursal creados a la vez no quedan sin stock', async () => {
@@ -283,7 +338,7 @@ describe('Alta de productos (e2e)', () => {
   });
 
   it('otra empresa puede usar el mismo SKU y código, y tiene su propia numeración', async () => {
-    const datos = { ...YERBA, codigoBarras: '7790001' };
+    const datos = { ...YERBA, codigosBarras: ['7790001'] };
     await crear({ ...datos, sku: 'P-00001' }).expect(201);
     const otro = await registrar('otro');
     const otraEmpresa = await crearEmpresa(otro, 'Kiosco');
@@ -399,7 +454,7 @@ describe('Alta de productos (e2e)', () => {
           {
             valores: [' L ', 'Azul  marino'],
             sku: 'REM-L',
-            codigoBarras: '7790002',
+            codigosBarras: ['7790002'],
             precioVenta: 1200.5,
           },
         ]),
@@ -532,7 +587,7 @@ describe('Alta de productos (e2e)', () => {
         'Hay dos variantes iguales',
       ],
       [[{ ...M_ROJO, precioVenta: -1 }], 'El precio de venta'],
-      [[{ ...M_ROJO, codigoBarras: '7 7' }], 'no puede tener espacios'],
+      [[{ ...M_ROJO, codigosBarras: ['7 7'] }], 'no puede tener espacios'],
       [[{ ...M_ROJO, precioCosto: 5 }], 'should not exist'],
     ])('no crea nada con %j', async (combinaciones, mensaje) => {
       const res = await crear(conVariantes(combinaciones as object[])).expect(
@@ -557,14 +612,14 @@ describe('Alta de productos (e2e)', () => {
 
     it('el código de barras va en cada variante, no en el producto', async () => {
       const res = await crear(
-        conVariantes([M_ROJO], { codigoBarras: '7790001' }),
+        conVariantes([M_ROJO], { codigosBarras: ['7790001'] }),
       ).expect(400);
-      expect(res.body.message).toContain('va en cada una');
+      expect(res.body.message).toContain('van en cada una');
     });
 
     it('dice en qué variante se repite el SKU o el código, y no crea nada', async () => {
       await crear(
-        conVariantes([{ ...M_ROJO, sku: 'ROJA', codigoBarras: '7790001' }]),
+        conVariantes([{ ...M_ROJO, sku: 'ROJA', codigosBarras: ['7790001'] }]),
       ).expect(201);
       const antes = await cuantos();
       const rechazo = async (combinaciones: object[]) =>
@@ -578,12 +633,19 @@ describe('Alta de productos (e2e)', () => {
         },
       );
       expect(
-        await rechazo([M_ROJO, { ...L_AZUL, codigoBarras: '7790001' }]),
+        await rechazo([M_ROJO, { ...L_AZUL, codigosBarras: ['7790001'] }]),
       ).toMatchObject({ codigo: 'CODIGO_BARRAS_REPETIDO', combinacion: 1 });
+      const invalido = await crear(
+        conVariantes([M_ROJO, { ...L_AZUL, codigosBarras: ['96385075'] }]),
+      ).expect(400);
+      expect(invalido.body).toMatchObject({
+        codigo: 'CODIGO_BARRAS_INVALIDO',
+        combinacion: 1,
+      });
       expect(
         await rechazo([
-          { ...M_ROJO, codigoBarras: '5' },
-          { ...L_AZUL, codigoBarras: '5' },
+          { ...M_ROJO, codigosBarras: ['5'] },
+          { ...L_AZUL, codigosBarras: ['5'] },
         ]),
       ).toMatchObject({
         codigo: 'CODIGO_BARRAS_REPETIDO',

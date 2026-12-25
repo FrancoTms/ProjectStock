@@ -7,7 +7,7 @@ import {
   ValidateNested,
 } from 'class-validator';
 import { SiTieneValor } from '../../auth/dto/opcionales.js';
-import { CodigoBarrasOpcional, Importe, SkuOpcional } from './campos.js';
+import { CodigosBarrasOpcionales, Importe, SkuOpcional } from './campos.js';
 import { DatosProductoDto } from './crear-producto.dto.js';
 
 // Lo propio de una variante que ya existe. Sus valores (talle, color) no cambian.
@@ -18,8 +18,8 @@ export class VarianteEditadaDto {
   @SkuOpcional()
   sku?: string | null;
 
-  @CodigoBarrasOpcional()
-  codigoBarras?: string | null;
+  @CodigosBarrasOpcionales()
+  codigosBarras?: string[];
 
   // null = el del producto.
   @SiTieneValor()
@@ -28,7 +28,7 @@ export class VarianteEditadaDto {
 }
 
 // Un dato opcional que no viene queda como estaba; null lo borra, salvo el SKU, que se
-// vuelve a generar.
+// vuelve a generar. Los códigos de barras que vienen reemplazan a los que tenía.
 export class EditarProductoDto extends DatosProductoDto {
   // Todas las del producto, o nada para no cambiarlas.
   @IsOptional()

@@ -9,7 +9,7 @@ import {
   ValidateNested,
 } from 'class-validator';
 import { SiTieneValor } from '../../auth/dto/opcionales.js';
-import { CodigoBarrasOpcional, Importe, SkuOpcional } from './campos.js';
+import { CodigosBarrasOpcionales, Importe, SkuOpcional } from './campos.js';
 
 // Los mismos topes están en frontend/src/lib/variantes.ts.
 const MAX_ATRIBUTOS = 3;
@@ -45,8 +45,8 @@ export class CombinacionDto {
   @SkuOpcional()
   sku?: string | null;
 
-  @CodigoBarrasOpcional()
-  codigoBarras?: string | null;
+  @CodigosBarrasOpcionales()
+  codigosBarras?: string[];
 
   // Vacío = el del producto.
   @SiTieneValor()

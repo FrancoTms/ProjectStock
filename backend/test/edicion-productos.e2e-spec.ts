@@ -148,14 +148,17 @@ describe('Edición de productos (e2e)', () => {
   });
 
   it('cambia los datos, sin espacios de más, y los devuelve', async () => {
-    const producto = await alta({ codigoBarras: '7790001', alicuotaIva: 21 });
+    const producto = await alta({
+      codigosBarras: ['7790001'],
+      alicuotaIva: 21,
+    });
     const { body } = await editar(producto, {
       nombre: ' Yerba suave ',
       unidadMedida: 'KG',
       precioVenta: 150.5,
       precioCosto: 90,
       sku: ' YER ',
-      codigoBarras: '7790002',
+      codigosBarras: ['7790002'],
       descripcion: 'Molida',
       alicuotaIva: 10.5,
     }).expect(200);
@@ -177,7 +180,7 @@ describe('Edición de productos (e2e)', () => {
   it('lo que no viene queda como estaba, y null lo borra', async () => {
     const datos = {
       sku: 'YER',
-      codigoBarras: '7790001',
+      codigosBarras: ['7790001'],
       descripcion: 'Molida',
       precioCosto: 90,
       alicuotaIva: 21,
@@ -193,7 +196,7 @@ describe('Edición de productos (e2e)', () => {
     });
     const vacio = await editar(body, {
       sku: '',
-      codigoBarras: '',
+      codigosBarras: [],
       descripcion: '',
       precioCosto: null,
       alicuotaIva: null,
@@ -213,7 +216,7 @@ describe('Edición de productos (e2e)', () => {
     [{ precioVenta: -1 }, 'El precio de venta tiene que ser un número'],
     [{ precioCosto: -0.01 }, 'El costo tiene que ser un número'],
     [{ alicuotaIva: 20 }, 'Elegí una alícuota de IVA de la lista'],
-    [{ codigoBarras: '77 90' }, 'no puede tener espacios'],
+    [{ codigosBarras: ['77 90'] }, 'no puede tener espacios'],
     [{ actualizadoEn: undefined }, 'Falta la versión del producto'],
     // El stock cambia solo con movimientos.
     [{ stock: 5 }, 'stock should not exist'],
@@ -227,27 +230,68 @@ describe('Edición de productos (e2e)', () => {
   });
 
   it('el SKU y el código no pueden ser los de otro; los propios, sí', async () => {
-    await alta({ nombre: 'Té', sku: 'TE', codigoBarras: '1' });
-    const producto = await alta({ sku: 'YER', codigoBarras: '2' });
+    await alta({ nombre: 'Té', sku: 'TE', codigosBarras: ['1'] });
+    const producto = await alta({ sku: 'YER', codigosBarras: ['2'] });
     const sku = await editar(producto, { sku: 'te' }).expect(409);
     expect(sku.body).toMatchObject({
       codigo: 'SKU_REPETIDO',
       message: 'Ese SKU ya lo usa "Té"',
     });
-    const codigo = await editar(producto, { codigoBarras: '1' }).expect(409);
+    const codigo = await editar(producto, { codigosBarras: ['1'] }).expect(409);
     expect(codigo.body.codigo).toBe('CODIGO_BARRAS_REPETIDO');
-    await editar(producto, { sku: 'yer', codigoBarras: '2' }).expect(200);
+    await editar(producto, { sku: 'yer', codigosBarras: ['2'] }).expect(200);
   });
 
   it('un inactivo se puede editar aunque otro haya tomado su código', async () => {
-    const producto = await alta({ codigoBarras: '1' });
+    const producto = await alta({ codigosBarras: ['1'] });
     await prisma.producto.update({
       where: { id: producto.id },
       data: { activo: false },
     });
-    await alta({ nombre: 'Té', codigoBarras: '1' });
+    await alta({ nombre: 'Té', codigosBarras: ['1'] });
     const abierto = await abrir(producto.id);
-    await editar(abierto, { nombre: 'Yerba 2', codigoBarras: '1' }).expect(200);
+    await editar(abierto, { nombre: 'Yerba 2', codigosBarras: ['1'] }).expect(
+      200,
+    );
+  });
+
+  it('suma y quita códigos; sin mandarlos, quedan como estaban', async () => {
+    const producto = await alta({ codigosBarras: ['A', 'B'] });
+    const { body } = await editar(producto, {
+      codigosBarras: ['B', 'C', '7790895000997'],
+    }).expect(200);
+    expect([...body.codigosBarras].sort()).toEqual(['7790895000997', 'B', 'C']);
+    const igual = await editar(body, { nombre: 'Yerba 2' }).expect(200);
+    expect(igual.body.codigosBarras).toEqual(body.codigosBarras);
+    const [registro] = await registros();
+    expect(registro.cambios).toEqual([
+      {
+        campo: 'codigoBarras',
+        antes: ['A', 'B'],
+        despues: ['7790895000997', 'B', 'C'],
+      },
+    ]);
+
+    const te = await alta({ nombre: 'Té' });
+    const ocupado = await editar(te, { codigosBarras: ['Z', 'C'] }).expect(409);
+    expect(ocupado.body.message).toContain('código de barras C ya lo usa');
+  });
+
+  it('controla el verificador solo de los códigos que se suman', async () => {
+    const producto = await alta();
+    // Cargado antes de que se controlara.
+    await prisma.codigoBarras.create({
+      data: { negocioId, productoId: producto.id, codigo: '7790895000990' },
+    });
+    const abierto = await abrir(producto.id);
+    const { body } = await editar(abierto, {
+      codigosBarras: ['7790895000990', 'A'],
+    }).expect(200);
+    const res = await editar(body, {
+      codigosBarras: ['7790895000990', 'A', '7790895000991'],
+    }).expect(400);
+    expect(res.body).toMatchObject({ codigo: 'CODIGO_BARRAS_INVALIDO' });
+    expect(res.body.message).toContain('7790895000991');
   });
 
   it('asigna, cambia y quita la categoría', async () => {
@@ -498,8 +542,13 @@ describe('Edición de productos (e2e)', () => {
         ...datos,
         variantes: { atributos: ['Talle'], combinaciones },
       });
-    const M = { valores: ['M'], sku: 'M', codigoBarras: '1' };
-    const L = { valores: ['L'], sku: 'L', codigoBarras: '2', precioVenta: 120 };
+    const M = { valores: ['M'], sku: 'M', codigosBarras: ['1'] };
+    const L = {
+      valores: ['L'],
+      sku: 'L',
+      codigosBarras: ['2'],
+      precioVenta: 120,
+    };
 
     it('repiten los datos del producto, y el precio solo si no tienen uno propio', async () => {
       const producto = await conVariantes([M, L], { precioCosto: 50 });
@@ -534,8 +583,8 @@ describe('Edición de productos (e2e)', () => {
       const [{ id: m }, { id: l }] = producto.variantes;
       const { body } = await editar(producto, {
         variantes: [
-          { id: m, sku: 'L', codigoBarras: '2', precioVenta: 90 },
-          { id: l, sku: 'M', codigoBarras: '1', precioVenta: null },
+          { id: m, sku: 'L', codigosBarras: ['2'], precioVenta: 90 },
+          { id: l, sku: 'M', codigosBarras: ['1'], precioVenta: null },
         ],
       }).expect(200);
       expect(body.variantes).toMatchObject([
@@ -580,7 +629,7 @@ describe('Edición de productos (e2e)', () => {
         combinacion: 1,
       });
       const entreSi = await editar(producto, {
-        variantes: [{ id: m }, { id: l, codigoBarras: '1' }],
+        variantes: [{ id: m }, { id: l, codigosBarras: ['1'] }],
       }).expect(409);
       expect(entreSi.body).toMatchObject({
         codigo: 'CODIGO_BARRAS_REPETIDO',
@@ -600,7 +649,7 @@ describe('Edición de productos (e2e)', () => {
         await editar(producto, { variantes }).expect(400);
       }
       await editar(simple, { variantes: [{ id: m }] }).expect(400);
-      await editar(producto, { codigoBarras: '9' }).expect(400);
+      await editar(producto, { codigosBarras: ['9'] }).expect(400);
     });
 
     it('se editan aunque el plan ya no las incluya', async () => {
@@ -622,7 +671,7 @@ describe('Edición de productos (e2e)', () => {
           id,
           // Cada una toma el de la siguiente.
           sku: skus[(i + 1) % skus.length],
-          codigoBarras: `77${i}`,
+          codigosBarras: [`77${i}`],
           precioVenta: i + 1,
         })),
       }).expect(200);
@@ -636,11 +685,11 @@ describe('Edición de productos (e2e)', () => {
 
   describe('registro de actividad', () => {
     it('guarda solo lo que cambió, sin el costo', async () => {
-      const producto = await alta({ codigoBarras: '1' });
+      const producto = await alta({ codigosBarras: ['1'] });
       const { body } = await editar(producto, {
         precioVenta: 150,
         precioCosto: 70,
-        codigoBarras: '',
+        codigosBarras: [],
       }).expect(200);
       await editar(body, { precioVenta: 150 }).expect(200);
       const lista = await registros();
@@ -649,7 +698,7 @@ describe('Edición de productos (e2e)', () => {
         entidadId: producto.id,
         entidad: 'Yerba',
         cambios: [
-          { campo: 'codigoBarras', antes: '1', despues: null },
+          { campo: 'codigoBarras', antes: ['1'], despues: null },
           { campo: 'precioVenta', antes: 100, despues: 150 },
         ],
       });

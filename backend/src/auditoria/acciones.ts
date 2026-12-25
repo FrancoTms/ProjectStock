@@ -134,7 +134,7 @@ export const CAMPOS = {
   zonaHoraria: 'Zona horaria',
   stockNegativo: 'Si no hay stock suficiente',
   sku: 'SKU',
-  codigoBarras: 'Código de barras',
+  codigoBarras: 'Códigos de barras',
   unidadMedida: 'Unidad de medida',
   categoria: 'Categoría',
   categoriaPadre: 'Categoría principal',

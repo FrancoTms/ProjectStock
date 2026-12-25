@@ -23,18 +23,28 @@ const repetido = (
     combinacion,
   });
 
-export const identificadores = <C extends 'sku' | 'codigoBarras'>(
+export const identificadoresSku = (
   propio: string | null | undefined,
-  combinaciones: { [campo in C]?: string | null }[],
-  campo: C,
+  combinaciones: { sku?: string | null }[],
 ): Identificador[] =>
   [
     { valor: propio },
-    ...combinaciones.map((c, combinacion) => ({
-      valor: c[campo],
+    ...combinaciones.map(({ sku }, combinacion) => ({
+      valor: sku,
       combinacion,
     })),
   ].filter((i): i is Identificador => !!i.valor);
+
+// Un producto o una variante puede tener varios códigos (HU-02-19).
+export const identificadoresCodigo = (
+  propios: string[] | undefined,
+  combinaciones: { codigosBarras?: string[] }[],
+): Identificador[] => [
+  ...(propios ?? []).map((valor) => ({ valor })),
+  ...combinaciones.flatMap(({ codigosBarras = [] }, combinacion) =>
+    codigosBarras.map((valor) => ({ valor, combinacion })),
+  ),
+];
 
 // El segundo de dos iguales en el mismo pedido.
 const segundoIgual = (lista: Identificador[]) => {
@@ -114,7 +124,7 @@ export async function exigirCodigosLibres(
   if (!otro) return;
   throw repetido(
     'CODIGO_BARRAS_REPETIDO',
-    `Ese código de barras ya lo usa "${conVariante(otro.producto)}" (SKU ${otro.producto.sku})`,
+    `El código de barras ${otro.codigo} ya lo usa "${conVariante(otro.producto)}" (SKU ${otro.producto.sku})`,
     codigos.find((c) => clave(c.valor) === clave(otro.codigo)) ?? codigos[0],
   );
 }
