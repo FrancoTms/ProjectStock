@@ -130,6 +130,7 @@ export class DetalleProductosService {
         motivo: true,
         observacion: true,
         transferenciaId: true,
+        recuentoId: true,
         autor: true,
         creadoEn: true,
         producto: { select: { variante: true } },

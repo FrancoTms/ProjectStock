@@ -6,6 +6,7 @@ import { AvisoError } from '@/components/AvisosFormulario'
 import { Escaner } from '@/components/Escaner'
 import { EstadoRecuento } from '@/components/EstadoRecuento'
 import { FilaConteo } from '@/components/FilaConteo'
+import { RevisionRecuento } from '@/components/RevisionRecuento'
 import { Buscador, FiltroLista, Paginas } from '@/components/Listado'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
@@ -15,6 +16,7 @@ import { useFormato } from '@/lib/preferencias'
 import { formatearCantidad } from '@/lib/productos'
 import {
   type Avance,
+  type EstadoRecuento as Estado,
   type FiltrosAContar,
   type ProductoAContar,
   queSeCuenta,
@@ -23,6 +25,12 @@ import {
   useRecuento,
 } from '@/lib/recuentos'
 import { conVariante } from '@/lib/stock'
+
+const AVISOS: Partial<Record<Estado, string>> = {
+  FINALIZADO: 'Ya se terminó de contar. El stock no cambia hasta que se apruebe el recuento.',
+  APROBADO: 'El stock ya se ajustó con estas diferencias.',
+  DESCARTADO: 'El recuento se descartó: el stock no cambió.',
+}
 
 const SIN_FILTROS: FiltrosAContar = { buscar: '', avance: '', pagina: 1 }
 
@@ -96,7 +104,7 @@ function Cerrar({
             ? 'Lo que se contó no se va a usar y el stock no cambia. No se puede deshacer.'
             : sinContar
               ? 'Los ves abajo. Si no quedó ninguno en el local, contalos con 0. Si finalizás así, quedan sin contar.'
-              : 'Ya se contaron todos. Después no se puede seguir contando, y el stock todavía no cambia.'}
+              : 'Ya se contaron todos. Después no se puede seguir contando. El stock no cambia hasta que se apruebe.'}
         </p>
       </div>
       {error}
@@ -292,6 +300,7 @@ function Detalle({ recuento }: { recuento: RecuentoDetallado }) {
 }
 
 // Contar los productos de un recuento, escaneando o a mano, y finalizarlo (HU-02-33).
+// Después se revisan las diferencias (HU-02-34).
 export function RecuentoPage() {
   const { id = '' } = useParams()
   const formato = useFormato()
@@ -324,13 +333,19 @@ export function RecuentoPage() {
                 {formato.fecha(data.cerradoEn, true)}
               </p>
             )}
+            {data.resueltoEn && (
+              <p>
+                {data.estado === 'APROBADO' ? 'Lo aprobó' : 'Lo descartó'} {data.resueltoPor} el{' '}
+                {formato.fecha(data.resueltoEn, true)}
+              </p>
+            )}
             {data.observacion && <p>{data.observacion}</p>}
           </div>
         )}
       </div>
-      {data?.estado === 'FINALIZADO' && (
+      {data && AVISOS[data.estado] && !data.puedeResolver && (
         <p role="status" className="rounded-lg bg-muted p-3 text-sm">
-          El recuento está finalizado. El stock no cambió: las diferencias todavía no se ajustaron.
+          {AVISOS[data.estado]}
         </p>
       )}
       {data && !data.veStock && data.estado !== 'CANCELADO' && (
@@ -347,7 +362,14 @@ export function RecuentoPage() {
         />
       )}
       {/* Al cerrarlo se vuelve a ver la lista entera. */}
-      {data && <Detalle key={data.estado} recuento={data} />}
+      {data?.diferencias && (
+        <RevisionRecuento
+          key={`${data.estado} ${data.cerradoEn}`}
+          recuento={data}
+          diferencias={data.diferencias}
+        />
+      )}
+      {data && !data.diferencias && <Detalle key={data.estado} recuento={data} />}
     </div>
   )
 }

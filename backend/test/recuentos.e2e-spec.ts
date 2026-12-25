@@ -18,6 +18,10 @@ type Fila = {
   stock?: string | null;
   contadores: string[];
   agregado: boolean;
+  recontar: boolean;
+  hay?: string;
+  ajustado?: boolean;
+  costo?: string | null;
 };
 
 describe('Recuentos de inventario (e2e)', () => {
@@ -93,6 +97,40 @@ describe('Recuentos de inventario (e2e)', () => {
     como(token).post(`${RUTA}/${id}/finalizacion`, datos);
   const cancelar = (id: string, token = dueno) =>
     como(token).post(`${RUTA}/${id}/cancelacion`);
+  // Con lo que se ve en ese momento, como la pantalla.
+  const finalizadoEn = async (id: string) =>
+    (
+      await prisma.recuento.findUniqueOrThrow({ where: { id } })
+    ).cerradoEn?.toISOString() ?? new Date().toISOString();
+  const aprobar = async (id: string, datos: object = {}, token = dueno) =>
+    como(token).post(`${RUTA}/${id}/aprobacion`, {
+      finalizadoEn: await finalizadoEn(id),
+      ...datos,
+    });
+  const recontar = async (id: string, productoIds: string[], token = dueno) =>
+    como(token).post(`${RUTA}/${id}/reconteo`, {
+      finalizadoEn: await finalizadoEn(id),
+      productoIds,
+    });
+  const descartar = (id: string, token = dueno) =>
+    como(token).post(`${RUTA}/${id}/descarte`);
+  const ajustar = (
+    productoId: string,
+    operacion: string,
+    cantidad: number,
+    stockActual: number,
+    motivo = 'DEVOLUCION',
+  ) =>
+    como(dueno)
+      .post('/stock/ajustes', {
+        sucursalId: central,
+        productoId,
+        operacion,
+        motivo,
+        cantidad,
+        stockActual,
+      })
+      .expect(200);
   const ver = async (id: string, token = dueno) =>
     (await como(token).get(`${RUTA}/${id}`).expect(200)).body as Record<
       string,
@@ -462,6 +500,13 @@ describe('Recuentos de inventario (e2e)', () => {
       'stock',
     );
 
+    // El filtro tampoco le dice cuáles no coinciden.
+    await como(empleado)
+      .get(`${RUTA}/${id}/productos?avance=CON_DIFERENCIA`)
+      .expect(403);
+    await descartar(id, empleado).expect(403);
+    await descartar(id).expect(204);
+
     // Sin permiso para ver el stock se puede contar, pero no se ve en ningún recuento.
     await darPermisos('EMPLEADO', ['recuentos.hacer']);
     const otro = await iniciado();
@@ -588,5 +633,260 @@ describe('Recuentos de inventario (e2e)', () => {
     expect((await iniciar().expect(403)).body.codigo).toBe(
       'FUNCION_NO_INCLUIDA',
     );
+  });
+
+  describe('revisión de un recuento finalizado (HU-02-34)', () => {
+    // Yerba: faltan 2. Azúcar: sobran 3. Fideos: coincide. Sal: sin contar.
+    const finalizado = async (datos: object = {}) => {
+      const yerba = await conStock('Yerba', 10, { precioCosto: 50 });
+      const azucar = await conStock('Azúcar', 5);
+      const fideos = await conStock('Fideos', 4, { precioCosto: 20 });
+      const sal = await conStock('Sal', 7, { precioCosto: 10 });
+      const id = await iniciado(datos);
+      await contar(id, yerba, 8).expect(200);
+      await contar(id, azucar, 8).expect(200);
+      await contar(id, fideos, 4).expect(200);
+      await finalizar(id, { aunqueFalten: true }).expect(204);
+      return { id, yerba, azucar, fideos, sal };
+    };
+
+    it('muestra lo contado, lo esperado, la diferencia y su valor a costo', async () => {
+      const { id, yerba } = await finalizado();
+      expect(await ver(id)).toMatchObject({
+        puedeResolver: true,
+        diferencias: {
+          faltan: 1,
+          sobran: 1,
+          ajustados: 0,
+          sinCosto: 1,
+          valorFaltante: '100',
+          valorSobrante: '0',
+        },
+      });
+      const { productos } = await lista(id, 'avance=CON_DIFERENCIA');
+      expect(productos).toMatchObject([
+        { nombre: 'Azúcar', contado: '8', stock: '5', hay: '5', costo: null },
+        { id: yerba, contado: '8', stock: '10', hay: '10', costo: '50' },
+      ]);
+    });
+
+    it('al aprobar ajusta todas las diferencias, vinculadas al recuento', async () => {
+      const { id, yerba, azucar, fideos, sal } = await finalizado();
+      expect((await aprobar(id)).body).toEqual({
+        ajustados: 2,
+        enNegativo: 0,
+      });
+      expect(
+        await Promise.all([yerba, azucar, fideos, sal].map((p) => stockDe(p))),
+      ).toEqual([8, 8, 4, 7]);
+      const movimientos = await prisma.movimientoStock.findMany({
+        where: { recuentoId: id },
+      });
+      expect(movimientos).toHaveLength(2);
+      for (const movimiento of movimientos) {
+        expect(movimiento).toMatchObject({
+          tipo: 'AJUSTE',
+          motivo: 'DIFERENCIA_DE_RECUENTO',
+          autor: 'dueno',
+        });
+      }
+      const historial = await como(dueno).get('/stock/movimientos').expect(200);
+      expect(historial.body.movimientos[0].recuentoId).toBe(id);
+      const suyos = await como(dueno)
+        .get(`/productos/${yerba}/movimientos`)
+        .expect(200);
+      expect(suyos.body.movimientos[0].recuentoId).toBe(id);
+
+      // El valor queda con el costo de ese momento.
+      await prisma.producto.update({
+        where: { id: yerba },
+        data: { precioCosto: 999 },
+      });
+      expect(await ver(id)).toMatchObject({
+        estado: 'APROBADO',
+        resueltoPor: 'dueno',
+        puedeResolver: false,
+        diferencias: { faltan: 1, sobran: 1, valorFaltante: '100' },
+      });
+
+      // Una sola vez.
+      expect((await aprobar(id)).status).toBe(409);
+      await descartar(id).expect(409);
+      expect((await recontar(id, [yerba])).status).toBe(409);
+      expect(await stockDe(yerba)).toBe(8);
+      expect(
+        await prisma.auditoria.count({
+          where: { negocioId, accion: 'recuento.aprobar' },
+        }),
+      ).toBe(1);
+    });
+
+    it('si dos lo aprueban a la vez, se ajusta una sola vez', async () => {
+      const { id, yerba } = await finalizado();
+      const respuestas = await Promise.all([aprobar(id), aprobar(id)]);
+      expect(respuestas.map((r) => r.status).toSorted((a, b) => a - b)).toEqual(
+        [200, 409],
+      );
+      expect(await stockDe(yerba)).toBe(8);
+    });
+
+    it('cuenta lo que se movió después de contar cada producto', async () => {
+      const { id, yerba } = await finalizado();
+      await ajustar(yerba, 'SUMAR', 5, 10);
+      const { productos } = await lista(id, 'buscar=yerba');
+      expect(productos[0]).toMatchObject({
+        contado: '8',
+        stock: '10',
+        hay: '15',
+        ajustado: false,
+      });
+      expect((await aprobar(id)).status).toBe(200);
+      // 15 que había menos los 2 que faltaban.
+      expect(await stockDe(yerba)).toBe(13);
+    });
+
+    it('avisa si a un producto ya se le ajustó el stock después de contarlo', async () => {
+      const { id, yerba, fideos } = await finalizado();
+      await ajustar(yerba, 'FIJAR', 8, 10, 'DIFERENCIA_DE_RECUENTO');
+      // Coincidía: al aprobar no se mueve.
+      await ajustar(fideos, 'RESTAR', 1, 4, 'ERROR_DE_CARGA');
+      expect(await ver(id)).toMatchObject({ diferencias: { ajustados: 1 } });
+      expect(await nombres(id, 'avance=AJUSTADOS')).toEqual(['Yerba']);
+      const rechazo = await aprobar(id);
+      expect(rechazo.status).toBe(409);
+      expect(rechazo.body).toMatchObject({
+        codigo: 'PRODUCTOS_AJUSTADOS',
+        ajustados: 1,
+      });
+      expect(await stockDe(yerba)).toBe(8);
+
+      // Al volver a contarlo, coincide.
+      expect((await recontar(id, [yerba])).status).toBe(204);
+      await contar(id, yerba, 8).expect(200);
+      await finalizar(id, { aunqueFalten: true }).expect(204);
+      expect((await aprobar(id)).status).toBe(200);
+      expect(await stockDe(yerba)).toBe(8);
+    });
+
+    it('respeta la regla de stock negativo y no ajusta ninguno', async () => {
+      const yerba = await conStock('Yerba', 10);
+      const azucar = await conStock('Azúcar', 5);
+      const id = await iniciado();
+      await contar(id, yerba, 0).expect(200);
+      await contar(id, azucar, 8).expect(200);
+      await finalizar(id).expect(204);
+      await ajustar(yerba, 'RESTAR', 4, 10);
+      const rechazo = await aprobar(id);
+      expect(rechazo.body.codigo).toBe('STOCK_INSUFICIENTE');
+      expect(await stockDe(azucar)).toBe(5);
+      expect(await ver(id)).toMatchObject({ estado: 'FINALIZADO' });
+
+      await prisma.negocio.update({
+        where: { id: negocioId },
+        data: { stockNegativo: 'PERMITIR_CON_AVISO' },
+      });
+      expect((await aprobar(id)).body).toEqual({ ajustados: 2, enNegativo: 1 });
+      expect(await stockDe(yerba)).toBe(-4);
+    });
+
+    it('permite pedir que se vuelvan a contar algunos', async () => {
+      const { id, yerba, azucar } = await finalizado({ ocultarStock: true });
+      const revisado = await finalizadoEn(id);
+      const { id: ajeno } = await crear('Harina');
+      expect((await recontar(id, [ajeno])).status).toBe(404);
+      expect((await recontar(id, [])).status).toBe(400);
+      expect((await recontar(id, [yerba])).status).toBe(204);
+
+      expect(await ver(id)).toMatchObject({
+        estado: 'EN_CURSO',
+        cerradoPor: null,
+        contados: 2,
+        // Se vuelve a ocultar.
+        veStock: false,
+        diferencias: null,
+        puedeContar: true,
+        puedeResolver: false,
+      });
+      const { productos } = await lista(id, 'buscar=yerba');
+      expect(productos[0]).toMatchObject({
+        contado: null,
+        contadores: [],
+        recontar: true,
+      });
+      expect((await aprobar(id)).status).toBe(409);
+      await contar(id, yerba, 9).expect(200);
+      await finalizar(id, { aunqueFalten: true }).expect(204);
+
+      // Con lo que se había visto antes no se puede aprobar.
+      const viejo = await aprobar(id, { finalizadoEn: revisado });
+      expect(viejo.status).toBe(409);
+      expect(viejo.body.codigo).toBe('RECUENTO_CAMBIO');
+      expect((await aprobar(id)).status).toBe(200);
+      expect(await stockDe(yerba)).toBe(9);
+      expect(await stockDe(azucar)).toBe(8);
+    });
+
+    it('descartarlo no cambia el stock y libera los productos', async () => {
+      const { id, yerba } = await finalizado();
+      // Sin resolverlo, la diferencia se podría ajustar dos veces.
+      expect((await iniciar().expect(409)).body).toMatchObject({
+        codigo: 'OTRO_RECUENTO_EN_CURSO',
+        recuentoId: id,
+      });
+      await descartar(id).expect(204);
+      expect(await stockDe(yerba)).toBe(10);
+      expect(await ver(id)).toMatchObject({
+        estado: 'DESCARTADO',
+        resueltoPor: 'dueno',
+        diferencias: { faltan: 1 },
+      });
+      expect((await aprobar(id)).status).toBe(409);
+      await iniciado();
+    });
+
+    it('lo resuelve solo quien puede aprobar y ver el stock; el costo, quien tiene permiso', async () => {
+      const { id, yerba } = await finalizado();
+      const encargado = await conRol('ENCARGADO', [central]);
+      const deNorte = await conRol('EMPLEADO', [norte]);
+      const intentos = async (token: string) => [
+        (await aprobar(id, {}, token)).status,
+        (await recontar(id, [yerba], token)).status,
+        (await descartar(id, token)).status,
+      ];
+
+      await darPermisos('ENCARGADO', ['recuentos.hacer', 'stock.ver']);
+      expect(await intentos(encargado)).toEqual([403, 403, 403]);
+      const visto = await ver(id, encargado);
+      expect(visto).toMatchObject({ puedeResolver: false });
+      expect(visto.diferencias).toEqual({ faltan: 1, sobran: 1, ajustados: 0 });
+      expect((await lista(id, '', encargado)).productos[0]).not.toHaveProperty(
+        'costo',
+      );
+
+      // A ciegas no se aprueba.
+      await darPermisos('ENCARGADO', ['recuentos.hacer', 'recuentos.aprobar']);
+      expect(await intentos(encargado)).toEqual([403, 403, 403]);
+      expect(await ver(id, encargado)).toMatchObject({
+        puedeResolver: false,
+        diferencias: null,
+      });
+
+      // De otra sucursal.
+      await darPermisos('EMPLEADO', [
+        'recuentos.hacer',
+        'recuentos.aprobar',
+        'stock.ver',
+      ]);
+      expect(await intentos(deNorte)).toEqual([404, 404, 404]);
+      expect(await stockDe(yerba)).toBe(10);
+
+      await darPermisos('ENCARGADO', [
+        'recuentos.hacer',
+        'recuentos.aprobar',
+        'stock.ver',
+      ]);
+      expect((await aprobar(id, {}, encargado)).status).toBe(200);
+      expect(await stockDe(yerba)).toBe(8);
+    });
   });
 });

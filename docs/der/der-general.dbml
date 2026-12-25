@@ -478,6 +478,7 @@ Table movimientos_stock {
   compra_id varchar [ref: > compras.id]
   venta_id varchar [ref: > ventas.id]
   transferencia_id varchar [ref: > transferencias.id, note: 'FK compuesta con negocio_id']
+  recuento_id varchar [ref: > recuentos.id, note: 'FK compuesta con negocio_id: los ajustes de un recuento aprobado']
   creado_en datetime
   indexes {
     (negocio_id, producto_id, creado_en)
@@ -533,6 +534,8 @@ Enum estado_recuento {
   EN_CURSO
   FINALIZADO
   CANCELADO
+  APROBADO
+  DESCARTADO
 }
 
 Table recuentos {
@@ -550,11 +553,14 @@ Table recuentos {
   cerrado_por_id varchar [ref: > usuarios.id]
   cerrado_por varchar [note: 'quien lo finalizó o lo canceló; null = sigue en curso']
   cerrado_en datetime
+  resuelto_por_id varchar [ref: > usuarios.id]
+  resuelto_por varchar [note: 'quien lo aprobó o lo descartó; null = no se resolvió']
+  resuelto_en datetime
   indexes {
     (negocio_id, creado_en)
     (sucursal_id, estado)
   }
-  Note: 'No mueve stock: las diferencias se ajustan al aprobarlo (HU-02-33 y HU-02-34)'
+  Note: 'No mueve stock hasta que se aprueba: ahí se ajustan las diferencias (HU-02-33 y HU-02-34)'
 }
 
 Table recuento_items {
@@ -565,6 +571,8 @@ Table recuento_items {
   stock_al_contar decimal(12,3) [note: 'lo que decía el sistema al contarlo']
   contado_en datetime
   agregado boolean [not null, default: false, note: 'no estaba en la lista: se sumó al escanearlo']
+  recontar boolean [not null, default: false, note: 'al revisarlo se pidió volver a contarlo']
+  costo decimal(12,2) [note: 'el del producto al aprobarlo']
   indexes {
     (recuento_id, producto_id) [pk]
   }

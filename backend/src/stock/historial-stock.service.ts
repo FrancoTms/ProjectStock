@@ -50,6 +50,8 @@ type Fila = {
   observacion: string | null;
   // La operación original. null = no es de una transferencia.
   transferenciaId: string | null;
+  // El recuento que lo ajustó. null = no es de un recuento.
+  recuentoId: string | null;
   autor: string;
   sucursal: string;
   // El que se abre: en una variante, el que la agrupa.
@@ -247,7 +249,7 @@ export class HistorialStockService {
     return this.prisma.deEmpresa(negocioId).$queryRaw<Fila[]>(Prisma.sql`
       SELECT m.id, m.creado_en AS creadoEn, m.tipo, m.cantidad,
         m.stock_resultante AS stockResultante, m.motivo, m.observacion, m.autor,
-        m.transferencia_id AS transferenciaId,
+        m.transferencia_id AS transferenciaId, m.recuento_id AS recuentoId,
         s.nombre AS sucursal, COALESCE(v.producto_padre_id, v.id) AS productoId,
         v.nombre, v.variante, v.sku, v.unidad_medida AS unidadMedida
       FROM (

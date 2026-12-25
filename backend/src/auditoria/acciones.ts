@@ -133,6 +133,12 @@ export const ACCIONES = {
   'recuento.iniciar': { modulo: 'STOCK', nombre: 'Inició un recuento' },
   'recuento.finalizar': { modulo: 'STOCK', nombre: 'Finalizó un recuento' },
   'recuento.cancelar': { modulo: 'STOCK', nombre: 'Canceló un recuento' },
+  'recuento.recontar': {
+    modulo: 'STOCK',
+    nombre: 'Pidió volver a contar productos',
+  },
+  'recuento.aprobar': { modulo: 'STOCK', nombre: 'Aprobó un recuento' },
+  'recuento.descartar': { modulo: 'STOCK', nombre: 'Descartó un recuento' },
 } as const satisfies Record<string, DatosAccion>;
 
 export type Accion = keyof typeof ACCIONES;
@@ -185,6 +191,8 @@ export const CAMPOS = {
   productosAContar: 'Productos a contar',
   productosContados: 'Productos contados',
   productosSinContar: 'Productos sin contar',
+  productosARecontar: 'Productos a volver a contar',
+  productosAjustados: 'Productos ajustados',
   archivo: 'Archivo',
   productosCreados: 'Productos creados',
   productosActualizados: 'Productos actualizados',

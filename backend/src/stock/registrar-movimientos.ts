@@ -19,6 +19,7 @@ type NuevosMovimientos = {
   observacion?: string | null;
   // La operación que los originó, para abrirla desde el historial.
   transferenciaId?: string;
+  recuentoId?: string;
   // + entra, - sale.
   movimientos: { productoId: string; cantidad: Prisma.Decimal | number }[];
 };
@@ -108,6 +109,7 @@ export async function registrarMovimientos(
     motivo,
     observacion,
     transferenciaId,
+    recuentoId,
     movimientos,
   }: NuevosMovimientos,
 ): Promise<{ enNegativo: string[] }> {
@@ -137,6 +139,7 @@ export async function registrarMovimientos(
       motivo,
       observacion,
       transferenciaId,
+      recuentoId,
     };
   });
   // Una entrada siempre se acepta, aunque no alcance a salir del negativo.

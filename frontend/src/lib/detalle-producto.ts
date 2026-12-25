@@ -54,6 +54,8 @@ export type Movimiento = {
   observacion: string | null
   // La operación original. null = no es de una transferencia.
   transferenciaId: string | null
+  // El recuento que lo ajustó. null = no es de un recuento.
+  recuentoId: string | null
   autor: string
   creadoEn: string
   variante: string | null

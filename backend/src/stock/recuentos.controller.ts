@@ -16,14 +16,17 @@ import { RequierePermiso } from '../permisos/requiere-permiso.decorator.js';
 import { RequiereFuncion } from '../planes/requiere-funcion.decorator.js';
 import { BuscarCodigoDto } from '../productos/dto/buscar-codigo.dto.js';
 import {
+  AprobarRecuentoDto,
   BuscarParaContarDto,
   ContarDto,
   FinalizarRecuentoDto,
   IniciarRecuentoDto,
   ListarAContarDto,
   ListarRecuentosDto,
+  RecontarDto,
 } from './dto/recuentos.dto.js';
 import { RecuentosService } from './recuentos.service.js';
+import { RevisionRecuentosService } from './revision-recuentos.service.js';
 
 // Recuentos de inventario (HU-02-33). No pide stock.ver: se puede dejar contar a quien
 // no tiene que ver cuánto hay.
@@ -31,7 +34,10 @@ import { RecuentosService } from './recuentos.service.js';
 @RequiereFuncion('CONTROL_INVENTARIO')
 @Controller('stock/recuentos')
 export class RecuentosController {
-  constructor(private readonly recuentos: RecuentosService) {}
+  constructor(
+    private readonly recuentos: RecuentosService,
+    private readonly revision: RevisionRecuentosService,
+  ) {}
 
   // Los de la sucursal elegida en la barra superior; con "todas", los de cada una.
   @Get()
@@ -142,5 +148,41 @@ export class RecuentosController {
     @Param('id') id: string,
   ) {
     return this.recuentos.cancelar(negocioId, sesion.usuario.id, id);
+  }
+
+  // Revisar las diferencias (HU-02-34): aprobarlas, volver a contar o descartarlo.
+  @RequierePermiso('recuentos.aprobar')
+  @HttpCode(200)
+  @Post(':id/aprobacion')
+  aprobar(
+    @EmpresaActual() negocioId: string,
+    @SesionActual() sesion: SesionActiva,
+    @Param('id') id: string,
+    @Body() dto: AprobarRecuentoDto,
+  ) {
+    return this.revision.aprobar(negocioId, sesion.usuario.id, id, dto);
+  }
+
+  @RequierePermiso('recuentos.aprobar')
+  @HttpCode(204)
+  @Post(':id/reconteo')
+  recontar(
+    @EmpresaActual() negocioId: string,
+    @SesionActual() sesion: SesionActiva,
+    @Param('id') id: string,
+    @Body() dto: RecontarDto,
+  ) {
+    return this.revision.recontar(negocioId, sesion.usuario.id, id, dto);
+  }
+
+  @RequierePermiso('recuentos.aprobar')
+  @HttpCode(204)
+  @Post(':id/descarte')
+  descartar(
+    @EmpresaActual() negocioId: string,
+    @SesionActual() sesion: SesionActiva,
+    @Param('id') id: string,
+  ) {
+    return this.revision.descartar(negocioId, sesion.usuario.id, id);
   }
 }

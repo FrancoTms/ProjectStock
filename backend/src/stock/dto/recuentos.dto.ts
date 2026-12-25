@@ -6,6 +6,7 @@ import {
   IsArray,
   IsBoolean,
   IsIn,
+  IsISO8601,
   IsOptional,
   IsString,
   IsUUID,
@@ -76,7 +77,13 @@ export class BuscarParaContarDto {
   buscar?: string | null;
 }
 
-export const AVANCES = ['SIN_CONTAR', 'CONTADOS'] as const;
+export const AVANCES = [
+  'SIN_CONTAR',
+  'CONTADOS',
+  'CON_DIFERENCIA',
+  // Los que se corrigieron a mano después de contarlos.
+  'AJUSTADOS',
+] as const;
 
 export class ListarAContarDto extends PaginaDto {
   @Filtro()
@@ -108,4 +115,30 @@ export class FinalizarRecuentoDto {
   @IsOptional()
   @IsBoolean({ message: 'La confirmación no es válida' })
   aunqueFalten?: boolean;
+}
+
+// Lo que se estaba revisando.
+class RevisionDto {
+  // Cuándo se había finalizado: si se volvió a contar, ya no es el que se vio.
+  @IsISO8601({ strict: true }, { message: 'Falta qué recuento se revisó' })
+  finalizadoEn: string;
+}
+
+export class AprobarRecuentoDto extends RevisionDto {
+  // Ya se vio cuáles se corrigieron a mano después de contarlos y se aprueba igual.
+  @IsOptional()
+  @IsBoolean({ message: 'La confirmación no es válida' })
+  aunqueAjustados?: boolean;
+}
+
+export class RecontarDto extends RevisionDto {
+  @IsArray({ message: 'Elegí al menos un producto' })
+  @ArrayNotEmpty({ message: 'Elegí al menos un producto' })
+  @ArrayMaxSize(500, { message: 'Podés elegir hasta 500 productos' })
+  @ArrayUnique({ message: 'Hay un producto repetido' })
+  @IsUUID(undefined, {
+    each: true,
+    message: 'Alguno de los productos elegidos no es válido',
+  })
+  productoIds: string[];
 }

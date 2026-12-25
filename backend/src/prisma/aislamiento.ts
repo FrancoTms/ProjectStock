@@ -24,9 +24,9 @@ const CATALOGOS = ['Plan', 'Permiso'];
 // HU-02-24).
 const SOLO_ALTAS = ['Auditoria', 'MovimientoStock'];
 
-// Con ellos se irían sus movimientos: un producto se desactiva (HU-02-05) y una
-// transferencia se cancela (HU-02-31).
-const SIN_BORRADO = ['Producto', 'Transferencia'];
+// Con ellos se irían sus movimientos: un producto se desactiva (HU-02-05), una
+// transferencia se cancela (HU-02-31) y un recuento se descarta (HU-02-34).
+const SIN_BORRADO = ['Producto', 'Transferencia', 'Recuento'];
 
 // Registro inexistente o referencia a uno que no es de la empresa.
 const CODIGOS_NO_ENCONTRADO = ['P2025', 'P2003'];
