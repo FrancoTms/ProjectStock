@@ -162,8 +162,7 @@ export class StockController {
     return this.ajustes.ajustar(negocioId, sesion.usuario.id, dto);
   }
 
-  // El producto que se escaneó, con lo que hay en esa sucursal (HU-02-20). También
-  // les sirve a los recuentos.
+  // El producto que se escaneó, con lo que hay en esa sucursal (HU-02-20).
   @RequierePermiso('stock.ajustar')
   @Get('por-codigo')
   porCodigo(

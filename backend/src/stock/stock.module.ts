@@ -8,13 +8,15 @@ import { CargaInicialService } from './carga-inicial.service.js';
 import { ConsultaStockService } from './consulta-stock.service.js';
 import { HistorialStockService } from './historial-stock.service.js';
 import { LimitesStockService } from './limites-stock.service.js';
+import { RecuentosController } from './recuentos.controller.js';
+import { RecuentosService } from './recuentos.service.js';
 import { StockController } from './stock.controller.js';
 import { TransferenciasController } from './transferencias.controller.js';
 import { TransferenciasService } from './transferencias.service.js';
 
 @Module({
   imports: [PermisosModule, PlanesModule, SucursalesModule],
-  controllers: [StockController, TransferenciasController],
+  controllers: [StockController, TransferenciasController, RecuentosController],
   providers: [
     ConsultaStockService,
     LimitesStockService,
@@ -23,6 +25,7 @@ import { TransferenciasService } from './transferencias.service.js';
     HistorialStockService,
     AlertasStockService,
     TransferenciasService,
+    RecuentosService,
   ],
 })
 export class StockModule {}

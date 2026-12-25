@@ -30,7 +30,7 @@ const NO_VALIDA =
 
 // Siempre positiva: el signo lo da la operación. Cuántos decimales acepta depende de
 // la unidad del producto.
-const Cantidad = () =>
+export const Cantidad = () =>
   applyDecorators(
     IsNumber({ maxDecimalPlaces: 3 }, { message: NO_VALIDA }),
     Min(0, { message: NO_VALIDA }),

@@ -101,7 +101,7 @@ El catálogo y los precios son de la empresa; las cantidades, de cada sucursal (
 - Un producto o una variante puede tener varios códigos de barras (hasta 20): van siempre como lista, en `codigosBarras`. Al editar, la lista que llega reemplaza a la que había
 - Un código de 8, 12 o 13 números se toma como EAN-8, UPC o EAN-13 y su dígito verificador tiene que estar bien; cualquier otro es interno y vale como está. La cuenta está en `backend/src/productos/codigos-barras.ts` y en `frontend/src/lib/codigos-barras.ts`: si cambia una, cambiá la otra. Al editar se controlan solo los que se suman
 - Un lector de códigos escribe como un teclado y termina con Enter (HU-02-20). Para encontrar lo que se escaneó está `buscarPorCodigo()` (`backend/src/productos/por-codigo.ts`): busca el código de barras exacto y, si nadie lo tiene, el SKU. Puede devolver uno inactivo o que agrupa variantes. Si no hay ninguno, responde un 404 `CODIGO_SIN_PRODUCTO` y la pantalla ofrece crearlo en `/productos/nuevo?codigo=…`
-- Donde se arme una lista escaneando (como los recuentos), usá `useEscaneo()` (`frontend/src/lib/escaneo.ts`) con `<Escaner>`: agrega el producto con lo que hay en la sucursal y, si ya estaba, suma 1. Cada fila es una `<FilaCantidad>`. Los ejemplos son `AjusteVariosPage` y `NuevaTransferenciaPage`
+- Donde se arme una lista escaneando, usá `useEscaneo()` (`frontend/src/lib/escaneo.ts`) con `<Escaner>`: agrega el producto con lo que hay en la sucursal y, si ya estaba, suma 1. Cada fila es una `<FilaCantidad>`. Los ejemplos son `AjusteVariosPage` y `NuevaTransferenciaPage`. Si cada código se guarda al escanearlo, como en los recuentos, usá `useCodigos()`
 - Los campos del alta y de la edición son los mismos: el formulario está en `frontend/src/components/CamposProducto.tsx`, y las validaciones, en `DatosProductoDto` y `frontend/src/lib/formulario-producto.ts`
 - Con movimientos, la unidad de medida ya no se puede cambiar
 - La unidad de medida define qué cantidades se aceptan: por unidad, enteras; las demás, hasta 3 decimales. En el backend controlalas con `errorDeCantidad()` (`backend/src/productos/unidades.ts`), y en el frontend mostralas con `formatearCantidad()` (`lib/productos.ts`)
@@ -140,6 +140,17 @@ Mercadería que va de una sucursal a otra (HU-02-31). Dependen de la función `T
 - Verla, recibirla y cancelarla no dependen del plan: si la empresa baja de plan con mercadería en camino, la puede cerrar en las sucursales que siguen operando
 - `TransferenciasService` bloquea siempre en el mismo orden: el stock, la sucursal y la transferencia. Si sumás otro paso, respetalo
 - No se borran: `deEmpresa()` lo rechaza, porque se irían sus movimientos
+
+## Recuentos de inventario
+Contar lo que hay en una sucursal para compararlo con el sistema (HU-02-33). Dependen de la función `CONTROL_INVENTARIO` del plan y del permiso `recuentos.hacer`:
+- Al iniciarlo se guarda en `recuento_items` la lista de productos a contar: todos, los de una categoría con sus subcategorías o los que se eligen. Uno creado después no entra solo: se agrega al escanearlo (`agregado`)
+- Lo contado se guarda en el momento. Escanear suma 1 en el servidor, así que varias personas pueden contar el mismo producto a la vez. La cantidad escrita a mano reemplaza a la que había y, si mientras tanto la cambió otra persona, se rechaza con un 409 `CONTEO_CAMBIO`
+- No mueve stock. Al contar un producto se guarda también lo que decía el sistema (`stock_al_contar`): la diferencia sale de ahí, y no de lo que hay ahora, para que las ventas y los movimientos posteriores no la cambien. El ajuste de las diferencias es la HU-02-34
+- `contado` en `null` es sin contar, que no es lo mismo que 0. Se puede finalizar con productos sin contar, confirmándolo con `aunqueFalten`: a esos no hay que ajustarlos
+- Con `ocultarStock`, la cantidad del sistema no sale del backend mientras se cuenta, para nadie. Después la ve quien tiene `recuentos.aprobar`. Sin el permiso `stock.ver` no se ve nunca
+- Un producto no puede estar en dos recuentos en curso de la misma sucursal: se ajustaría dos veces. Lo controla `exigirSinOtroRecuento()`, dentro de `conCupo()`
+- Quiénes contaron cada producto queda en `recuento_contadores`. La cuenta compartida figura como "Empleado"
+- `RecuentosService` bloquea siempre en el mismo orden: el stock y el recuento
 
 ## Variantes de producto
 Talles, colores u otras (HU-02-17). Son opcionales y dependen de la función `PRODUCTOS_AVANZADOS` del plan:
