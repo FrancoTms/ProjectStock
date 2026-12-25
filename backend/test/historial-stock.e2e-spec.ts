@@ -257,6 +257,7 @@ describe('Historial de movimientos (e2e)', () => {
           motivo: 'ERROR_DE_CARGA',
           observacion: 'Conté de nuevo',
           transferenciaId: null,
+          recuentoId: null,
           autor: 'dueno',
           sucursal: nombre,
           producto,

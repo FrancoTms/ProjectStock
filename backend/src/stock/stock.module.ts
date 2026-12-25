@@ -10,6 +10,7 @@ import { HistorialStockService } from './historial-stock.service.js';
 import { LimitesStockService } from './limites-stock.service.js';
 import { RecuentosController } from './recuentos.controller.js';
 import { RecuentosService } from './recuentos.service.js';
+import { RevisionRecuentosService } from './revision-recuentos.service.js';
 import { StockController } from './stock.controller.js';
 import { TransferenciasController } from './transferencias.controller.js';
 import { TransferenciasService } from './transferencias.service.js';
@@ -26,6 +27,7 @@ import { TransferenciasService } from './transferencias.service.js';
     AlertasStockService,
     TransferenciasService,
     RecuentosService,
+    RevisionRecuentosService,
   ],
 })
 export class StockModule {}

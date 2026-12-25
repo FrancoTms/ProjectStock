@@ -153,6 +153,7 @@ model Usuario {
   transferenciasCerradas Transferencia[]        @relation("CerradaPor")
   recuentosIniciados     Recuento[]             @relation("IniciadoPor")
   recuentosCerrados      Recuento[]             @relation("CerradoPor")
+  recuentosResueltos     Recuento[]             @relation("ResueltoPor")
   productosContados      RecuentoContador[]
 
   @@unique([id, negocioId]) // destino de las FK compuestas de UsuarioSucursal, AvisoUsuario, PreferenciaAviso y RecuentoContador
@@ -664,6 +665,8 @@ model MovimientoStock {
   observacion     String?           @db.VarChar(300)
   // La operación original (HU-02-29). null = no es de una transferencia.
   transferenciaId String?           @map("transferencia_id")
+  // El recuento que se aprobó (HU-02-34). null = no es de un recuento.
+  recuentoId      String?           @map("recuento_id")
   creadoEn        DateTime          @default(now()) @map("creado_en")
 
   // Las FK incluyen negocioId: todo tiene que ser del mismo negocio.
@@ -672,6 +675,7 @@ model MovimientoStock {
   sucursal      Sucursal       @relation(fields: [sucursalId, negocioId], references: [id, negocioId], onDelete: Cascade)
   usuario       Usuario?       @relation(fields: [usuarioId], references: [id], onDelete: SetNull)
   transferencia Transferencia? @relation(fields: [transferenciaId, negocioId], references: [id, negocioId], onDelete: Cascade)
+  recuento      Recuento?      @relation(fields: [recuentoId, negocioId], references: [id, negocioId], onDelete: Cascade)
 
   @@index([negocioId, creadoEn]) // el historial de la empresa, por fecha
   @@index([negocioId, productoId, creadoEn])
@@ -744,12 +748,18 @@ enum AlcanceRecuento {
 
 enum EstadoRecuento {
   EN_CURSO
+  // Se terminó de contar: falta revisar las diferencias.
   FINALIZADO
+  // Se dejó sin terminar.
   CANCELADO
+  // Se ajustaron las diferencias (HU-02-34).
+  APROBADO
+  // Se revisó y no se usó: el stock no cambió.
+  DESCARTADO
 }
 
 // Contar lo que hay en una sucursal para compararlo con el sistema (HU-02-33). No mueve
-// stock: las diferencias se ajustan al aprobarlo (HU-02-34).
+// stock hasta que se aprueba: ahí se ajustan las diferencias (HU-02-34).
 model Recuento {
   id            String          @id @default(uuid())
   negocioId     String          @map("negocio_id")
@@ -769,15 +779,21 @@ model Recuento {
   cerradoPorId  String?         @map("cerrado_por_id")
   cerradoPor    String?         @map("cerrado_por") @db.VarChar(255)
   cerradoEn     DateTime?       @map("cerrado_en")
+  // Quién lo aprobó o lo descartó, y cuándo (HU-02-34). null = no se resolvió.
+  resueltoPorId String?         @map("resuelto_por_id")
+  resueltoPor   String?         @map("resuelto_por") @db.VarChar(255)
+  resueltoEn    DateTime?       @map("resuelto_en")
 
   // La FK incluye negocioId: la sucursal tiene que ser del mismo negocio.
-  negocio       Negocio        @relation(fields: [negocioId], references: [id], onDelete: Cascade)
-  sucursal      Sucursal       @relation(fields: [sucursalId, negocioId], references: [id, negocioId], onDelete: Cascade)
-  usuarioInicio Usuario?       @relation("IniciadoPor", fields: [iniciadoPorId], references: [id], onDelete: SetNull)
-  usuarioCierre Usuario?       @relation("CerradoPor", fields: [cerradoPorId], references: [id], onDelete: SetNull)
-  items         RecuentoItem[]
+  negocio           Negocio           @relation(fields: [negocioId], references: [id], onDelete: Cascade)
+  sucursal          Sucursal          @relation(fields: [sucursalId, negocioId], references: [id, negocioId], onDelete: Cascade)
+  usuarioInicio     Usuario?          @relation("IniciadoPor", fields: [iniciadoPorId], references: [id], onDelete: SetNull)
+  usuarioCierre     Usuario?          @relation("CerradoPor", fields: [cerradoPorId], references: [id], onDelete: SetNull)
+  usuarioResolucion Usuario?          @relation("ResueltoPor", fields: [resueltoPorId], references: [id], onDelete: SetNull)
+  items             RecuentoItem[]
+  movimientos       MovimientoStock[]
 
-  @@unique([id, negocioId]) // destino de la FK compuesta de RecuentoItem
+  @@unique([id, negocioId]) // destino de las FK compuestas de RecuentoItem y MovimientoStock
   @@index([negocioId, creadoEn])
   @@index([sucursalId, estado])
   @@map("recuentos")
@@ -796,6 +812,11 @@ model RecuentoItem {
   contadoEn     DateTime? @map("contado_en")
   // true = no estaba en la lista y se sumó al escanearlo.
   agregado      Boolean   @default(false)
+  // true = al revisarlo se pidió volver a contarlo.
+  recontar      Boolean   @default(false)
+  // El del producto al aprobarlo, para que el valor de la diferencia no cambie después.
+  // null = no se aprobó o no tenía costo.
+  costo         Decimal?  @db.Decimal(12, 2)
 
   recuento   Recuento           @relation(fields: [recuentoId, negocioId], references: [id, negocioId], onDelete: Cascade)
   producto   Producto           @relation(fields: [productoId, negocioId], references: [id, negocioId], onDelete: Cascade)

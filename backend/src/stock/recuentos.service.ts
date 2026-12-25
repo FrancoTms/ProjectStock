@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -55,6 +56,8 @@ const DATOS = {
   creadoEn: true,
   cerradoPor: true,
   cerradoEn: true,
+  resueltoPor: true,
+  resueltoEn: true,
   sucursal: { select: { id: true, nombre: true } },
 } satisfies Prisma.RecuentoSelect;
 
@@ -74,12 +77,16 @@ type FilaAContar = {
   stockAlContar: Prisma.Decimal | null;
   contadoEn: Date | null;
   agregado: boolean | number;
+  recontar: boolean | number;
   hay: Prisma.Decimal;
+  costo: Prisma.Decimal | null;
+  // Llega como 0 o 1.
+  ajustado: number;
 };
 
 // Contar lo que hay en una sucursal (HU-02-33). Lo que se cuenta queda guardado en el
 // momento, así se puede seguir después y entre varias personas. No mueve stock: las
-// diferencias se ajustan al aprobarlo (HU-02-34).
+// diferencias se ajustan al aprobarlo, en RevisionRecuentosService (HU-02-34).
 @Injectable()
 export class RecuentosService {
   constructor(
@@ -303,7 +310,7 @@ export class RecuentosService {
     );
   }
 
-  // Con cuánto se avanzó y qué puede hacer quien lo mira.
+  // Con cuánto se avanzó, qué diferencias hay y qué puede hacer quien lo mira.
   async ver(negocioId: string, usuarioId: string, id: string) {
     const { recuento, disponibles } = await this.buscar(
       negocioId,
@@ -311,23 +318,73 @@ export class RecuentosService {
       id,
     );
     const db = this.prisma.deEmpresa(negocioId);
-    const [productos, contados, veStock] = await Promise.all([
-      db.recuentoItem.count({ where: { recuentoId: id } }),
-      db.recuentoItem.count({
-        where: { recuentoId: id, contado: { not: null } },
-      }),
-      this.veStock(usuarioId, recuento),
-    ]);
+    const [productos, contados, { veStock, veCosto, aprueba }] =
+      await Promise.all([
+        db.recuentoItem.count({ where: { recuentoId: id } }),
+        db.recuentoItem.count({
+          where: { recuentoId: id, contado: { not: null } },
+        }),
+        this.loQueVe(usuarioId, recuento),
+      ]);
+    const opera = disponibles.some(
+      (s) => s.id === recuento.sucursal.id && !s.soloConsulta,
+    );
     return {
       ...recuento,
       productos,
       contados,
       veStock,
-      puedeContar:
-        recuento.estado === 'EN_CURSO' &&
-        disponibles.some(
-          (s) => s.id === recuento.sucursal.id && !s.soloConsulta,
-        ),
+      // null = todavía no se terminó de contar, o no las puede ver.
+      diferencias:
+        veStock && seRevisa(recuento)
+          ? await this.diferencias(negocioId, recuento, veCosto)
+          : null,
+      puedeContar: recuento.estado === 'EN_CURSO' && opera,
+      puedeResolver: recuento.estado === 'FINALIZADO' && opera && aprueba,
+    };
+  }
+
+  // Cuántos productos no coinciden y, para quien ve los costos, cuánto valen.
+  private async diferencias(
+    negocioId: string,
+    recuento: RecuentoBuscado,
+    veCosto: boolean,
+  ) {
+    const costo = costoDe(recuento);
+    const [suma] = await this.prisma.deEmpresa(negocioId).$queryRaw<
+      {
+        faltan: bigint;
+        sobran: bigint;
+        ajustados: bigint;
+        sinCosto: bigint;
+        valorFaltante: Prisma.Decimal;
+        valorSobrante: Prisma.Decimal;
+      }[]
+    >(Prisma.sql`
+      SELECT COUNT(IF(d.diferencia < 0, 1, NULL)) AS faltan,
+        COUNT(IF(d.diferencia > 0, 1, NULL)) AS sobran,
+        COUNT(IF(d.ajustado, 1, NULL)) AS ajustados,
+        COUNT(IF(d.costo IS NULL, 1, NULL)) AS sinCosto,
+        COALESCE(SUM(IF(d.diferencia < 0, -d.valor, 0)), 0) AS valorFaltante,
+        COALESCE(SUM(IF(d.diferencia > 0, d.valor, 0)), 0) AS valorSobrante
+      FROM (
+        SELECT ${DIFERENCIA} AS diferencia, ${costo} AS costo,
+          ROUND(${DIFERENCIA} * ${costo}, 2) AS valor,
+          ${ajustadoDespues(negocioId, recuento)} AS ajustado
+        FROM recuento_items i
+        JOIN productos v ON v.id = i.producto_id
+        WHERE i.negocio_id = ${negocioId} AND i.recuento_id = ${recuento.id}
+          AND ${DIFERENCIA} <> 0
+      ) d`);
+    return {
+      faltan: Number(suma.faltan),
+      sobran: Number(suma.sobran),
+      ajustados: Number(suma.ajustados),
+      ...(veCosto && {
+        sinCosto: Number(suma.sinCosto),
+        valorFaltante: suma.valorFaltante,
+        valorSobrante: suma.valorSobrante,
+      }),
     };
   }
 
@@ -347,6 +404,15 @@ export class RecuentosService {
     }
     if (avance === 'SIN_CONTAR') filtros.push(Prisma.sql`i.contado IS NULL`);
     if (avance === 'CONTADOS') filtros.push(Prisma.sql`i.contado IS NOT NULL`);
+    if (avance === 'CON_DIFERENCIA' || avance === 'AJUSTADOS') {
+      // El filtro solo ya diría cuáles no coinciden.
+      const { veStock } = await this.loQueVe(usuarioId, recuento);
+      if (!veStock) throw stockOculto();
+      filtros.push(Prisma.sql`${DIFERENCIA} <> 0`);
+      if (avance === 'AJUSTADOS') {
+        filtros.push(ajustadoDespues(negocioId, recuento));
+      }
+    }
     const where = Prisma.join(filtros, ' AND ');
 
     const db = this.prisma.deEmpresa(negocioId);
@@ -495,7 +561,7 @@ export class RecuentosService {
     negocioId: string,
     actorId: string,
     id: string,
-    estado: Exclude<EstadoRecuento, 'EN_CURSO'>,
+    estado: Extract<EstadoRecuento, 'FINALIZADO' | 'CANCELADO'>,
     aunqueFalten = false,
   ) {
     const { recuento } = await this.buscarParaContar(negocioId, actorId, id);
@@ -560,6 +626,19 @@ export class RecuentosService {
     return { recuento, disponibles };
   }
 
+  // Lo aprueba o lo descarta quien puede aprobar y ve la cantidad del sistema: a ciegas
+  // no se revisa.
+  async buscarParaRevisar(negocioId: string, usuarioId: string, id: string) {
+    const { recuento } = await this.buscarParaContar(negocioId, usuarioId, id);
+    const { veStock } = await this.loQueVe(usuarioId, {
+      ...recuento,
+      // Si justo cambió de estado, eso se controla después, con el recuento bloqueado.
+      estado: 'FINALIZADO',
+    });
+    if (!veStock) throw stockOculto();
+    return recuento;
+  }
+
   private async buscarParaContar(
     negocioId: string,
     usuarioId: string,
@@ -574,16 +653,20 @@ export class RecuentosService {
 
   // Si se ocultó, no la ve nadie mientras se cuenta: quien cuenta puede ser también
   // quien aprueba. Después, solo quien aprueba.
-  private async veStock(
+  private async loQueVe(
     usuarioId: string,
     recuento: { ocultarStock: boolean; estado: EstadoRecuento },
   ) {
     const { permisos } = await this.permisos.delUsuario(usuarioId);
-    if (!permisos.includes('stock.ver')) return false;
-    if (!recuento.ocultarStock) return true;
-    return (
-      recuento.estado === 'FINALIZADO' && permisos.includes('recuentos.aprobar')
-    );
+    const veStock =
+      permisos.includes('stock.ver') &&
+      (!recuento.ocultarStock ||
+        (seRevisa(recuento) && permisos.includes('recuentos.aprobar')));
+    return {
+      veStock,
+      veCosto: veStock && permisos.includes('costos.ver'),
+      aprueba: veStock && permisos.includes('recuentos.aprobar'),
+    };
   }
 
   // Siempre en este orden, para no trabarse con otra operación: el stock y el recuento.
@@ -657,14 +740,15 @@ export class RecuentosService {
     const filas = await db.$queryRaw<FilaAContar[]>(Prisma.sql`
       SELECT v.id, v.sku, v.nombre, v.variante, v.unidad_medida AS unidadMedida,
         i.contado, i.stock_al_contar AS stockAlContar, i.contado_en AS contadoEn,
-        i.agregado, s.cantidad AS hay
+        i.agregado, i.recontar, s.cantidad AS hay, ${costoDe(recuento)} AS costo,
+        ${ajustadoDespues(negocioId, recuento)} AS ajustado
       ${desdeItems(negocioId, recuento)}
       WHERE i.negocio_id = ${negocioId} AND i.recuento_id = ${recuento.id}
         AND ${where}
       ORDER BY p.nombre, p.id, v.orden_variante, v.id
       LIMIT ${POR_PAGINA} OFFSET ${desde}`);
-    const [veStock, contadores] = await Promise.all([
-      this.veStock(usuarioId, recuento),
+    const [{ veStock, veCosto }, contadores] = await Promise.all([
+      this.loQueVe(usuarioId, recuento),
       db.recuentoContador.findMany({
         where: {
           recuentoId: recuento.id,
@@ -674,17 +758,32 @@ export class RecuentosService {
         select: { productoId: true, autor: true },
       }),
     ]);
-    return filas.map(({ stockAlContar, hay, agregado, ...fila }) => ({
-      ...fila,
-      agregado: !!agregado,
-      contadores: contadores
-        .filter((c) => c.productoId === fila.id)
-        .map((c) => c.autor),
-      // Lo que dice el sistema: al contarlo o, si falta, ahora. No viene si se oculta.
-      ...(veStock && {
-        stock: stockAlContar ?? (recuento.estado === 'EN_CURSO' ? hay : null),
+    return filas.map(
+      ({
+        stockAlContar,
+        hay,
+        agregado,
+        recontar,
+        costo,
+        ajustado,
+        ...fila
+      }) => ({
+        ...fila,
+        agregado: !!agregado,
+        recontar: !!recontar,
+        contadores: contadores
+          .filter((c) => c.productoId === fila.id)
+          .map((c) => c.autor),
+        // Lo que dice el sistema: al contarlo o, si falta, ahora. No viene si se oculta.
+        ...(veStock && {
+          stock: stockAlContar ?? (recuento.estado === 'EN_CURSO' ? hay : null),
+        }),
+        // Para revisarlo: lo que hay ahora, si se movió después de contarlo.
+        ...(veStock &&
+          recuento.estado === 'FINALIZADO' && { hay, ajustado: !!ajustado }),
+        ...(veCosto && seRevisa(recuento) && { costo }),
       }),
-    }));
+    );
   }
 }
 
@@ -694,6 +793,37 @@ type RecuentoBuscado = {
   ocultarStock: boolean;
   sucursal: { id: string };
 };
+
+// Ya se terminó de contar: se ven las diferencias.
+const seRevisa = ({ estado }: { estado: EstadoRecuento }) =>
+  estado !== 'EN_CURSO' && estado !== 'CANCELADO';
+
+// Lo contado menos lo que decía el sistema en ese momento. Lo que se vendió o se movió
+// después no la cambia. NULL = sin contar.
+export const DIFERENCIA = Prisma.sql`(i.contado - i.stock_al_contar)`;
+
+// Al aprobarlo queda el de ese momento; antes es el del producto.
+const costoDe = ({ estado }: RecuentoBuscado) =>
+  estado === 'APROBADO' ? Prisma.sql`i.costo` : Prisma.sql`v.precio_costo`;
+
+// Si después de contarlo se corrigió con un ajuste, puede haber sido por esta misma
+// diferencia: al aprobarlo se ajustaría dos veces. Una devolución es mercadería que entró.
+export const ajustadoDespues = (
+  negocioId: string,
+  recuento: Pick<RecuentoBuscado, 'estado' | 'sucursal'>,
+) =>
+  recuento.estado === 'FINALIZADO'
+    ? Prisma.sql`EXISTS (
+        SELECT 1 FROM movimientos_stock m
+        WHERE m.negocio_id = ${negocioId} AND m.producto_id = i.producto_id
+          AND m.sucursal_id = ${recuento.sucursal.id} AND m.tipo = 'AJUSTE'
+          AND m.motivo <> 'DEVOLUCION' AND m.creado_en > i.contado_en)`
+    : Prisma.sql`FALSE`;
+
+const stockOculto = () =>
+  new ForbiddenException(
+    'La cantidad del sistema está oculta para vos en este recuento',
+  );
 
 // i: el producto en el recuento; p: el que agrupa a v o, si no es una variante, el mismo.
 const desdeItems = (negocioId: string, recuento: RecuentoBuscado) => Prisma.sql`
@@ -751,13 +881,13 @@ async function exigirEnCurso(
     error: 'Conflict',
     codigo: 'RECUENTO_CERRADO',
     message:
-      estado === 'FINALIZADO'
-        ? 'Este recuento ya se finalizó'
-        : 'Este recuento se canceló',
+      estado === 'CANCELADO'
+        ? 'Este recuento se canceló'
+        : 'Este recuento ya se finalizó',
   });
 }
 
-// Un producto no se cuenta en dos recuentos a la vez en la misma sucursal: la diferencia
+// Un producto no está en dos recuentos sin resolver de la misma sucursal: la diferencia
 // se ajustaría dos veces.
 async function exigirSinOtroRecuento(
   tx: Prisma.TransactionClient,
@@ -767,8 +897,17 @@ async function exigirSinOtroRecuento(
   const pedidos = new Set(productoIds);
   const ocupados = (
     await tx.recuentoItem.findMany({
-      where: { recuento: { sucursalId: sucursal.id, estado: 'EN_CURSO' } },
-      select: { productoId: true, recuentoId: true },
+      where: {
+        recuento: {
+          sucursalId: sucursal.id,
+          estado: { in: ['EN_CURSO', 'FINALIZADO'] },
+        },
+      },
+      select: {
+        productoId: true,
+        recuentoId: true,
+        recuento: { select: { estado: true } },
+      },
     })
   ).filter((item) => pedidos.has(item.productoId));
   if (!ocupados.length) return;
@@ -778,12 +917,16 @@ async function exigirSinOtroRecuento(
       : ocupados.length === 1
         ? '1 de estos productos'
         : `${ocupados.length} de estos productos`;
+  const [{ recuentoId, recuento }] = ocupados;
   throw new ConflictException({
     statusCode: 409,
     error: 'Conflict',
     codigo: 'OTRO_RECUENTO_EN_CURSO',
-    recuentoId: ocupados[0].recuentoId,
-    message: `En ${sucursal.nombre} ya hay otro recuento en curso con ${cuales}: primero finalizalo o cancelalo`,
+    recuentoId,
+    message:
+      recuento.estado === 'EN_CURSO'
+        ? `En ${sucursal.nombre} ya hay otro recuento en curso con ${cuales}: primero hay que terminarlo o cancelarlo`
+        : `En ${sucursal.nombre} hay un recuento sin aprobar con ${cuales}: primero hay que aprobarlo o descartarlo`,
   });
 }
 
