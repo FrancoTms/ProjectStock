@@ -163,7 +163,7 @@ export class StockController {
   }
 
   // El producto que se escaneó, con lo que hay en esa sucursal (HU-02-20). También
-  // les sirve a las transferencias y a los recuentos.
+  // les sirve a los recuentos.
   @RequierePermiso('stock.ajustar')
   @Get('por-codigo')
   porCodigo(

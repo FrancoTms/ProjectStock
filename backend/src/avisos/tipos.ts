@@ -30,6 +30,15 @@ export const TIPOS_DE_AVISO = {
     canales: SOLO_SISTEMA,
     obligatorio: false,
   },
+  TRANSFERENCIA: {
+    nombre: 'Transferencias',
+    descripcion:
+      'Cuando envían mercadería a una de tus sucursales, la cancelan o reciben la que envió la tuya.',
+    permiso: 'stock.transferir',
+    ruta: '/stock/transferencias',
+    canales: SOLO_SISTEMA,
+    obligatorio: false,
+  },
   INVITACION_ACEPTADA: {
     nombre: 'Invitaciones aceptadas',
     descripcion: 'Cuando una persona que invitaron se suma a la empresa.',

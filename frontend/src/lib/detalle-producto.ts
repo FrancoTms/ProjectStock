@@ -52,6 +52,8 @@ export type Movimiento = {
   stockResultante: string
   motivo: Motivo | null
   observacion: string | null
+  // La operación original. null = no es de una transferencia.
+  transferenciaId: string | null
   autor: string
   creadoEn: string
   variante: string | null

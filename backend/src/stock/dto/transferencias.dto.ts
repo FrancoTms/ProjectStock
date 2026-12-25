@@ -1,0 +1,86 @@
+import { Transform, Type } from 'class-transformer';
+import {
+  ArrayMaxSize,
+  ArrayNotEmpty,
+  ArrayUnique,
+  IsArray,
+  IsIn,
+  IsNumber,
+  IsPositive,
+  IsString,
+  IsUUID,
+  Max,
+  MaxLength,
+  ValidateNested,
+} from 'class-validator';
+import { SiTieneValor, vacioANull } from '../../auth/dto/opcionales.js';
+import { EstadoTransferencia } from '../../generated/prisma/client.js';
+import {
+  Filtro,
+  PaginaDto,
+} from '../../productos/dto/filtros-de-listado.dto.js';
+import { STOCK_MAXIMO } from './ajustar-stock.dto.js';
+
+class CantidadEnviadaDto {
+  @IsUUID(undefined, { message: 'El producto elegido no es válido' })
+  productoId: string;
+
+  // Cuántos decimales acepta depende de la unidad del producto.
+  @IsNumber(
+    { maxDecimalPlaces: 3 },
+    { message: 'La cantidad tiene que ser un número, con hasta 3 decimales' },
+  )
+  @IsPositive({ message: 'La cantidad tiene que ser mayor que 0' })
+  @Max(STOCK_MAXIMO, { message: 'La cantidad es demasiado alta' })
+  cantidad: number;
+}
+
+export class EnviarTransferenciaDto {
+  @IsUUID(undefined, { message: 'Elegí la sucursal de origen' })
+  origenId: string;
+
+  @IsUUID(undefined, { message: 'Elegí la sucursal de destino' })
+  destinoId: string;
+
+  @Transform(vacioANull)
+  @SiTieneValor()
+  @IsString({ message: 'La observación no es válida' })
+  @MaxLength(300, {
+    message: 'La observación puede tener hasta 300 caracteres',
+  })
+  observacion?: string | null;
+
+  @IsArray({ message: 'Agregá al menos un producto' })
+  @ArrayNotEmpty({ message: 'Agregá al menos un producto' })
+  @ArrayMaxSize(200, {
+    message: 'Podés transferir hasta 200 productos a la vez',
+  })
+  @ArrayUnique((p?: CantidadEnviadaDto) => p?.productoId, {
+    message: 'Hay un producto repetido',
+  })
+  @ValidateNested({ each: true })
+  @Type(() => CantidadEnviadaDto)
+  productos: CantidadEnviadaDto[];
+}
+
+export class ListarTransferenciasDto extends PaginaDto {
+  @Filtro()
+  @IsIn(Object.values(EstadoTransferencia), {
+    message: 'El estado no es válido',
+  })
+  estado?: EstadoTransferencia | null;
+}
+
+// Para elegir qué enviar desde esa sucursal.
+export class BuscarParaTransferirDto {
+  @IsUUID(undefined, { message: 'Elegí la sucursal de origen' })
+  sucursalId: string;
+
+  // Nombre, SKU o código de barras.
+  @Filtro()
+  @IsString({ message: 'La búsqueda no es válida' })
+  @MaxLength(100, {
+    message: 'La búsqueda no puede superar los 100 caracteres',
+  })
+  buscar?: string | null;
+}

@@ -233,8 +233,6 @@ export class SucursalesService {
   }
 
   // Lo que impide desactivar una sucursal.
-  // PENDIENTE: todavía no hay tabla de transferencias. La historia que la cree
-  // (HU-02-31) tiene que consultarla acá, con el `tx`; lo recuerda un test.
   async pendientes(
     tx: Prisma.TransactionClient,
     negocioId: string,
@@ -245,6 +243,15 @@ export class SucursalesService {
     soloDeInactivos?: boolean;
     transferencias: boolean;
   }> {
+    // Si justo están enviando algo desde o hacia ella, espera a que se guarde. FOR
+    // SHARE: lee lo último guardado, no lo que había al empezar la transacción.
+    await bloquearFila(tx, 'sucursales', negocioId, id);
+    const enTransito = await tx.$queryRaw<{ id: string }[]>`
+      SELECT id FROM transferencias
+      WHERE negocio_id = ${negocioId} AND estado = 'EN_TRANSITO'
+        AND (origen_id = ${id} OR destino_id = ${id})
+      LIMIT 1
+      FOR SHARE`;
     // Un stock negativo también es algo por resolver.
     const conStock = await tx.stock.findFirst({
       where: { negocioId, sucursalId: id, cantidad: { not: 0 } },
@@ -254,7 +261,7 @@ export class SucursalesService {
     return {
       stock: conStock !== null,
       soloDeInactivos: conStock?.producto.activo === false,
-      transferencias: false,
+      transferencias: enTransito.length > 0,
     };
   }
 

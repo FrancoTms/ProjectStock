@@ -86,6 +86,15 @@ export function BajarPlan({ plan, onCerrar, onListo }: Props) {
             </ul>
           </div>
         )}
+        {datos.transferenciasEnTransito > 0 && (
+          <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
+            {datos.transferenciasEnTransito === 1
+              ? 'Tenés una transferencia en tránsito: recibila o cancelala'
+              : `Tenés ${datos.transferenciasEnTransito} transferencias en tránsito: recibilas o cancelalas`}{' '}
+            antes del cambio. Después, no vas a poder hacerlo en las sucursales que queden solo para
+            consulta.
+          </p>
+        )}
 
         {datos.usuarios.lista.length > 0 && (
           <fieldset className="grid gap-2">

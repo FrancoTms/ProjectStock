@@ -452,6 +452,7 @@ Enum tipo_movimiento {
   AJUSTE
   TRANSFERENCIA_SALIDA
   TRANSFERENCIA_ENTRADA
+  TRANSFERENCIA_CANCELADA
   DEVOLUCION
 }
 
@@ -476,12 +477,50 @@ Table movimientos_stock {
   observacion varchar(300)
   compra_id varchar [ref: > compras.id]
   venta_id varchar [ref: > ventas.id]
+  transferencia_id varchar [ref: > transferencias.id, note: 'FK compuesta con negocio_id']
   creado_en datetime
   indexes {
     (negocio_id, producto_id, creado_en)
     (producto_id, sucursal_id)
   }
   Note: 'Historial: de acá sale el stock y lo usa la IA para predecir. No se edita ni se borra'
+}
+
+Enum estado_transferencia {
+  EN_TRANSITO
+  RECIBIDA
+  CANCELADA
+}
+
+Table transferencias {
+  id varchar [pk]
+  negocio_id varchar [not null, ref: > negocios.id]
+  origen_id varchar [not null, ref: > sucursales.id, note: 'FK compuesta con negocio_id']
+  destino_id varchar [not null, ref: > sucursales.id, note: 'FK compuesta con negocio_id']
+  estado estado_transferencia [not null, default: 'EN_TRANSITO']
+  observacion varchar(300)
+  enviada_por_id varchar [ref: > usuarios.id]
+  enviada_por varchar [not null, note: 'nombre de quien la envió en ese momento']
+  creado_en datetime
+  cerrada_por_id varchar [ref: > usuarios.id]
+  cerrada_por varchar [note: 'quien la recibió o la canceló; null = sigue en tránsito']
+  cerrada_en datetime
+  indexes {
+    (negocio_id, creado_en)
+    (origen_id, estado)
+    (destino_id, estado)
+  }
+  Note: 'Al enviarla sale del origen; entra en el destino al recibirla o vuelve al origen al cancelarla (HU-02-31)'
+}
+
+Table transferencia_items {
+  transferencia_id varchar [not null, ref: > transferencias.id, note: 'FK compuesta con negocio_id']
+  producto_id varchar [not null, ref: > productos.id, note: 'FK compuesta con negocio_id']
+  negocio_id varchar [not null]
+  cantidad decimal(12,3) [not null, note: 'la enviada']
+  indexes {
+    (transferencia_id, producto_id) [pk]
+  }
 }
 
 // ═══════════════ 3. COMPRAS Y VENTAS ═══════════════
@@ -696,6 +735,8 @@ TableGroup stock [color: #16A34A] {
   valores_variante
   stock
   movimientos_stock
+  transferencias
+  transferencia_items
 }
 
 TableGroup compras_ventas [color: #EA580C] {

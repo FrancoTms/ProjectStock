@@ -5,6 +5,7 @@ import { Link, useLocation, useParams } from 'react-router-dom'
 import { AjusteStock } from '@/components/AjusteStock'
 import { CeldasStock } from '@/components/CeldasStock'
 import { ImagenProducto } from '@/components/ImagenProducto'
+import { QueMovimiento } from '@/components/QueMovimiento'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { nombreCompleto } from '@/lib/categorias'
@@ -25,7 +26,7 @@ import {
   UNIDADES,
   useRutaListado,
 } from '@/lib/productos'
-import { conVariante, MOTIVOS, type StockDeSucursal, TIPOS_MOVIMIENTO } from '@/lib/stock'
+import { conVariante, type StockDeSucursal } from '@/lib/stock'
 import { useSucursalActiva } from '@/lib/sucursales'
 import { Aviso } from '@/pages/PerfilPage'
 
@@ -342,7 +343,7 @@ function FilaMovimiento({
   conSucursal: boolean
 }) {
   const formato = useFormato()
-  const { autor, cantidad, creadoEn, motivo, observacion, stockResultante, sucursal, tipo, variante } =
+  const { autor, cantidad, creadoEn, observacion, stockResultante, sucursal, variante } =
     movimiento
   const donde = [variante, conSucursal && sucursal].filter(Boolean).join(' · ')
   return (
@@ -352,8 +353,7 @@ function FilaMovimiento({
         <span className="block text-xs wrap-anywhere text-muted-foreground">{autor}</span>
       </td>
       <td className="py-3 pr-4 wrap-anywhere">
-        {TIPOS_MOVIMIENTO[tipo]}
-        {motivo && `: ${MOTIVOS[motivo].toLowerCase()}`}
+        <QueMovimiento movimiento={movimiento} />
         {donde && <span className="block text-xs text-muted-foreground">{donde}</span>}
         {observacion && <span className="block text-xs text-muted-foreground">{observacion}</span>}
       </td>

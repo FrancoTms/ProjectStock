@@ -3,11 +3,9 @@ import { Test, TestingModule } from '@nestjs/testing';
 import request from 'supertest';
 import { App } from 'supertest/types.js';
 import { AppModule } from './../src/app.module.js';
-import { Prisma } from './../src/generated/prisma/client.js';
 import { cargarPlanes } from './../src/planes/cargar-planes.js';
 import { PrismaService } from './../src/prisma/prisma.service.js';
 import { AccesoSucursalesService } from './../src/sucursales/acceso-sucursales.service.js';
-import { SucursalesService } from './../src/sucursales/sucursales.service.js';
 import { borrarEmpresas } from './borrar-empresas.js';
 import { borrarUsuarios } from './borrar-usuarios.js';
 import { verificarCorreo } from './verificar-correo.js';
@@ -311,35 +309,42 @@ describe('Desactivar sucursales y cambiar la principal (e2e)', () => {
     await estado(suc.norte, false).expect(200);
   });
 
-  // Todavía no hay tabla de transferencias: se simula.
-  it.each([
-    [{ stock: false, transferencias: true }, 'transferencias pendientes'],
-    [
-      { stock: true, transferencias: true },
-      'stock y transferencias pendientes',
-    ],
-  ])('no se desactiva con %o', async (pendientes, motivo) => {
-    vi.spyOn(app.get(SucursalesService), 'pendientes').mockResolvedValue(
-      pendientes,
-    );
-    const res = await estado(suc.norte, false).expect(409);
-    expect(res.body.message).toBe(
-      `No se puede desactivar la sucursal: todavía tiene ${motivo}`,
-    );
-    const norte = await prisma.sucursal.findUniqueOrThrow({
-      where: { id: suc.norte },
+  it('con una transferencia en tránsito no se desactiva ninguna de las dos', async () => {
+    const { id: productoId } = await prisma.producto.create({
+      data: {
+        negocioId,
+        sku: 'YER',
+        nombre: 'Yerba',
+        unidadMedida: 'UNIDAD',
+        precioVenta: 1,
+      },
     });
-    expect(norte.activa).toBe(true);
-  });
-
-  // Si falla: ya hay una tabla de transferencias. Sumala a
-  // SucursalesService.pendientes(), probá el bloqueo con datos reales y sacá
-  // este test.
-  it('todavía no hay tablas de transferencias', () => {
-    const tablas = Object.keys(Prisma.ModelName).filter((modelo) =>
-      /transferencia/i.test(modelo),
+    const { id } = await prisma.transferencia.create({
+      data: {
+        negocioId,
+        origenId: suc.sur,
+        destinoId: suc.norte,
+        enviadaPor: 'dueno',
+      },
+    });
+    for (const sucursal of [suc.sur, suc.norte]) {
+      const res = await estado(sucursal, false).expect(409);
+      expect(res.body.message).toBe(
+        'No se puede desactivar la sucursal: todavía tiene transferencias pendientes',
+      );
+    }
+    await prisma.stock.create({
+      data: { productoId, sucursalId: suc.sur, negocioId, cantidad: 3 },
+    });
+    const res = await estado(suc.sur, false).expect(409);
+    expect(res.body.message).toBe(
+      'No se puede desactivar la sucursal: todavía tiene stock y transferencias pendientes',
     );
-    expect(tablas).toEqual([]);
+    await prisma.transferencia.update({
+      where: { id },
+      data: { estado: 'RECIBIDA' },
+    });
+    await estado(suc.norte, false).expect(200);
   });
 
   it('valida los datos y no toca sucursales de otra empresa', async () => {

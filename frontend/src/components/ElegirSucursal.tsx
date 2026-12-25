@@ -10,10 +10,18 @@ type Props = Pick<
 > & {
   // Lo que se hace con el stock: "cargar", "ajustar".
   para: string
+  titulo?: string
 }
 
 // Pide la sucursal si arriba se ven todas, o explica por qué no se puede operar.
-export function ElegirSucursal({ activa, operables, elegida, onElegir, para }: Props) {
+export function ElegirSucursal({
+  activa,
+  operables,
+  elegida,
+  onElegir,
+  para,
+  titulo = 'Sucursal',
+}: Props) {
   return (
     <>
       {activa.isPending && <p>Cargando…</p>}
@@ -25,7 +33,7 @@ export function ElegirSucursal({ activa, operables, elegida, onElegir, para }: P
       )}
       {activa.data && !activa.data.sucursal && operables.length > 1 && (
         <div className="grid justify-items-start gap-2">
-          <Label htmlFor="sucursal-operar">Sucursal</Label>
+          <Label htmlFor="sucursal-operar">{titulo}</Label>
           <select
             id="sucursal-operar"
             className={ESTILO_SELECT}

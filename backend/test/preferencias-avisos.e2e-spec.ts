@@ -160,6 +160,7 @@ describe('Preferencias de notificaciones (e2e)', () => {
     const inicial = { obligatorio: false, sistema: true, correo: false };
     expect(canales).toEqual([
       { tipo: 'STOCK_MINIMO', ...inicial },
+      { tipo: 'TRANSFERENCIA', ...inicial },
       { tipo: 'INVITACION_ACEPTADA', ...inicial },
       { tipo: 'PLAN_CAMBIADO', ...inicial },
       { tipo: 'PLAN_VENCIMIENTO', ...inicial, correo: true },

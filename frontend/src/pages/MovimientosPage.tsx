@@ -2,6 +2,7 @@ import { Download, X } from 'lucide-react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { AvisoError } from '@/components/AvisosFormulario'
 import { Buscador, FiltroLista, Paginas, Vacio } from '@/components/Listado'
+import { QueMovimiento } from '@/components/QueMovimiento'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
@@ -21,7 +22,7 @@ import {
 import { usePermisos } from '@/lib/permisos'
 import { useFormato } from '@/lib/preferencias'
 import { formatearCantidad } from '@/lib/productos'
-import { conVariante, MOTIVOS, TIPOS_MOVIMIENTO } from '@/lib/stock'
+import { conVariante, TIPOS_MOVIMIENTO } from '@/lib/stock'
 import { type SucursalPropia, useSucursalActiva } from '@/lib/sucursales'
 
 function Filtros({
@@ -145,12 +146,12 @@ function Fila({
           {conSucursal && ` · ${sucursal}`}
         </span>
         <span className="block text-xs text-muted-foreground md:hidden">
-          <Que movimiento={movimiento} />
+          <QueMovimiento movimiento={movimiento} />
           {observacion && <span className="block">{observacion}</span>}
         </span>
       </td>
       <td className="hidden py-3 pr-4 wrap-anywhere md:table-cell">
-        <Que movimiento={movimiento} />
+        <QueMovimiento movimiento={movimiento} />
         {observacion && <span className="block text-xs text-muted-foreground">{observacion}</span>}
       </td>
       <td className="py-3 pr-4 text-right tabular-nums">
@@ -164,13 +165,6 @@ function Fila({
     </tr>
   )
 }
-
-const Que = ({ movimiento: { motivo, tipo } }: { movimiento: MovimientoDeEmpresa }) => (
-  <>
-    {TIPOS_MOVIMIENTO[tipo]}
-    {motivo && `: ${MOTIVOS[motivo].toLowerCase()}`}
-  </>
-)
 
 // Todas las entradas y salidas de stock (HU-02-29). Solo se consulta: un error se
 // corrige con otro movimiento.
@@ -240,7 +234,7 @@ export function MovimientosPage() {
       {lista && !sinSucursal && !hayFiltros && lista.total === 0 && (
         <Vacio
           titulo="Todavía no hay movimientos"
-          detalle="Cuando cargues o ajustes el stock de un producto, va a quedar registrado acá."
+          detalle="Cuando cargues, ajustes o transfieras el stock de un producto, va a quedar registrado acá."
         />
       )}
       {!sinSucursal && (hayFiltros || !!lista?.total) && (

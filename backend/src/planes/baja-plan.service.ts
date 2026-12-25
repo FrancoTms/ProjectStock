@@ -81,7 +81,7 @@ export class BajaPlanService implements OnModuleInit, OnModuleDestroy {
   // Lo que pasaría con la baja, para mostrarlo antes de confirmar.
   async vistaPrevia(negocioId: string, codigo: string) {
     const { actual, destino, aplicaEn } = await this.validar(negocioId, codigo);
-    const [usuarios, sucursales] = await Promise.all([
+    const [usuarios, sucursales, enTransito] = await Promise.all([
       this.prisma.deEmpresa(negocioId).usuario.findMany({
         where: { activo: true, rol: { clave: { not: 'DUENO' } } },
         orderBy: { nombre: 'asc' },
@@ -99,6 +99,9 @@ export class BajaPlanService implements OnModuleInit, OnModuleDestroy {
         orderBy: [{ esPrincipal: 'desc' }, { nombre: 'asc' }],
         select: { id: true, nombre: true, esPrincipal: true },
       }),
+      this.prisma
+        .deEmpresa(negocioId)
+        .transferencia.count({ where: { estado: 'EN_TRANSITO' } }),
     ]);
     return {
       plan: {
@@ -110,6 +113,11 @@ export class BajaPlanService implements OnModuleInit, OnModuleDestroy {
       funcionesQuePierde: (actual.funciones as Funcion[])
         .filter((funcion) => !incluye(destino, funcion))
         .map((funcion) => FUNCIONES[funcion]),
+      // Conviene cerrarlas antes: después, solo se pueden recibir o cancelar en las
+      // sucursales que siguen operando.
+      transferenciasEnTransito: incluye(destino, 'TRANSFERENCIAS')
+        ? 0
+        : enTransito,
       // Sin cuentas individuales, el empleado que se conserve pasa a ser la
       // cuenta compartida del personal.
       cuentaCompartida: !incluye(destino, 'CUENTAS_INDIVIDUALES'),

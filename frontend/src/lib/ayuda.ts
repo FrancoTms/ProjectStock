@@ -154,6 +154,13 @@ export const PREGUNTAS: Pregunta[] = [
     permisos: ['stock.ver', 'stock.ajustar'],
   },
   {
+    pregunta: '¿Cómo paso mercadería de una sucursal a otra?',
+    respuesta:
+      'Con el plan Completo, desde Transferencias → Nueva transferencia. Elegí a dónde va, agregá los productos y confirmá: salen del stock de tu sucursal y quedan en tránsito. Cuando llegan, la otra sucursal confirma la recepción y se suman a su stock. Mientras están en tránsito, la que envió puede cancelarla y el stock vuelve.',
+    enlace: { texto: 'Ir a Transferencias', ruta: '/stock/transferencias' },
+    permisos: ['stock.ver', 'stock.transferir'],
+  },
+  {
     pregunta: '¿Cómo sé por qué un producto tiene esa cantidad?',
     respuesta:
       'Desde Movimientos ves todas las entradas y salidas: cuándo fue, qué producto, cuánto se movió, cuánto quedó, el motivo y quién lo hizo. Podés filtrar por producto, sucursal, tipo, usuario y fechas, y descargar el resultado en Excel. No se pueden editar ni eliminar: un error se corrige con un ajuste.',
