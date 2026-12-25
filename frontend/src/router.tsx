@@ -15,6 +15,7 @@ import { CrearEmpresaPage } from '@/pages/CrearEmpresaPage'
 import { DetalleProductoPage } from '@/pages/DetalleProductoPage'
 import { EditarProductoPage } from '@/pages/EditarProductoPage'
 import { EmpresaPage } from '@/pages/EmpresaPage'
+import { ImportarProductosPage } from '@/pages/ImportarProductosPage'
 import { InicioPage } from '@/pages/InicioPage'
 import { InventarioPage } from '@/pages/InventarioPage'
 import { LoginPage } from '@/pages/LoginPage'
@@ -98,6 +99,14 @@ export const router = createBrowserRouter([
             element: (
               <RutaConPermiso permisos={['productos.ver', 'productos.editar']}>
                 <NuevoProductoPage />
+              </RutaConPermiso>
+            ),
+          },
+          {
+            path: '/productos/importar',
+            element: (
+              <RutaConPermiso permisos={['productos.ver', 'productos.editar']}>
+                <ImportarProductosPage />
               </RutaConPermiso>
             ),
           },

@@ -1,6 +1,6 @@
 import { keepPreviousData, useMutation, useQuery } from '@tanstack/react-query'
-import { isAxiosError } from 'axios'
 import { api } from '@/lib/api'
+import { descargar } from '@/lib/descargas'
 import type { Movimiento } from '@/lib/detalle-producto'
 import { leerFiltrosComunes, leerId, type UnidadMedida } from '@/lib/productos'
 import { TIPOS_MOVIMIENTO, type TipoMovimiento } from '@/lib/stock'
@@ -107,28 +107,6 @@ export const useUsuariosConMovimientos = () =>
 // Descarga en Excel todos los que coinciden, no solo los de la página.
 export const useExportarMovimientos = () =>
   useMutation({
-    mutationFn: async (filtros: FiltrosMovimientos) => {
-      try {
-        const { data } = await api.get<Blob>('/stock/movimientos/excel', {
-          params: filtros,
-          responseType: 'blob',
-        })
-        const url = URL.createObjectURL(data)
-        const enlace = document.createElement('a')
-        enlace.href = url
-        enlace.download = 'movimientos.xlsx'
-        enlace.click()
-        // Algunos navegadores la leen recién después del clic.
-        setTimeout(() => URL.revokeObjectURL(url), 60_000)
-      } catch (error) {
-        // El mensaje también llega como archivo: se lee para poder mostrarlo.
-        if (isAxiosError(error) && error.response?.data instanceof Blob) {
-          error.response.data = await error.response.data
-            .text()
-            .then(JSON.parse)
-            .catch(() => undefined)
-        }
-        throw error
-      }
-    },
+    mutationFn: (filtros: FiltrosMovimientos) =>
+      descargar('/stock/movimientos/excel', 'movimientos.xlsx', filtros),
   })

@@ -42,6 +42,13 @@ export const PREGUNTAS: Pregunta[] = [
     permisos: ['productos.ver', 'productos.editar'],
   },
   {
+    pregunta: 'Tengo mis productos en Excel, ¿cómo los importo?',
+    respuesta:
+      'Desde Productos → Importar. Descargá la plantilla, completá un producto por fila y subila en .xlsx o .csv, con hasta 5.000 productos. Antes de guardar ves qué se crea, qué se actualiza y los errores de cada fila. Podés incluir el stock inicial de una sucursal. Las filas con errores se descargan con su motivo, para corregirlas y volver a subirlas.',
+    enlace: { texto: 'Importar productos', ruta: '/productos/importar' },
+    permisos: ['productos.ver', 'productos.editar'],
+  },
+  {
     pregunta: '¿Cómo calculo el precio con mi margen?',
     respuesta:
       'Al cargar o editar un producto, escribí el costo y el margen, y calculamos el precio de venta. Si escribís el precio, calculamos el margen. El margen es sobre el costo: con un costo de $ 100 y un margen de 50 %, el precio es $ 150. Los dos importes van con IVA incluido. Si el precio queda por debajo del costo, te avisamos antes de guardar.',
