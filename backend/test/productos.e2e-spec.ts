@@ -316,6 +316,47 @@ describe('Alta de productos (e2e)', () => {
     });
   });
 
+  describe('precio por debajo del costo', () => {
+    it('se rechaza hasta que se confirma', async () => {
+      const datos = { ...YERBA, precioVenta: 99.99, precioCosto: 100 };
+      const { body } = await crear(datos).expect(409);
+      expect(body).toMatchObject({
+        codigo: 'PRECIO_BAJO_COSTO',
+        message: 'El precio de venta de Yerba queda por debajo del costo',
+        variantes: [],
+      });
+      expect(await cuantos()).toBe(0);
+      await crear({ ...datos, aunqueBajoCosto: true }).expect(201);
+    });
+
+    it('al costo justo, o sin costo cargado, no hace falta confirmar', async () => {
+      await crear({ ...YERBA, precioVenta: 100, precioCosto: 100 }).expect(201);
+      await crear({ ...YERBA, precioVenta: 0 }).expect(201);
+      await crear({ ...YERBA, precioVenta: 0, precioCosto: 0 }).expect(201);
+    });
+
+    it('con variantes, indica cuáles; el del producto no cuenta si ninguna lo usa', async () => {
+      const variantes = (precios: (number | null)[]) => ({
+        atributos: ['Talle'],
+        combinaciones: precios.map((precioVenta, i) => ({
+          valores: [['S', 'M', 'L'][i]],
+          precioVenta,
+        })),
+      });
+      const datos = { ...YERBA, precioVenta: 50, precioCosto: 80 };
+      const { body } = await crear({
+        ...datos,
+        variantes: variantes([null, 100, 70]),
+      }).expect(409);
+      expect(body).toMatchObject({
+        codigo: 'PRECIO_BAJO_COSTO',
+        message: 'El precio de venta de 2 variantes queda por debajo del costo',
+        variantes: ['S', 'L'],
+      });
+      await crear({ ...datos, variantes: variantes([100, 120]) }).expect(201);
+    });
+  });
+
   it('queda en el registro de actividad, sin el costo', async () => {
     const { body } = await crear({
       ...YERBA,

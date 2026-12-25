@@ -368,7 +368,7 @@ Table productos {
   nombre varchar(150) [not null]
   descripcion varchar(1000)
   unidad_medida unidad_medida [not null, note: 'UNIDAD: cantidades enteras; las demás, hasta 3 decimales (HU-02-08)']
-  precio_costo decimal(12,2) [note: 'null = sin cargar. Se ve con el permiso costos.ver']
+  precio_costo decimal(12,2) [note: 'con IVA incluido, como el precio de venta; null = sin cargar. Se ve con el permiso costos.ver']
   precio_venta decimal(12,2) [not null, note: 'final, con IVA incluido; el mismo en todas las sucursales']
   alicuota_iva decimal(5,2) [note: 'porcentaje; null = sin indicar']
   activo boolean [not null, default: true]

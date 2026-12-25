@@ -20,6 +20,7 @@ import {
   siSonCasiIguales,
   skusEnUso,
 } from './identificadores.js';
+import { exigirPrecioSobreCosto } from './precios.js';
 import { abrirStockDeProducto } from './stock-inicial.js';
 import {
   exigirVariantesValidas,
@@ -53,7 +54,13 @@ export class ProductosService {
   async crear(
     negocioId: string,
     actorId: string,
-    { sku: skuElegido, codigoBarras, variantes, ...datos }: CrearProductoDto,
+    {
+      sku: skuElegido,
+      codigoBarras,
+      variantes,
+      aunqueBajoCosto,
+      ...datos
+    }: CrearProductoDto,
   ) {
     if (typeof datos.precioCosto === 'number') {
       await this.permisos.exigir(actorId, ['costos.ver']);
@@ -66,6 +73,20 @@ export class ProductosService {
         );
       }
       exigirVariantesValidas(variantes);
+    }
+    // Con un costo ya se controló que lo puede ver.
+    if (!aunqueBajoCosto) {
+      const precioCosto = datos.precioCosto ?? null;
+      exigirPrecioSobreCosto(
+        datos.nombre,
+        variantes
+          ? variantes.combinaciones.map((c) => ({
+              variante: nombreVariante(c.valores),
+              precioVenta: c.precioVenta ?? datos.precioVenta,
+              precioCosto,
+            }))
+          : [{ variante: null, precioVenta: datos.precioVenta, precioCosto }],
+      );
     }
     const combinaciones = variantes?.combinaciones ?? [];
     const skus = identificadores(skuElegido, combinaciones, 'sku');

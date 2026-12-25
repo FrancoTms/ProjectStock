@@ -470,7 +470,8 @@ model Producto {
   nombre        String       @db.VarChar(150)
   descripcion   String?      @db.VarChar(1000)
   unidadMedida  UnidadMedida @map("unidad_medida")
-  // null = sin cargar. Lo ve y lo carga solo quien tiene el permiso costos.ver.
+  // Con IVA incluido, como el precio de venta. null = sin cargar. Lo ve y lo carga solo
+  // quien tiene el permiso costos.ver.
   precioCosto   Decimal?     @map("precio_costo") @db.Decimal(12, 2)
   // El que paga el cliente, con IVA incluido. Es el mismo en todas las sucursales.
   precioVenta   Decimal      @map("precio_venta") @db.Decimal(12, 2)

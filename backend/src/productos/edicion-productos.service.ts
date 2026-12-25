@@ -28,6 +28,7 @@ import {
   siSonCasiIguales,
   skusEnUso,
 } from './identificadores.js';
+import { exigirPrecioSobreCosto } from './precios.js';
 import { errorDeCantidad } from './unidades.js';
 import { clave, conVariante, generarSkuVariante } from './variantes.js';
 
@@ -69,6 +70,10 @@ const DATOS_EDITABLES = {
 } satisfies Prisma.ProductoSelect;
 
 type Producto = Prisma.ProductoGetPayload<{ select: typeof DATOS_EDITABLES }>;
+
+type VarianteCombinada = ReturnType<
+  EdicionProductosService['combinar']
+>[number];
 
 const idsDe = (producto: Producto) => [
   producto.id,
@@ -135,9 +140,11 @@ export class EdicionProductosService {
       codigoBarras,
       variantes: pedidas,
       actualizadoEn,
+      aunqueBajoCosto,
       ...datos
     }: EditarProductoDto,
   ) {
+    const { permisos } = await this.permisos.delUsuario(actorId);
     // También para borrarlo: quien no lo ve no tiene que perderlo sin saberlo.
     if (datos.precioCosto !== undefined) {
       await this.permisos.exigir(actorId, ['costos.ver']);
@@ -174,6 +181,16 @@ export class EdicionProductosService {
           : antes.categoria;
 
       const variantes = this.combinar(antes, pedidas, datos.precioVenta);
+      // Cambiar un precio lleva su propio permiso (HU-02-11).
+      if (
+        !permisos.includes('precios.editar') &&
+        this.cambiaPrecios(antes, datos.precioVenta, variantes)
+      ) {
+        await this.permisos.exigir(actorId, ['precios.editar']);
+      }
+      if (permisos.includes('costos.ver') && !aunqueBajoCosto) {
+        this.exigirPreciosSobreCosto(antes, datos, variantes);
+      }
       const skus = identificadores(
         skuPedido === undefined ? antes.sku : skuPedido,
         variantes,
@@ -312,6 +329,46 @@ export class EdicionProductosService {
       precioVenta: Number(p.precioVenta),
       alicuotaIva: aNumero(p.alicuotaIva),
     };
+  }
+
+  private cambiaPrecios(
+    antes: Producto,
+    precioVenta: number,
+    variantes: VarianteCombinada[],
+  ) {
+    return (
+      !antes.precioVenta.eq(precioVenta) ||
+      variantes.some(
+        (v) =>
+          v.precioPropio !== v.antes.precioPropio ||
+          !v.antes.precioVenta.eq(v.precioVenta),
+      )
+    );
+  }
+
+  private exigirPreciosSobreCosto(
+    antes: Producto,
+    {
+      nombre,
+      precioVenta,
+      precioCosto = antes.precioCosto && Number(antes.precioCosto),
+    }: Pick<EditarProductoDto, 'nombre' | 'precioVenta' | 'precioCosto'>,
+    variantes: VarianteCombinada[],
+  ) {
+    exigirPrecioSobreCosto(
+      nombre,
+      antes.conVariantes
+        ? variantes.map((v) => ({
+            variante: v.antes.variante,
+            precioVenta: v.precioVenta,
+            precioCosto,
+            antes: {
+              precioVenta: v.antes.precioVenta,
+              precioCosto: antes.precioCosto,
+            },
+          }))
+        : [{ variante: null, precioVenta, precioCosto, antes }],
+    );
   }
 
   // Cómo queda cada variante. sku null = hay que generarlo.

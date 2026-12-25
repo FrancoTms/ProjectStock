@@ -388,6 +388,99 @@ describe('Edición de productos (e2e)', () => {
       expect(body).not.toHaveProperty('precioCosto');
       expect(await abrir(producto.id)).toMatchObject({ precioCosto: '50' });
     });
+
+    it('sin permiso para cambiar precios, cambia lo demás', async () => {
+      const producto = await alta({
+        variantes: {
+          atributos: ['Talle'],
+          combinaciones: [
+            { valores: ['M'] },
+            { valores: ['L'], precioVenta: 120 },
+          ],
+        },
+      });
+      const [{ id: m }, { id: l }] = producto.variantes;
+      const token = await conRol('ENCARGADO');
+      await quitarPermiso('ENCARGADO', 'precios.editar');
+      for (const cambios of [
+        { precioVenta: 101 },
+        { variantes: [{ id: m, precioVenta: 90 }, { id: l }] },
+        // Aunque valga lo mismo: deja de seguir al del producto.
+        { variantes: [{ id: m, precioVenta: 100 }, { id: l }] },
+        { variantes: [{ id: m }, { id: l, precioVenta: null }] },
+      ]) {
+        const { body } = await editar(producto, cambios, token).expect(403);
+        expect(body.permiso).toBe('precios.editar');
+      }
+      const { body } = await editar(
+        producto,
+        {
+          nombre: 'Remera',
+          precioCosto: 60,
+          variantes: [
+            { id: m, precioVenta: null },
+            { id: l, precioVenta: 120 },
+          ],
+        },
+        token,
+      ).expect(200);
+      expect(body).toMatchObject({ nombre: 'Remera', precioCosto: '60' });
+    });
+  });
+
+  describe('precio por debajo del costo', () => {
+    it('se rechaza hasta que se confirma, por el precio o por el costo', async () => {
+      const producto = await alta({ precioCosto: 80 });
+      for (const cambios of [{ precioVenta: 79.99 }, { precioCosto: 101 }]) {
+        const { body } = await editar(producto, cambios).expect(409);
+        expect(body.codigo).toBe('PRECIO_BAJO_COSTO');
+      }
+      expect(await abrir(producto.id)).toMatchObject({
+        precioVenta: '100',
+        precioCosto: '80',
+      });
+      const { body } = await editar(producto, {
+        precioVenta: 70,
+        aunqueBajoCosto: true,
+      }).expect(200);
+      expect(body.precioVenta).toBe('70');
+    });
+
+    it('si ya estaba así y no cambió, no frena la edición', async () => {
+      const producto = await alta({ precioCosto: 150, aunqueBajoCosto: true });
+      const { body } = await editar(producto, {
+        nombre: 'Yerba suave',
+        precioCosto: 150,
+      }).expect(200);
+      await editar(body, { precioVenta: 110 }).expect(409);
+    });
+
+    it('con variantes, solo las que cambian y quedan por debajo', async () => {
+      const producto = await alta({
+        precioCosto: 80,
+        aunqueBajoCosto: true,
+        variantes: {
+          atributos: ['Talle'],
+          combinaciones: [
+            { valores: ['S'], precioVenta: 50 },
+            { valores: ['M'] },
+            { valores: ['L'], precioVenta: 120 },
+          ],
+        },
+      });
+      const { body } = await editar(producto, { precioVenta: 70 }).expect(409);
+      expect(body.variantes).toEqual(['M']);
+      const costo = await editar(producto, { precioCosto: 110 }).expect(409);
+      expect(costo.body.variantes).toEqual(['S', 'M']);
+      await editar(producto, { nombre: 'Remera' }).expect(200);
+    });
+
+    it('a quien no ve los costos no se le dice', async () => {
+      const producto = await alta({ precioCosto: 80 });
+      const token = await conRol('ENCARGADO');
+      await quitarPermiso('ENCARGADO', 'costos.ver');
+      await editar(producto, { precioVenta: 70 }, token).expect(200);
+    });
   });
 
   it('un id que no existe, que no es válido o de una variante responde 404', async () => {

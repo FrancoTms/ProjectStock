@@ -1,8 +1,10 @@
 import { Transform, Type } from 'class-transformer';
 import {
+  IsBoolean,
   IsIn,
   IsNotEmpty,
   IsObject,
+  IsOptional,
   IsString,
   IsUUID,
   MaxLength,
@@ -53,7 +55,7 @@ export class DatosProductoDto {
   @IsUUID(undefined, { message: 'Elegí una categoría de la lista' })
   categoriaId?: string | null;
 
-  // Solo con el permiso costos.ver.
+  // Con IVA incluido, como el precio. Solo con el permiso costos.ver.
   @SiTieneValor()
   @Importe('costo')
   precioCosto?: number | null;
@@ -61,6 +63,11 @@ export class DatosProductoDto {
   @SiTieneValor()
   @IsIn(ALICUOTAS_IVA, { message: 'Elegí una alícuota de IVA de la lista' })
   alicuotaIva?: number | null;
+
+  // Para guardar un precio que queda por debajo del costo: ya se advirtió.
+  @IsOptional()
+  @IsBoolean({ message: 'Indicá si se guarda aunque quede bajo el costo' })
+  aunqueBajoCosto?: boolean;
 }
 
 export class CrearProductoDto extends DatosProductoDto {

@@ -6,6 +6,7 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { A_REPONER, type Nivel, nivelDe } from '../stock/niveles.js';
 import { AccesoSucursalesService } from '../sucursales/acceso-sucursales.service.js';
 import { POR_PAGINA } from './busqueda.js';
+import { margenDe } from './precios.js';
 
 const CODIGOS = {
   orderBy: { creadoEn: 'asc' },
@@ -21,12 +22,6 @@ type FilaDeStock = {
   reponer: Prisma.Decimal | null;
   nivel: Nivel;
 };
-
-// Porcentaje sobre el costo. null = sin costo cargado, o en 0.
-const margenDe = (precio: Prisma.Decimal, costo: Prisma.Decimal | null) =>
-  costo?.gt(0)
-    ? precio.minus(costo).div(costo).times(100).toDecimalPlaces(1)
-    : null;
 
 // Detalle de un producto (HU-02-03). El stock y los movimientos son los de todas las
 // sucursales en las que trabaja quien consulta, no solo los de la elegida.

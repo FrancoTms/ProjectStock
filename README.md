@@ -91,7 +91,7 @@ El catálogo y los precios son de la empresa; las cantidades, de cada sucursal (
 - El ajuste manual (`AjusteStockService`) lleva siempre un motivo (`MotivoMovimiento`). El pedido incluye el stock que se veía al confirmar: si cambió mientras tanto, se rechaza con `STOCK_CAMBIO` y se vuelve a mostrar el resultado
 - La edición (`EdicionProductosService`) no toca el stock. El pedido lleva el `actualizadoEn` que se vio al abrir: si otra persona guardó en el medio, se rechaza con un 409 `PRODUCTO_CAMBIO` y la pantalla muestra qué cambió antes de pisarlo. Todo lo que modifique un producto fuera de ahí tiene que ir dentro de `conCupo()` y cambiar esa fecha
 - La baja (`EstadoProductosService`) es lógica: cambia `activo` y conserva el stock y los movimientos. La hace quien tiene el permiso `productos.desactivar` (el Dueño y los Administradores, salvo que se lo den a otro rol). Si queda stock, se rechaza con un 409 `PRODUCTO_CON_STOCK` hasta que se confirme con `aunqueTengaStock`
-- El detalle (`GET /productos/:id/detalle` y `/movimientos`, `DetalleProductosService`) muestra el stock y los movimientos de todas las sucursales en las que trabaja el usuario, no solo los de la elegida arriba. El margen es sobre el costo y sale de ahí: no lo calcules en el frontend
+- El detalle (`GET /productos/:id/detalle` y `/movimientos`, `DetalleProductosService`) muestra el stock y los movimientos de todas las sucursales en las que trabaja el usuario, no solo los de la elegida arriba. El margen es sobre el costo y sale de ahí
 - Para llevar a un producto desde otra pantalla, enlazá a `/productos/:id`. Con una variante, usá el id del producto que la agrupa
 - Un producto nunca se borra: `deEmpresa()` lo rechaza. Donde se elija qué vender, comprar o contar, filtrá `activo: true`, y controlalo de nuevo al guardar, después de `bloquearStock()`
 - Al reactivar un producto, su código de barras no puede estar en otro activo
@@ -106,6 +106,10 @@ El catálogo y los precios son de la empresa; las cantidades, de cada sucursal (
 - Los indicadores del panel (`frontend/src/components/IndicadoresPanel.tsx`) muestran el total del listado al que llevan, con el mismo permiso. Las ventas y la ganancia, con el rango de fechas, se suman con el módulo de ventas y solo para quien tiene `ventas.reportes`
 - Las cantidades que se escriben a mano se leen con `leerCantidad()` (`frontend/src/lib/productos.ts`), que acepta la coma decimal
 - El costo se ve y se carga solo con el permiso `costos.ver`. No lo incluyas en una respuesta ni en el registro de actividad sin controlarlo
+- El costo se carga con IVA incluido, igual que el precio de venta, así el margen los compara directo (HU-02-11). Las cuentas están solo en `backend/src/productos/precios.ts` y, para calcular mientras se escribe, en `frontend/src/lib/precios.ts`: si cambia una, cambiá la otra
+- El margen no se guarda. En el formulario manda lo último que se escribió: con el margen se calcula el precio; con el precio, el margen
+- Cambiar el precio de un producto que ya existe lleva el permiso `precios.editar`; en el alta alcanza con `productos.editar`
+- Un precio que pasa a quedar por debajo del costo se rechaza con un 409 `PRECIO_BAJO_COSTO` hasta que se confirme con `aunqueBajoCosto`. A quien no tiene `costos.ver` no se le avisa: le revelaría el costo
 - Los importes que se escriben a mano se leen con `leerImporte()` (`frontend/src/lib/importes.ts`), que acepta la coma decimal
 
 ## Variantes de producto

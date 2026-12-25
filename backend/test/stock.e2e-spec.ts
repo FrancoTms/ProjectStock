@@ -176,7 +176,10 @@ describe('Consulta de stock (e2e)', () => {
   });
 
   it('muestra el stock, el mínimo y el estado de cada producto', async () => {
-    const yerba = await crear('Yerba', { precioCosto: 987 });
+    const yerba = await crear('Yerba', {
+      precioVenta: 2000,
+      precioCosto: 987,
+    });
     await crear('Azúcar', { unidadMedida: 'KG' });
     await poner(yerba.id, 12, 20);
     const inventario = await consultar();
