@@ -13,6 +13,8 @@ import { Prisma } from '../generated/prisma/client.js';
 import { ControlPlanService } from '../planes/control-plan.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import {
+  PERMISOS,
+  permisoIncompleto,
   ROLES_DE_SISTEMA,
   TODOS_LOS_PERMISOS,
   type CodigoPermiso,
@@ -21,6 +23,9 @@ import { CrearRolDto, EditarRolDto } from './dto/rol.dto.js';
 import { PermisosService } from './permisos.service.js';
 
 const funcionDe = new Map(ROLES_DE_SISTEMA.map((r) => [r.clave, r.funcion]));
+
+const descripcionDe = (codigo: CodigoPermiso) =>
+  PERMISOS.find((p) => p.codigo === codigo)!.descripcion;
 
 const codigoDe = (error: unknown) =>
   error instanceof Prisma.PrismaClientKnownRequestError ? error.code : null;
@@ -108,6 +113,7 @@ export class RolesService {
     actorId: string,
     { nombre, descripcion, permisos }: CrearRolDto,
   ) {
+    this.exigirCompletos(permisos);
     await this.exigirPropios(actorId, permisos);
     const id = await this.prisma
       .deEmpresa(negocioId)
@@ -156,7 +162,10 @@ export class RolesService {
       rol.clave === 'EMPLEADO' ? 'PERMISOS_EMPLEADO' : 'ROLES_PERSONALIZADOS',
     );
     await this.exigirGestionable(negocioId, actorId, id);
-    if (permisos) await this.exigirPropios(actorId, permisos);
+    if (permisos) {
+      this.exigirCompletos(permisos);
+      await this.exigirPropios(actorId, permisos);
+    }
 
     await this.prisma.deEmpresa(negocioId).$transaction(async (tx) => {
       // Con la fila bloqueada, dos ediciones a la vez no mezclan sus permisos.
@@ -288,6 +297,16 @@ export class RolesService {
       actorId,
       rolId,
       'No podés modificar un rol que tenga más permisos que el tuyo',
+    );
+  }
+
+  // Ajustar el stock sin poder verlo, por ejemplo, no serviría de nada.
+  private exigirCompletos(permisos: CodigoPermiso[]) {
+    const incompleto = permisoIncompleto(permisos);
+    if (!incompleto) return;
+    const { codigo, falta } = incompleto;
+    throw new BadRequestException(
+      `El permiso "${descripcionDe(codigo)}" necesita también "${descripcionDe(falta)}"`,
     );
   }
 
