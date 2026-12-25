@@ -24,6 +24,7 @@ import { MiPlanPage } from '@/pages/MiPlanPage'
 import { MovimientosPage } from '@/pages/MovimientosPage'
 import { NuevaTransferenciaPage } from '@/pages/NuevaTransferenciaPage'
 import { NuevoProductoPage } from '@/pages/NuevoProductoPage'
+import { NuevoRecuentoPage } from '@/pages/NuevoRecuentoPage'
 import { PanelPage } from '@/pages/PanelPage'
 import { PerfilPage } from '@/pages/PerfilPage'
 import { PlanesPage } from '@/pages/PlanesPage'
@@ -37,6 +38,8 @@ import { PlataformaPage } from '@/pages/plataforma/PlataformaPage'
 import { PreferenciasAvisosPage } from '@/pages/PreferenciasAvisosPage'
 import { ProductosPage } from '@/pages/ProductosPage'
 import { ProximamentePage } from '@/pages/ProximamentePage'
+import { RecuentoPage } from '@/pages/RecuentoPage'
+import { RecuentosPage } from '@/pages/RecuentosPage'
 import { RecuperarPage } from '@/pages/RecuperarPage'
 import { RegistroPage } from '@/pages/RegistroPage'
 import { RestablecerPage } from '@/pages/RestablecerPage'
@@ -58,6 +61,7 @@ const PANTALLAS: Record<string, ReactNode> = {
   '/stock/critico': <StockCriticoPage />,
   '/stock/movimientos': <MovimientosPage />,
   '/stock/transferencias': <TransferenciasPage />,
+  '/stock/recuentos': <RecuentosPage />,
   '/usuarios': <UsuariosPage />,
   '/empresa': <EmpresaPage />,
   '/sucursales': <SucursalesPage />,
@@ -172,6 +176,30 @@ export const router = createBrowserRouter([
             element: (
               <RutaConPermiso permisos={['stock.ver']}>
                 <TransferenciaPage />
+              </RutaConPermiso>
+            ),
+          },
+          {
+            path: '/stock/recuentos/nuevo',
+            element: (
+              <RutaConPermiso
+                permisos={['recuentos.hacer']}
+                funcion="CONTROL_INVENTARIO"
+                descripcionFuncion="los recuentos de inventario"
+              >
+                <NuevoRecuentoPage />
+              </RutaConPermiso>
+            ),
+          },
+          {
+            path: '/stock/recuentos/:id',
+            element: (
+              <RutaConPermiso
+                permisos={['recuentos.hacer']}
+                funcion="CONTROL_INVENTARIO"
+                descripcionFuncion="los recuentos de inventario"
+              >
+                <RecuentoPage />
               </RutaConPermiso>
             ),
           },

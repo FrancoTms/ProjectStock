@@ -1,13 +1,14 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { isAxiosError } from 'axios'
-import { ArrowLeft, Plus } from 'lucide-react'
+import { ArrowLeft } from 'lucide-react'
 import { useId, useRef, useState } from 'react'
 import { Link, Navigate } from 'react-router-dom'
+import { AgregarProductos } from '@/components/AgregarProductos'
 import { AvisoError, MensajeCampo } from '@/components/AvisosFormulario'
 import { ElegirSucursal } from '@/components/ElegirSucursal'
 import { Escaner } from '@/components/Escaner'
 import { FilaCantidad } from '@/components/FilaCantidad'
-import { Buscador, Vacio } from '@/components/Listado'
+import { Vacio } from '@/components/Listado'
 import { SinGuardar } from '@/components/SinGuardar'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
@@ -16,7 +17,7 @@ import { Label } from '@/components/ui/label'
 import { calcularAjuste, LARGO_OBSERVACION } from '@/lib/ajustes'
 import { api } from '@/lib/api'
 import { useEmpresaActual } from '@/lib/empresa'
-import { type Linea, type ProductoEscaneado, sumarUno, useEscaneo } from '@/lib/escaneo'
+import { type Linea, sumarUno, useEscaneo } from '@/lib/escaneo'
 import { ESTILO_SELECT } from '@/lib/estilos'
 import { formatearCantidad } from '@/lib/productos'
 import { conVariante } from '@/lib/stock'
@@ -27,62 +28,6 @@ import { useDestinos, useProductosParaTransferir } from '@/lib/transferencias'
 const MAXIMO = 200
 
 type Enviada = { id: string; enNegativo: string[] }
-
-// Para agregar sin lector: los primeros que coinciden con lo que se escribe.
-function BuscarProductos({
-  sucursalId,
-  deshabilitado,
-  onAgregar,
-}: {
-  sucursalId: string
-  deshabilitado: boolean
-  onAgregar: (producto: ProductoEscaneado) => void
-}) {
-  const [buscar, setBuscar] = useState('')
-  const { data, error, isError } = useProductosParaTransferir(sucursalId, buscar)
-  return (
-    <div className="grid gap-2">
-      <Buscador buscar={buscar} onBuscar={setBuscar} />
-      {isError && (
-        <AvisoError
-          error={error}
-          generico="No pudimos buscar los productos. Probá de nuevo en unos minutos."
-        />
-      )}
-      {buscar && data?.length === 0 && (
-        <p role="status" className="text-sm text-muted-foreground">
-          Ningún producto activo coincide.
-        </p>
-      )}
-      {buscar && !!data?.length && (
-        <ul className="grid rounded-lg border text-sm">
-          {data.map((producto) => (
-            <li
-              key={producto.id}
-              className="flex items-center gap-3 border-t px-3 py-2 first:border-t-0"
-            >
-              <span className="min-w-0 flex-1 wrap-anywhere">
-                {conVariante(producto)}
-                <span className="block text-xs text-muted-foreground">
-                  {producto.sku} · Hay {formatearCantidad(producto.cantidad, producto.unidadMedida)}
-                </span>
-              </span>
-              <Button
-                size="sm"
-                variant="outline"
-                disabled={deshabilitado}
-                aria-label={`Agregar ${conVariante(producto)}`}
-                onClick={() => onAgregar(producto)}
-              >
-                <Plus aria-hidden /> Agregar
-              </Button>
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
-  )
-}
 
 function Envio({
   origen,
@@ -104,6 +49,8 @@ function Envio({
   const [destinoId, setDestinoId] = useState('')
   const [faltaDestino, setFaltaDestino] = useState(false)
   const [observacion, setObservacion] = useState('')
+  const [buscar, setBuscar] = useState('')
+  const encontrados = useProductosParaTransferir(origen.id, buscar)
   const { escanear, buscando, ultimo, rechazados, descartar } = useEscaneo(
     origen.id,
     onLineas,
@@ -226,8 +173,13 @@ function Envio({
           }}
           onDescartar={descartar}
         />
-        <BuscarProductos
-          sucursalId={origen.id}
+        <AgregarProductos
+          buscar={buscar}
+          onBuscar={setBuscar}
+          resultado={encontrados}
+          detalle={({ sku, cantidad, unidadMedida }) =>
+            `${sku} · Hay ${formatearCantidad(cantidad, unidadMedida)}`
+          }
           deshabilitado={enviar.isPending}
           onAgregar={(producto) => {
             cambiar()
