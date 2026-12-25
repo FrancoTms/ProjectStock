@@ -1,5 +1,5 @@
 import { isAxiosError } from 'axios'
-import { ArrowLeft, Diff, Pencil } from 'lucide-react'
+import { ArrowLeft, Diff, History, Lock, Pencil } from 'lucide-react'
 import { Fragment, type ReactNode, useState } from 'react'
 import { Link, useLocation, useParams } from 'react-router-dom'
 import { AjusteStock } from '@/components/AjusteStock'
@@ -82,6 +82,21 @@ function Datos({ producto }: { producto: ProductoDetallado }) {
   )
 }
 
+// HU-02-13. Si el plan no lo incluye, lo ve con candado quien puede cambiar de plan.
+function VerHistorialPrecios({ id }: { id: string }) {
+  const { data: mios } = usePermisos()
+  const { state } = useLocation()
+  const incluido = mios?.plan?.funciones.includes('PRODUCTOS_AVANZADOS')
+  if (!incluido && !mios?.rol?.esAdministrador) return null
+  return (
+    <Button variant="outline" size="sm" className="justify-self-start" asChild>
+      <Link to={`/productos/${id}/precios`} state={state}>
+        {incluido ? <History aria-hidden /> : <Lock aria-hidden />} Ver historial de precios
+      </Link>
+    </Button>
+  )
+}
+
 function Precios({ producto }: { producto: ProductoDetallado }) {
   const formato = useFormato()
   const { alicuotaIva, margen, precioCosto, precioVenta, unidadMedida, variantes } = producto
@@ -123,6 +138,7 @@ function Precios({ producto }: { producto: ProductoDetallado }) {
             </>
           )}
         </dl>
+        {verCostos && <VerHistorialPrecios id={producto.id} />}
       </CardContent>
     </Card>
   )

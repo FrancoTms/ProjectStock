@@ -53,7 +53,7 @@ export const SIN_FILTROS: FiltrosMovimientos = {
 
 export const CODIGOS_TIPO = Object.keys(TIPOS_MOVIMIENTO) as TipoMovimiento[]
 
-function leerDia(params: URLSearchParams, campo: string) {
+export function leerDia(params: URLSearchParams, campo: string) {
   const dia = params.get(campo) ?? ''
   // "2027-02-30" tiene el formato, pero no existe.
   const existe =

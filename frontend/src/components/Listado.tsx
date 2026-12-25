@@ -156,6 +156,42 @@ export function FiltroMarca({
   )
 }
 
+// Los días van sin hora: "2027-01-31". Vacío = sin límite.
+export function RangoFechas({
+  desde,
+  hasta,
+  onCambiar,
+}: {
+  desde: string
+  hasta: string
+  onCambiar: (cambio: { desde: string } | { hasta: string }) => void
+}) {
+  return (
+    <>
+      <div className="grid gap-2">
+        <Label htmlFor="desde">Desde</Label>
+        <Input
+          id="desde"
+          type="date"
+          max={hasta || undefined}
+          value={desde}
+          onChange={(e) => onCambiar({ desde: e.target.value })}
+        />
+      </div>
+      <div className="grid gap-2">
+        <Label htmlFor="hasta">Hasta</Label>
+        <Input
+          id="hasta"
+          type="date"
+          min={desde || undefined}
+          value={hasta}
+          onChange={(e) => onCambiar({ hasta: e.target.value })}
+        />
+      </div>
+    </>
+  )
+}
+
 export function Paginas({
   lista: { pagina, paginas, total },
   uno = 'producto',

@@ -16,6 +16,7 @@ import { DetalleProductoPage } from '@/pages/DetalleProductoPage'
 import { EditarProductoPage } from '@/pages/EditarProductoPage'
 import { EmpresaPage } from '@/pages/EmpresaPage'
 import { ImportarProductosPage } from '@/pages/ImportarProductosPage'
+import { HistorialPreciosPage } from '@/pages/HistorialPreciosPage'
 import { InicioPage } from '@/pages/InicioPage'
 import { InventarioPage } from '@/pages/InventarioPage'
 import { LoginPage } from '@/pages/LoginPage'
@@ -131,6 +132,18 @@ export const router = createBrowserRouter([
             element: (
               <RutaConPermiso permisos={['productos.ver', 'productos.editar']}>
                 <EditarProductoPage />
+              </RutaConPermiso>
+            ),
+          },
+          {
+            path: '/productos/:id/precios',
+            element: (
+              <RutaConPermiso
+                permisos={['productos.ver', 'costos.ver']}
+                funcion="PRODUCTOS_AVANZADOS"
+                descripcionFuncion="el historial de precios"
+              >
+                <HistorialPreciosPage />
               </RutaConPermiso>
             ),
           },
