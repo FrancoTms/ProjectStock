@@ -28,7 +28,7 @@ import {
   type EstadoListado,
   type ProductoEditable,
   UNIDADES,
-  useRutaListado,
+  useVueltaDeEdicion,
 } from '@/lib/productos'
 import {
   type CampoVariante,
@@ -135,7 +135,7 @@ function Formulario({
   const queryClient = useQueryClient()
   const navigate = useNavigate()
   const formato = useFormato()
-  const listado = useRutaListado()
+  const vuelta = useVueltaDeEdicion(producto.id)
   const form = useForm<ProductoForm>({
     resolver: zodResolver(productoSchema),
     defaultValues: aFormulario(producto),
@@ -172,9 +172,12 @@ function Formulario({
       void queryClient.invalidateQueries({ queryKey: ['stock'] })
       // Cuántos productos tiene cada una.
       void queryClient.invalidateQueries({ queryKey: ['categorias'] })
-      // Se vuelve al listado: que no muestre por un momento los datos anteriores.
+      // Al volver, que no muestre por un momento los datos anteriores.
       queryClient.removeQueries({ queryKey: ['productos'] })
-      void navigate(listado, { state: { guardado: nombre } satisfies EstadoListado })
+      queryClient.removeQueries({ queryKey: ['stock', 'detalle', producto.id] })
+      void navigate(vuelta.ruta, {
+        state: { ...vuelta.state, guardado: nombre } satisfies EstadoListado,
+      })
     },
     onError: async (error) => {
       const codigo = codigoDe(error)
@@ -279,7 +282,9 @@ function Formulario({
                 {guardar.isPending ? 'Guardando…' : 'Guardar cambios'}
               </Button>
               <Button variant="ghost" size="lg" asChild>
-                <Link to={listado}>Cancelar</Link>
+                <Link to={vuelta.ruta} state={vuelta.state}>
+                  Cancelar
+                </Link>
               </Button>
             </div>
           )}
@@ -292,7 +297,7 @@ function Formulario({
 // Edición de un producto y de sus variantes (HU-02-04).
 export function EditarProductoPage() {
   const { id = '' } = useParams()
-  const listado = useRutaListado()
+  const vuelta = useVueltaDeEdicion(id)
   // Sin esperar la lista, el select no puede mostrar la categoría que ya tiene.
   const categorias = useCategorias()
   const producto = useQuery({
@@ -309,10 +314,11 @@ export function EditarProductoPage() {
   return (
     <div className="mx-auto grid max-w-3xl gap-6 p-6">
       <Link
-        to={listado}
+        to={vuelta.ruta}
+        state={vuelta.state}
         className="flex w-fit items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
       >
-        <ArrowLeft className="size-4" aria-hidden /> Productos
+        <ArrowLeft className="size-4" aria-hidden /> {vuelta.titulo}
       </Link>
       {producto.isError && (
         <p role="alert" className="text-destructive">

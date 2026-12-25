@@ -70,6 +70,13 @@ export const PREGUNTAS: Pregunta[] = [
     permisos: ['productos.ver', 'productos.desactivar'],
   },
   {
+    pregunta: '¿Dónde veo todo lo de un producto?',
+    respuesta:
+      'Desde Productos, tocá su nombre. Ves sus datos y precios y, según tus permisos, también el costo, el margen, el stock de cada sucursal y los últimos movimientos. Desde ahí también podés editarlo, ajustar su stock y ver el historial completo.',
+    enlace: { texto: 'Ir a Productos', ruta: '/productos' },
+    permisos: ['productos.ver'],
+  },
+  {
     pregunta: '¿Cómo encuentro un producto?',
     respuesta:
       'Desde Productos, buscá por nombre, SKU o código de barras. Podés filtrar por categoría, por estado y por stock, y tocar el título de una columna para ordenar. El stock es el de la sucursal que elegiste arriba.',

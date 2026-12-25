@@ -1,0 +1,195 @@
+import { Injectable, NotFoundException } from '@nestjs/common';
+import { DATOS_CATEGORIA } from '../categorias/categorias.js';
+import { Prisma } from '../generated/prisma/client.js';
+import { PermisosService } from '../permisos/permisos.service.js';
+import { PrismaService } from '../prisma/prisma.service.js';
+import { A_REPONER, type Nivel, nivelDe } from '../stock/niveles.js';
+import { AccesoSucursalesService } from '../sucursales/acceso-sucursales.service.js';
+import { POR_PAGINA } from './busqueda.js';
+
+const CODIGOS = {
+  orderBy: { creadoEn: 'asc' },
+  select: { codigo: true },
+} satisfies Prisma.Producto$codigosBarrasArgs;
+
+type FilaDeStock = {
+  productoId: string;
+  sucursalId: string;
+  cantidad: Prisma.Decimal;
+  minimo: Prisma.Decimal | null;
+  maximo: Prisma.Decimal | null;
+  reponer: Prisma.Decimal | null;
+  nivel: Nivel;
+};
+
+// Porcentaje sobre el costo. null = sin costo cargado, o en 0.
+const margenDe = (precio: Prisma.Decimal, costo: Prisma.Decimal | null) =>
+  costo?.gt(0)
+    ? precio.minus(costo).div(costo).times(100).toDecimalPlaces(1)
+    : null;
+
+// Detalle de un producto (HU-02-03). El stock y los movimientos son los de todas las
+// sucursales en las que trabaja quien consulta, no solo los de la elegida.
+@Injectable()
+export class DetalleProductosService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly permisos: PermisosService,
+    private readonly acceso: AccesoSucursalesService,
+  ) {}
+
+  async ver(negocioId: string, usuarioId: string, id: string) {
+    const { permisos } = await this.permisos.delUsuario(usuarioId);
+    // Una variante se ve en el producto que la agrupa: acá no se encuentra.
+    const producto = await this.prisma.deEmpresa(negocioId).producto.findFirst({
+      where: { id, productoPadreId: null },
+      select: {
+        id: true,
+        sku: true,
+        nombre: true,
+        descripcion: true,
+        unidadMedida: true,
+        precioCosto: true,
+        precioVenta: true,
+        alicuotaIva: true,
+        activo: true,
+        conVariantes: true,
+        categoria: { select: DATOS_CATEGORIA },
+        codigosBarras: CODIGOS,
+        variantes: {
+          orderBy: { ordenVariante: 'asc' },
+          select: {
+            id: true,
+            variante: true,
+            sku: true,
+            precioVenta: true,
+            codigosBarras: CODIGOS,
+          },
+        },
+      },
+    });
+    if (!producto) throw new NotFoundException('No encontrado');
+
+    const { precioCosto, codigosBarras, variantes, ...datos } = producto;
+    const verCostos = permisos.includes('costos.ver');
+    // Sin permiso no viene: es distinto de no tener el costo cargado.
+    const margen = (precio: Prisma.Decimal) =>
+      verCostos ? { margen: margenDe(precio, precioCosto) } : {};
+    return {
+      ...datos,
+      ...(verCostos && { precioCosto }),
+      ...margen(datos.precioVenta),
+      codigosBarras: codigosBarras.map((c) => c.codigo),
+      variantes: variantes.map((v) => ({
+        ...v,
+        ...margen(v.precioVenta),
+        codigosBarras: v.codigosBarras.map((c) => c.codigo),
+      })),
+      // null = sin permiso para verlo.
+      stock: permisos.includes('stock.ver')
+        ? await this.stock(
+            negocioId,
+            usuarioId,
+            datos.conVariantes ? variantes : [{ id, variante: null }],
+          )
+        : null,
+    };
+  }
+
+  // Los últimos primero. Con variantes, los de todas juntas.
+  async movimientos(
+    negocioId: string,
+    usuarioId: string,
+    id: string,
+    pedida = 1,
+  ) {
+    const db = this.prisma.deEmpresa(negocioId);
+    const producto = await db.producto.findFirst({
+      where: { id, productoPadreId: null },
+      select: { id: true },
+    });
+    if (!producto) throw new NotFoundException('No encontrado');
+
+    const sucursales = await this.acceso.disponibles(usuarioId);
+    const where = {
+      producto: { OR: [{ id }, { productoPadreId: id }] },
+      sucursalId: { in: sucursales.map((s) => s.id) },
+    } satisfies Prisma.MovimientoStockWhereInput;
+    const total = await db.movimientoStock.count({ where });
+    const paginas = Math.max(1, Math.ceil(total / POR_PAGINA));
+    // Si quedaron menos páginas que la pedida, se muestra la última.
+    const pagina = Math.min(pedida, paginas);
+    const movimientos = await db.movimientoStock.findMany({
+      where,
+      orderBy: [{ creadoEn: 'desc' }, { id: 'desc' }],
+      skip: (pagina - 1) * POR_PAGINA,
+      take: POR_PAGINA,
+      select: {
+        id: true,
+        tipo: true,
+        cantidad: true,
+        stockResultante: true,
+        motivo: true,
+        observacion: true,
+        autor: true,
+        creadoEn: true,
+        producto: { select: { variante: true } },
+        sucursal: { select: { nombre: true } },
+      },
+    });
+    return {
+      movimientos: movimientos.map(({ producto, sucursal, ...datos }) => ({
+        ...datos,
+        variante: producto.variante,
+        sucursal: sucursal.nombre,
+      })),
+      total,
+      pagina,
+      paginas,
+    };
+  }
+
+  // Lo que hay de cada uno, en el orden del selector: la sucursal principal primero.
+  private async stock(
+    negocioId: string,
+    usuarioId: string,
+    productos: { id: string; variante: string | null }[],
+  ) {
+    const sucursales = await this.acceso.disponibles(usuarioId);
+    const filas =
+      sucursales.length && productos.length
+        ? await this.prisma.deEmpresa(negocioId).$queryRaw<
+            FilaDeStock[]
+          >(Prisma.sql`
+              SELECT s.producto_id AS productoId, s.sucursal_id AS sucursalId,
+                s.cantidad, s.stock_minimo AS minimo, s.stock_maximo AS maximo,
+                ${A_REPONER} AS reponer,
+                ${nivelDe(Prisma.sql`s.cantidad`, Prisma.sql`s.stock_minimo`)} AS nivel
+              FROM stock s
+              WHERE s.negocio_id = ${negocioId}
+                AND s.producto_id IN (${Prisma.join(productos.map((p) => p.id))})
+                AND s.sucursal_id IN (${Prisma.join(sucursales.map((s) => s.id))})`)
+        : [];
+    return productos.map(({ id, variante }) => {
+      const suyas = filas.filter((f) => f.productoId === id);
+      return {
+        id,
+        variante,
+        total: Prisma.Decimal.sum(0, ...suyas.map((f) => f.cantidad)),
+        sucursales: sucursales.flatMap((sucursal) =>
+          suyas
+            .filter((f) => f.sucursalId === sucursal.id)
+            .map(({ cantidad, minimo, maximo, reponer, nivel }) => ({
+              id: sucursal.id,
+              nombre: sucursal.nombre,
+              cantidad,
+              minimo,
+              maximo,
+              reponer,
+              nivel,
+            })),
+        ),
+      };
+    });
+  }
+}

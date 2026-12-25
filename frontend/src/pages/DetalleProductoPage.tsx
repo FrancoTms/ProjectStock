@@ -1,0 +1,539 @@
+import { isAxiosError } from 'axios'
+import { ArrowLeft, Diff, Package, Pencil } from 'lucide-react'
+import { Fragment, type ReactNode, useState } from 'react'
+import { Link, useLocation, useParams } from 'react-router-dom'
+import { AjusteStock } from '@/components/AjusteStock'
+import { CeldasStock } from '@/components/CeldasStock'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { nombreCompleto } from '@/lib/categorias'
+import {
+  type Movimiento,
+  type ProductoDetallado,
+  type StockDetallado,
+  useDetalleProducto,
+  useMovimientos,
+} from '@/lib/detalle-producto'
+import { mensajeDeError, usePermisos } from '@/lib/permisos'
+import { useFormato } from '@/lib/preferencias'
+import {
+  type EstadoListado,
+  formatearCantidad,
+  type UnidadMedida,
+  UNIDADES,
+  useRutaListado,
+} from '@/lib/productos'
+import { conVariante, MOTIVOS, type StockDeSucursal, TIPOS_MOVIMIENTO } from '@/lib/stock'
+import { useSucursalActiva } from '@/lib/sucursales'
+import { Aviso } from '@/pages/PerfilPage'
+
+// Los que se ven sin abrir el historial completo.
+const ULTIMOS = 5
+
+// Más que las columnas que haya: ocupa todo el ancho.
+const TODO_EL_ANCHO = 9
+
+const porcentajes = new Intl.NumberFormat('es-AR', { maximumFractionDigits: 2 })
+const porcentaje = (valor: string) => `${porcentajes.format(Number(valor))} %`
+
+function Margen({ margen }: { margen: string | null | undefined }) {
+  if (margen == null) return '—'
+  return (
+    <span className={Number(margen) < 0 ? 'text-destructive' : undefined}>
+      {porcentaje(margen)}
+    </span>
+  )
+}
+
+function Dato({ nombre, children }: { nombre: string; children: ReactNode }) {
+  return (
+    <div className="grid content-start gap-0.5">
+      <dt className="text-muted-foreground">{nombre}</dt>
+      <dd className="wrap-anywhere">{children}</dd>
+    </div>
+  )
+}
+
+function Datos({ producto }: { producto: ProductoDetallado }) {
+  const { categoria, codigosBarras, conVariantes, descripcion, sku, unidadMedida } = producto
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Datos</CardTitle>
+      </CardHeader>
+      <CardContent>
+        <dl className="grid gap-4 text-sm sm:grid-cols-2">
+          <Dato nombre="SKU">{sku}</Dato>
+          {!conVariantes && (
+            <Dato nombre="Código de barras">{codigosBarras.join(', ') || '—'}</Dato>
+          )}
+          <Dato nombre="Categoría">{categoria ? nombreCompleto(categoria) : '—'}</Dato>
+          <Dato nombre="Unidad de medida">{UNIDADES[unidadMedida].nombre}</Dato>
+          <div className="sm:col-span-2">
+            <Dato nombre="Descripción">
+              <span className="whitespace-pre-line">{descripcion ?? '—'}</span>
+            </Dato>
+          </div>
+        </dl>
+      </CardContent>
+    </Card>
+  )
+}
+
+function Precios({ producto }: { producto: ProductoDetallado }) {
+  const formato = useFormato()
+  const { alicuotaIva, margen, precioCosto, precioVenta, unidadMedida, variantes } = producto
+  // Sin permiso, el costo no viene.
+  const verCostos = precioCosto !== undefined
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Precios</CardTitle>
+        <CardDescription>
+          Por {UNIDADES[unidadMedida].por}. Son los mismos en todas las sucursales.
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="grid gap-4 text-sm">
+        <dl className="grid gap-4 sm:grid-cols-2">
+          <Dato nombre="Precio de venta">
+            <span className="text-lg font-medium">{formato.importe(precioVenta)}</span>
+            <span className="block text-xs text-muted-foreground">
+              IVA incluido{alicuotaIva !== null && ` (${porcentaje(alicuotaIva)})`}
+            </span>
+          </Dato>
+          {verCostos && (
+            <>
+              <Dato nombre="Costo">
+                {precioCosto === null ? 'Sin cargar' : formato.importe(precioCosto)}
+              </Dato>
+              {!variantes.length && (
+                <Dato nombre="Margen sobre el costo">
+                  <Margen margen={margen} />
+                </Dato>
+              )}
+            </>
+          )}
+        </dl>
+      </CardContent>
+    </Card>
+  )
+}
+
+function Variantes({ variantes }: { variantes: ProductoDetallado['variantes'] }) {
+  const formato = useFormato()
+  const verMargen = variantes.some((v) => v.margen !== undefined)
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Variantes</CardTitle>
+      </CardHeader>
+      <CardContent>
+        <table className="w-full text-sm">
+          <thead className="text-left align-bottom text-muted-foreground">
+            <tr>
+              <th className="py-2 font-normal">Variante</th>
+              <th className="hidden py-2 font-normal sm:table-cell">SKU</th>
+              <th className="hidden py-2 font-normal sm:table-cell">Código de barras</th>
+              <th className="py-2 text-right font-normal">Precio</th>
+              {verMargen && <th className="py-2 pl-4 text-right font-normal">Margen</th>}
+            </tr>
+          </thead>
+          <tbody>
+            {variantes.map((v) => (
+              <tr key={v.id} className="border-t align-top">
+                <td className="py-3 pr-4 wrap-anywhere">
+                  {v.variante}
+                  <span className="block text-xs text-muted-foreground sm:hidden">
+                    {[v.sku, ...v.codigosBarras].join(' · ')}
+                  </span>
+                </td>
+                <td className="hidden py-3 pr-4 wrap-anywhere sm:table-cell">{v.sku}</td>
+                <td className="hidden py-3 pr-4 wrap-anywhere sm:table-cell">
+                  {v.codigosBarras.join(', ') || '—'}
+                </td>
+                <td className="py-3 text-right tabular-nums">{formato.importe(v.precioVenta)}</td>
+                {verMargen && (
+                  <td className="py-3 pl-4 text-right tabular-nums">
+                    <Margen margen={v.margen} />
+                  </td>
+                )}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </CardContent>
+    </Card>
+  )
+}
+
+// advertencia: se guardó, pero hay algo para revisar.
+type Resultado = { texto: string; advertencia: boolean }
+
+function Stock({
+  producto,
+  stock,
+}: {
+  producto: ProductoDetallado
+  stock: StockDetallado[]
+}) {
+  const { data: activa } = useSucursalActiva()
+  const { puede } = usePermisos()
+  const [ajustando, setAjustando] = useState<string | null>(null)
+  const [resultado, setResultado] = useState<Resultado | null>(null)
+  const { activo, nombre, unidadMedida } = producto
+  const variasSucursales = stock.some((s) => s.sucursales.length > 1)
+  // Uno inactivo no se ajusta hasta reactivarlo.
+  const operables =
+    activo && puede('stock.ajustar')
+      ? (activa?.disponibles.filter((s) => !s.soloConsulta).map((s) => s.id) ?? [])
+      : []
+
+  const fila = (
+    { id, variante }: StockDetallado,
+    sucursal: StockDeSucursal,
+    titulo: string,
+    sangria = '',
+  ) => {
+    const clave = `${id} ${sucursal.id}`
+    const abierto = ajustando === clave
+    const deQue = conVariante({ nombre, variante })
+    return (
+      <Fragment key={clave}>
+        <tr className="border-t align-top">
+          <td className={`py-3 pr-4 wrap-anywhere ${sangria}`}>{titulo}</td>
+          <CeldasStock stock={sucursal} unidad={unidadMedida} alto="py-3" />
+          {operables.length > 0 && (
+            <td className="py-3 text-right">
+              {operables.includes(sucursal.id) && (
+                <Button
+                  size="icon-xs"
+                  variant="ghost"
+                  title="Ajustar stock"
+                  aria-label={`Ajustar stock de ${deQue} en ${sucursal.nombre}`}
+                  aria-expanded={abierto}
+                  onClick={() => {
+                    setResultado(null)
+                    setAjustando(abierto ? null : clave)
+                  }}
+                >
+                  <Diff aria-hidden />
+                </Button>
+              )}
+            </td>
+          )}
+        </tr>
+        {abierto && (
+          <tr className="bg-muted/40">
+            <td colSpan={TODO_EL_ANCHO} className="p-3">
+              <AjusteStock
+                producto={{ id, nombre, variante, unidadMedida }}
+                sucursal={sucursal}
+                cantidad={sucursal.cantidad}
+                onGuardado={({ stock: queda, enNegativo }) => {
+                  setAjustando(null)
+                  setResultado({
+                    texto: `Ajustamos el stock de ${deQue}${variasSucursales ? ` en ${sucursal.nombre}` : ''}: ahora hay ${formatearCantidad(queda, unidadMedida)}.${enNegativo ? ' Quedó en negativo: revisalo cuando puedas.' : ''}`,
+                    advertencia: enNegativo,
+                  })
+                }}
+                onCancelar={() => setAjustando(null)}
+              />
+            </td>
+          </tr>
+        )}
+      </Fragment>
+    )
+  }
+  const filaTotal = (titulo: string, total: string, estilo: string) => (
+    <tr className={`border-t ${estilo}`}>
+      <td className="py-3 pr-4 font-medium wrap-anywhere">{titulo}</td>
+      <td className="py-3 pr-4 text-right font-medium tabular-nums">
+        {formatearCantidad(total, unidadMedida)}
+      </td>
+      <td colSpan={TODO_EL_ANCHO} />
+    </tr>
+  )
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>{variasSucursales ? 'Stock por sucursal' : 'Stock'}</CardTitle>
+        {!activo && (
+          <CardDescription>
+            El producto está inactivo: su stock no se puede ajustar hasta reactivarlo.
+          </CardDescription>
+        )}
+      </CardHeader>
+      <CardContent className="grid gap-4">
+        {resultado && (
+          <p
+            role="status"
+            className={`text-sm ${resultado.advertencia ? 'rounded-lg bg-amber-50 p-3 text-amber-900' : 'text-muted-foreground'}`}
+          >
+            {resultado.texto}
+          </p>
+        )}
+        {stock.every((s) => !s.sucursales.length) ? (
+          <p className="text-sm text-muted-foreground">
+            Todavía no tenés una sucursal asignada. Pedile a un administrador que te asigne la tuya
+            para ver su stock.
+          </p>
+        ) : (
+          <table className="w-full text-sm">
+            <thead className="text-left align-bottom text-muted-foreground">
+              <tr>
+                <th className="py-2 font-normal">
+                  {producto.conVariantes ? 'Variante' : 'Sucursal'}
+                </th>
+                <th className="py-2 pr-4 text-right font-normal">Stock</th>
+                <th className="hidden py-2 pr-4 text-right font-normal sm:table-cell">Mínimo</th>
+                <th className="hidden py-2 pr-4 text-right font-normal sm:table-cell">Máximo</th>
+                <th className="py-2 font-normal">Estado</th>
+                {operables.length > 0 && (
+                  <th>
+                    <span className="sr-only">Acciones</span>
+                  </th>
+                )}
+              </tr>
+            </thead>
+            <tbody>
+              {stock.map((uno) => {
+                const { id, variante, total, sucursales } = uno
+                if (variante === null) {
+                  return (
+                    <Fragment key={id}>
+                      {sucursales.map((s) => fila(uno, s, s.nombre))}
+                      {variasSucursales && filaTotal('Total', total, '')}
+                    </Fragment>
+                  )
+                }
+                // Con una sola sucursal no hace falta aclarar cuál es.
+                if (!variasSucursales) return sucursales.map((s) => fila(uno, s, variante))
+                return (
+                  <Fragment key={id}>
+                    {filaTotal(variante, total, 'bg-muted/40')}
+                    {sucursales.map((s) => fila(uno, s, s.nombre, 'pl-5'))}
+                  </Fragment>
+                )
+              })}
+            </tbody>
+          </table>
+        )}
+      </CardContent>
+    </Card>
+  )
+}
+
+function FilaMovimiento({
+  movimiento,
+  unidad,
+  conSucursal,
+}: {
+  movimiento: Movimiento
+  unidad: UnidadMedida
+  conSucursal: boolean
+}) {
+  const formato = useFormato()
+  const { autor, cantidad, creadoEn, motivo, observacion, stockResultante, sucursal, tipo, variante } =
+    movimiento
+  const donde = [variante, conSucursal && sucursal].filter(Boolean).join(' · ')
+  return (
+    <tr className="border-t align-top">
+      <td className="py-3 pr-4">
+        {formato.fecha(creadoEn, true)}
+        <span className="block text-xs wrap-anywhere text-muted-foreground">{autor}</span>
+      </td>
+      <td className="py-3 pr-4 wrap-anywhere">
+        {TIPOS_MOVIMIENTO[tipo]}
+        {motivo && `: ${MOTIVOS[motivo].toLowerCase()}`}
+        {donde && <span className="block text-xs text-muted-foreground">{donde}</span>}
+        {observacion && <span className="block text-xs text-muted-foreground">{observacion}</span>}
+      </td>
+      <td className="py-3 pr-4 text-right tabular-nums">
+        {Number(cantidad) > 0 && '+'}
+        {formatearCantidad(cantidad, unidad)}
+      </td>
+      <td className="py-3 text-right tabular-nums">{formatearCantidad(stockResultante, unidad)}</td>
+    </tr>
+  )
+}
+
+function Movimientos({
+  producto: { id, unidadMedida },
+  conSucursal,
+}: {
+  producto: ProductoDetallado
+  conSucursal: boolean
+}) {
+  const [completo, setCompleto] = useState(false)
+  const [pedida, setPedida] = useState(1)
+  const { data, error, isPlaceholderData } = useMovimientos(id, pedida)
+  const visibles = completo ? data?.movimientos : data?.movimientos.slice(0, ULTIMOS)
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>{completo ? 'Historial de movimientos' : 'Últimos movimientos'}</CardTitle>
+      </CardHeader>
+      <CardContent className="grid gap-4 text-sm">
+        {!data && !error && <p>Cargando…</p>}
+        {!data && error && (
+          <p role="alert" className="text-destructive">
+            {mensajeDeError(
+              error,
+              'No pudimos cargar los movimientos. Probá de nuevo en unos minutos.',
+            )}
+          </p>
+        )}
+        {data?.total === 0 && (
+          <p className="text-muted-foreground">Todavía no tiene movimientos de stock.</p>
+        )}
+        {data && data.total > 0 && (
+          <table
+            aria-busy={isPlaceholderData}
+            className={`w-full transition-opacity ${isPlaceholderData ? 'opacity-60' : ''}`}
+          >
+            <thead className="text-left align-bottom text-muted-foreground">
+              <tr>
+                <th className="py-2 font-normal">Fecha</th>
+                <th className="py-2 pr-4 font-normal">Movimiento</th>
+                <th className="py-2 pr-4 text-right font-normal">Cantidad</th>
+                <th className="py-2 text-right font-normal">Quedó</th>
+              </tr>
+            </thead>
+            <tbody>
+              {visibles?.map((movimiento) => (
+                <FilaMovimiento
+                  key={movimiento.id}
+                  movimiento={movimiento}
+                  unidad={unidadMedida}
+                  conSucursal={conSucursal}
+                />
+              ))}
+            </tbody>
+          </table>
+        )}
+        {data && data.total > ULTIMOS && (
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              aria-expanded={completo}
+              onClick={() => {
+                setCompleto(!completo)
+                setPedida(1)
+              }}
+            >
+              {completo ? 'Ver solo los últimos' : `Ver historial completo (${data.total})`}
+            </Button>
+            {completo && data.paginas > 1 && (
+              <nav aria-label="Páginas del historial" className="ml-auto flex items-center gap-2">
+                <span role="status" className="text-muted-foreground">
+                  Página {data.pagina} de {data.paginas}
+                </span>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={data.pagina === 1}
+                  onClick={() => setPedida(data.pagina - 1)}
+                >
+                  Anterior
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={data.pagina === data.paginas}
+                  onClick={() => setPedida(data.pagina + 1)}
+                >
+                  Siguiente
+                </Button>
+              </nav>
+            )}
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  )
+}
+
+function Detalle({ producto }: { producto: ProductoDetallado }) {
+  const { puede } = usePermisos()
+  const { state } = useLocation() as { state: { listado?: string } | null }
+  const { activo, id, nombre, stock, variantes } = producto
+  return (
+    <>
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div className="flex min-w-0 items-center gap-4">
+          {/* Falta la imagen de cada producto (HU-02-10): mientras tanto, un ícono. */}
+          <div className="grid size-16 shrink-0 place-items-center rounded-lg bg-muted text-muted-foreground">
+            <Package className="size-8" aria-hidden />
+          </div>
+          <div className="min-w-0">
+            <h1 className="text-xl font-medium wrap-anywhere">{nombre}</h1>
+            {!activo && (
+              <span className="mt-1 inline-block rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">
+                Inactivo
+              </span>
+            )}
+          </div>
+        </div>
+        {puede('productos.editar') && (
+          <Button variant="outline" asChild>
+            <Link
+              to={`/productos/${id}/editar`}
+              state={{ listado: state?.listado, desdeDetalle: true }}
+            >
+              <Pencil aria-hidden /> Editar
+            </Link>
+          </Button>
+        )}
+      </div>
+      <div className="grid items-start gap-6 md:grid-cols-2">
+        <Datos producto={producto} />
+        <Precios producto={producto} />
+      </div>
+      {variantes.length > 0 && <Variantes variantes={variantes} />}
+      {stock && (
+        <>
+          <Stock producto={producto} stock={stock} />
+          <Movimientos
+            producto={producto}
+            conSucursal={stock.some((s) => s.sucursales.length > 1)}
+          />
+        </>
+      )}
+    </>
+  )
+}
+
+// Todo lo de un producto en una pantalla (HU-02-03).
+export function DetalleProductoPage() {
+  const { id = '' } = useParams()
+  const listado = useRutaListado()
+  const { guardado } = (useLocation().state as EstadoListado) ?? {}
+  const { data: producto, error } = useDetalleProducto(id)
+
+  return (
+    <div className="mx-auto grid max-w-5xl gap-6 p-6">
+      <Link
+        to={listado}
+        className="flex w-fit items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
+      >
+        <ArrowLeft className="size-4" aria-hidden /> Productos
+      </Link>
+      {guardado && <Aviso>{`Guardamos los cambios de ${guardado}.`}</Aviso>}
+      {!producto && !error && <p>Cargando…</p>}
+      {!producto && error && (
+        <p role="alert" className="text-destructive">
+          {isAxiosError(error) && error.response?.status === 404
+            ? 'No encontramos ese producto.'
+            : mensajeDeError(
+                error,
+                'No pudimos cargar el producto. Probá de nuevo en unos minutos.',
+              )}
+        </p>
+      )}
+      {producto && <Detalle key={producto.id} producto={producto} />}
+    </div>
+  )
+}

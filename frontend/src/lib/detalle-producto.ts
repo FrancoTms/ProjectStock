@@ -1,0 +1,83 @@
+import { keepPreviousData, useQuery } from '@tanstack/react-query'
+import { api } from '@/lib/api'
+import type { CategoriaDeProducto } from '@/lib/categorias'
+import type { UnidadMedida } from '@/lib/productos'
+import type { Motivo, StockDeSucursal, TipoMovimiento } from '@/lib/stock'
+
+// No vienen si no tiene permiso para ver los costos. null = sin costo cargado.
+type Margen = { margen?: string | null }
+
+export type VarianteDetallada = Margen & {
+  id: string
+  variante: string
+  sku: string
+  precioVenta: string
+  codigosBarras: string[]
+}
+
+// Lo que hay de un producto simple o de una de sus variantes.
+export type StockDetallado = {
+  id: string
+  variante: string | null
+  total: string
+  sucursales: StockDeSucursal[]
+}
+
+export type ProductoDetallado = Margen & {
+  id: string
+  sku: string
+  nombre: string
+  descripcion: string | null
+  unidadMedida: UnidadMedida
+  precioVenta: string
+  precioCosto?: string | null
+  alicuotaIva: string | null
+  activo: boolean
+  conVariantes: boolean
+  categoria: CategoriaDeProducto | null
+  codigosBarras: string[]
+  variantes: VarianteDetallada[]
+  // null = sin permiso para verlo.
+  stock: StockDetallado[] | null
+}
+
+export type Movimiento = {
+  id: string
+  tipo: TipoMovimiento
+  // + entra, - sale.
+  cantidad: string
+  stockResultante: string
+  motivo: Motivo | null
+  observacion: string | null
+  autor: string
+  creadoEn: string
+  variante: string | null
+  sucursal: string
+}
+
+export type ListaMovimientos = {
+  movimientos: Movimiento[]
+  total: number
+  pagina: number
+  paginas: number
+}
+
+// Todo lo que se ve de un producto (HU-02-03). Con 'stock' se actualiza solo después de
+// un movimiento, una edición o una baja.
+export const useDetalleProducto = (id: string) =>
+  useQuery({
+    queryKey: ['stock', 'detalle', id],
+    queryFn: async () => (await api.get<ProductoDetallado>(`/productos/${id}/detalle`)).data,
+  })
+
+// Los de todas sus sucursales y variantes, primero los últimos.
+export const useMovimientos = (id: string, pagina: number) =>
+  useQuery({
+    queryKey: ['stock', 'movimientos', id, pagina],
+    queryFn: async () =>
+      (await api.get<ListaMovimientos>(`/productos/${id}/movimientos`, { params: { pagina } }))
+        .data,
+    // De otro producto no.
+    placeholderData: (anterior, consulta) =>
+      consulta?.queryKey[2] === id ? keepPreviousData(anterior) : undefined,
+  })

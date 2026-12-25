@@ -15,8 +15,17 @@ import { vacioANull } from '../../auth/dto/opcionales.js';
 export const Filtro = () =>
   applyDecorators(Transform(vacioANull), IsOptional());
 
+export class PaginaDto {
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt({ message: 'La página no es válida' })
+  @Min(1, { message: 'La página no es válida' })
+  @Max(1_000_000, { message: 'La página no es válida' })
+  pagina?: number;
+}
+
 // Los que comparten el listado de productos y el inventario.
-export class FiltrosDeListadoDto {
+export class FiltrosDeListadoDto extends PaginaDto {
   // Nombre, SKU o código de barras.
   @Filtro()
   @IsString({ message: 'La búsqueda no es válida' })
@@ -29,11 +38,4 @@ export class FiltrosDeListadoDto {
   @Filtro()
   @IsUUID(undefined, { message: 'La categoría no es válida' })
   categoria?: string | null;
-
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt({ message: 'La página no es válida' })
-  @Min(1, { message: 'La página no es válida' })
-  @Max(1_000_000, { message: 'La página no es válida' })
-  pagina?: number;
 }
