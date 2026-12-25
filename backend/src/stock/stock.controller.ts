@@ -11,8 +11,10 @@ import { EmpresaActual } from '../auth/empresa-actual.decorator.js';
 import { SesionActual } from '../auth/sesion-actual.decorator.js';
 import type { SesionActiva } from '../auth/sesiones.service.js';
 import { RequierePermiso } from '../permisos/requiere-permiso.decorator.js';
+import { AjusteStockService } from './ajuste-stock.service.js';
 import { CargaInicialService } from './carga-inicial.service.js';
 import { ConsultaStockService } from './consulta-stock.service.js';
+import { AjustarStockDto } from './dto/ajustar-stock.dto.js';
 import {
   CargarStockInicialDto,
   ListarCargaInicialDto,
@@ -28,6 +30,7 @@ export class StockController {
     private readonly consulta: ConsultaStockService,
     private readonly limites: LimitesStockService,
     private readonly inicial: CargaInicialService,
+    private readonly ajustes: AjusteStockService,
   ) {}
 
   // El de la sucursal elegida en la barra superior o, con "todas", el total y el
@@ -74,5 +77,18 @@ export class StockController {
     @Body() dto: CargarStockInicialDto,
   ) {
     return this.inicial.cargar(negocioId, sesion.usuario.id, dto);
+  }
+
+  // Corregir el stock de un producto en una sucursal (HU-02-25). Devuelve cuánto
+  // quedó.
+  @RequierePermiso('stock.ajustar')
+  @HttpCode(200)
+  @Post('ajustes')
+  ajustar(
+    @EmpresaActual() negocioId: string,
+    @SesionActual() sesion: SesionActiva,
+    @Body() dto: AjustarStockDto,
+  ) {
+    return this.ajustes.ajustar(negocioId, sesion.usuario.id, dto);
   }
 }

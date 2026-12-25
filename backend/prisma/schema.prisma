@@ -581,27 +581,40 @@ model Stock {
 // Por qué cambió el stock. Cada historia que mueva stock suma el suyo.
 enum TipoMovimiento {
   CARGA_INICIAL
+  AJUSTE
+}
+
+// Por qué se corrigió el stock a mano (HU-02-25). Los textos están en
+// frontend/src/lib/stock.ts.
+enum MotivoMovimiento {
+  ERROR_DE_CARGA
+  DIFERENCIA_DE_RECUENTO
+  DEVOLUCION
+  OTRO
 }
 
 // Cada entrada o salida de stock de un producto en una sucursal. Se crea con
 // registrarMovimientos(), que también cambia la cantidad de Stock. Solo se agregan
 // filas: deEmpresa() rechaza editarlas o borrarlas.
 model MovimientoStock {
-  id              String         @id @default(uuid())
-  negocioId       String         @map("negocio_id")
-  productoId      String         @map("producto_id")
-  sucursalId      String         @map("sucursal_id")
+  id              String            @id @default(uuid())
+  negocioId       String            @map("negocio_id")
+  productoId      String            @map("producto_id")
+  sucursalId      String            @map("sucursal_id")
   // null = lo hizo el sistema, o la cuenta ya no existe.
-  usuarioId       String?        @map("usuario_id")
+  usuarioId       String?           @map("usuario_id")
   // Nombre de quien lo hizo en ese momento. La cuenta compartida figura como
   // "Empleado".
-  autor           String         @db.VarChar(255)
+  autor           String            @db.VarChar(255)
   tipo            TipoMovimiento
   // + entra, - sale. En la unidad de medida del producto.
-  cantidad        Decimal        @db.Decimal(12, 3)
+  cantidad        Decimal           @db.Decimal(12, 3)
   // Lo que quedó en esa sucursal después del movimiento.
-  stockResultante Decimal        @map("stock_resultante") @db.Decimal(12, 3)
-  creadoEn        DateTime       @default(now()) @map("creado_en")
+  stockResultante Decimal           @map("stock_resultante") @db.Decimal(12, 3)
+  // Solo en los que se cargan a mano.
+  motivo          MotivoMovimiento?
+  observacion     String?           @db.VarChar(300)
+  creadoEn        DateTime          @default(now()) @map("creado_en")
 
   // Las FK incluyen negocioId: producto y sucursal tienen que ser del mismo negocio.
   negocio  Negocio  @relation(fields: [negocioId], references: [id], onDelete: Cascade)

@@ -79,7 +79,14 @@ function Fila({
           <div className="py-1">
             {formatearCantidad(producto.cantidad, unidadMedida)}
             <span className="block text-xs text-muted-foreground">
-              Ya tiene movimientos: para cambiarlo, usá un ajuste.
+              Ya tiene movimientos: para cambiarlo,{' '}
+              <Link
+                to={`/stock?${new URLSearchParams({ buscar: producto.sku })}`}
+                className="underline"
+              >
+                usá un ajuste
+              </Link>
+              .
             </span>
           </div>
         ) : (
@@ -154,8 +161,8 @@ function Revision({
         <div>
           <h2 className="font-medium">Revisá las cantidades de {sucursal.nombre}</h2>
           <p className="text-sm text-muted-foreground">
-            La carga inicial se hace una sola vez por producto. Después, el stock cambia con sus
-            movimientos.
+            La carga inicial se hace una sola vez por producto. Después, se corrige con un
+            ajuste.
           </p>
         </div>
         {escritas.length > 0 && (

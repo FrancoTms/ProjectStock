@@ -19,6 +19,7 @@ import {
   bloquearStock,
   productoNoDisponible,
   registrarMovimientos,
+  textoCantidad,
 } from './registrar-movimientos.js';
 
 type Fila = {
@@ -26,9 +27,6 @@ type Fila = {
   cantidad: Prisma.Decimal;
   conMovimientos: bigint;
 };
-
-const texto = (cantidad: number) =>
-  cantidad.toLocaleString('es-AR', { maximumFractionDigits: 3 });
 
 // Las cantidades con las que arranca cada sucursal (HU-02-24). Un producto que ya
 // tiene movimientos ahí se corrige con un ajuste.
@@ -145,7 +143,8 @@ export class CargaInicialService {
           productos: uno
             ? null
             : productos.map(
-                (p) => `${conVariante(p)}: ${texto(cantidades.get(p.id)!)}`,
+                (p) =>
+                  `${conVariante(p)}: ${textoCantidad(cantidades.get(p.id)!)}`,
               ),
           sucursales: [sucursal.nombre],
         },
