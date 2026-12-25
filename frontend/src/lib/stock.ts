@@ -118,6 +118,25 @@ export const useStockCritico = (filtros: FiltrosCritico) =>
     placeholderData: keepPreviousData,
   })
 
+export type AlertaDeStock = Pick<ProductoEnStock, 'cantidad' | 'nivel'> & {
+  // El id es el que se abre: en una variante, el del producto que la agrupa.
+  producto: Pick<ProductoEnStock, 'id' | 'nombre' | 'variante' | 'sku' | 'unidadMedida'>
+  sucursal: string
+  minimo: string
+  desde: string
+}
+
+type Alertas = { alertas: AlertaDeStock[]; total: number; pagina: number; paginas: number }
+
+// Alertas de stock mínimo activas en esas mismas sucursales (HU-02-36): se abren con un
+// movimiento y se resuelven solas.
+export const useAlertasStock = (filtros: FiltrosCritico) =>
+  useQuery({
+    queryKey: ['stock', 'alertas', filtros],
+    queryFn: async () => (await api.get<Alertas>('/stock/alertas', { params: filtros })).data,
+    placeholderData: keepPreviousData,
+  })
+
 export type ProductoPorCargar = Pick<
   ProductoEnStock,
   'id' | 'sku' | 'nombre' | 'variante' | 'unidadMedida' | 'categoria' | 'cantidad'

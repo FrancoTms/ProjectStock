@@ -1,4 +1,5 @@
 import {
+  BellRing,
   ChevronDown,
   ChevronRight,
   ClipboardList,
@@ -29,6 +30,7 @@ import {
   leerFiltrosStock,
   NIVELES,
   type ProductoEnStock,
+  useAlertasStock,
   useStock,
 } from '@/lib/stock'
 import { useSucursalActiva } from '@/lib/sucursales'
@@ -223,6 +225,24 @@ function Fila({
   )
 }
 
+// Lleva a las alertas de stock mínimo, con cuántas hay activas (HU-02-36).
+function BotonAlertas() {
+  const { data } = useAlertasStock({ buscar: '', categoria: '', pagina: 1 })
+  return (
+    <Button variant="outline" asChild>
+      <Link to="/stock/alertas">
+        <BellRing aria-hidden /> Alertas
+        {!!data?.total && (
+          <span className="rounded-full bg-orange-100 px-1.5 text-xs text-orange-900 tabular-nums">
+            {data.total}
+            <span className="sr-only"> activas</span>
+          </span>
+        )}
+      </Link>
+    </Button>
+  )
+}
+
 // Consulta de stock por sucursal (HU-02-23), con su mínimo y su máximo (HU-02-35)
 // y los ajustes (HU-02-25).
 export function InventarioPage() {
@@ -269,18 +289,23 @@ export function InventarioPage() {
             </p>
           )}
         </div>
-        {inventario?.hayProductos && operables.length > 0 && (
+        {inventario?.hayProductos && !sinSucursal && (
           <div className="flex flex-wrap gap-2">
-            <Button variant="outline" asChild>
-              <Link to="/stock/ajuste">
-                <ScanBarcode aria-hidden /> Ajustar varios
-              </Link>
-            </Button>
-            <Button variant="outline" asChild>
-              <Link to="/stock/inicial">
-                <ClipboardList aria-hidden /> Cargar stock inicial
-              </Link>
-            </Button>
+            <BotonAlertas />
+            {operables.length > 0 && (
+              <>
+                <Button variant="outline" asChild>
+                  <Link to="/stock/ajuste">
+                    <ScanBarcode aria-hidden /> Ajustar varios
+                  </Link>
+                </Button>
+                <Button variant="outline" asChild>
+                  <Link to="/stock/inicial">
+                    <ClipboardList aria-hidden /> Cargar stock inicial
+                  </Link>
+                </Button>
+              </>
+            )}
           </div>
         )}
       </div>

@@ -18,9 +18,18 @@ type DatosTipo = {
 const SOLO_SISTEMA = { sistema: true, correo: false };
 const LOS_DOS = { sistema: true, correo: true };
 
-// Tipos de aviso del sistema (HU-01-29). Para sumar uno (por ejemplo, stock
-// crítico) agregalo acá y emitilo con publicarAviso(): no hace falta migrar.
+// Tipos de aviso del sistema (HU-01-29). Para sumar uno agregalo acá y emitilo con
+// publicarAviso(): no hace falta migrar.
 export const TIPOS_DE_AVISO = {
+  STOCK_MINIMO: {
+    nombre: 'Stock mínimo',
+    descripcion:
+      'Cuando un producto llega a su mínimo o se queda sin stock en una de tus sucursales.',
+    permiso: 'stock.ver',
+    ruta: '/stock/alertas',
+    canales: SOLO_SISTEMA,
+    obligatorio: false,
+  },
   INVITACION_ACEPTADA: {
     nombre: 'Invitaciones aceptadas',
     descripcion: 'Cuando una persona que invitaron se suma a la empresa.',

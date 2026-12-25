@@ -1,4 +1,4 @@
-import type { UnidadMedida } from '../generated/prisma/client.js';
+import type { Prisma, UnidadMedida } from '../generated/prisma/client.js';
 
 // Decimales que acepta la cantidad de cada unidad (HU-02-08). El máximo es 3: es lo
 // que guarda la base. Los textos están en frontend/src/lib/productos.ts.
@@ -10,6 +10,27 @@ const DECIMALES: Record<UnidadMedida, number> = {
   ML: 3,
   METRO: 3,
 };
+
+export const ABREVIATURAS: Record<UnidadMedida, string> = {
+  UNIDAD: 'unidad',
+  KG: 'kg',
+  G: 'g',
+  LITRO: 'l',
+  ML: 'ml',
+  METRO: 'm',
+};
+
+export const textoCantidad = (cantidad: Prisma.Decimal | number) =>
+  Number(cantidad).toLocaleString('es-AR', { maximumFractionDigits: 3 });
+
+// "3 unidades", "0,5 kg".
+export const textoConUnidad = (
+  cantidad: Prisma.Decimal | number,
+  unidad: UnidadMedida,
+) =>
+  unidad === 'UNIDAD' && Number(cantidad) !== 1
+    ? `${textoCantidad(cantidad)} unidades`
+    : `${textoCantidad(cantidad)} ${ABREVIATURAS[unidad]}`;
 
 export const UNIDADES = Object.keys(DECIMALES) as UnidadMedida[];
 

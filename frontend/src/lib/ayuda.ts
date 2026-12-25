@@ -133,6 +133,13 @@ export const PREGUNTAS: Pregunta[] = [
     permisos: ['stock.ver'],
   },
   {
+    pregunta: '¿Cómo me entero de que un producto llegó al mínimo?',
+    respuesta:
+      'Definí su mínimo en Inventario. Cuando un movimiento lo deja en esa cantidad o menos, te avisamos en la campana y queda en Inventario → Alertas hasta que se recupere. Si se queda sin stock, te avisamos de nuevo. En las preferencias de avisos podés pedirlo también por correo.',
+    enlace: { texto: 'Ver las alertas', ruta: '/stock/alertas' },
+    permisos: ['stock.ver'],
+  },
+  {
     pregunta: '¿Cómo corrijo el stock de un producto?',
     respuesta:
       'Desde Inventario, con el botón ± de cada producto. Podés sumar, restar o fijar la cantidad que contaste, y ves cómo queda antes de confirmar. Siempre se pide el motivo. Si sale más de lo que hay, se rechaza o se registra con un aviso, según las preferencias de la empresa.',

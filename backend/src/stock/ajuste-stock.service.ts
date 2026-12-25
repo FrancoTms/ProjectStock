@@ -7,7 +7,7 @@ import { registrarActividad } from '../auditoria/registrar-actividad.js';
 import { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { buscarPorCodigo } from '../productos/por-codigo.js';
-import { errorDeCantidad } from '../productos/unidades.js';
+import { errorDeCantidad, textoCantidad } from '../productos/unidades.js';
 import { conVariante } from '../productos/variantes.js';
 import { AccesoSucursalesService } from '../sucursales/acceso-sucursales.service.js';
 import {
@@ -21,7 +21,6 @@ import {
   bloquearStock,
   productoNoDisponible,
   registrarMovimientos,
-  textoCantidad,
 } from './registrar-movimientos.js';
 
 // Lo que entra (+) o sale (-) para cumplir lo que se pidió.

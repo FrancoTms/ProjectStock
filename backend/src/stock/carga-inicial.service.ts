@@ -8,7 +8,7 @@ import { DATOS_CATEGORIA } from '../categorias/categorias.js';
 import { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { coincide, enCategoria, POR_PAGINA } from '../productos/busqueda.js';
-import { errorDeCantidad } from '../productos/unidades.js';
+import { errorDeCantidad, textoCantidad } from '../productos/unidades.js';
 import { conVariante } from '../productos/variantes.js';
 import { AccesoSucursalesService } from '../sucursales/acceso-sucursales.service.js';
 import type {
@@ -19,7 +19,6 @@ import {
   bloquearStock,
   productoNoDisponible,
   registrarMovimientos,
-  textoCantidad,
 } from './registrar-movimientos.js';
 
 type Fila = {

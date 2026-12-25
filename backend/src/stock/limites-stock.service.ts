@@ -9,6 +9,7 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { errorDeCantidad } from '../productos/unidades.js';
 import { conVariante } from '../productos/variantes.js';
 import { AccesoSucursalesService } from '../sucursales/acceso-sucursales.service.js';
+import { resolverAlertas } from './alertas.js';
 import type { DefinirLimitesDto } from './dto/definir-limites.dto.js';
 
 type Limites = { minimo: number | null; maximo: number | null };
@@ -118,6 +119,7 @@ export class LimitesStockService {
         },
         data: { minimo, maximo },
       });
+      await resolverAlertas(tx, negocioId, productoIds, sucursalIds);
 
       const cambiados = productos.filter((p) =>
         reales.some((r) => r.productoId === p.id),
