@@ -98,6 +98,20 @@ export const PREGUNTAS: Pregunta[] = [
     permisos: ['productos.ver'],
   },
   {
+    pregunta: '¿Cómo uso un lector de códigos de barras?',
+    respuesta:
+      'Conectalo por USB o Bluetooth: escribe como un teclado y no hay que configurar nada. En Productos, escaneá en el buscador y se abre el producto. Si ninguno tiene ese código, te lo avisamos y, si tenés permiso, podés crearlo con el código ya cargado.',
+    enlace: { texto: 'Ir a Productos', ruta: '/productos' },
+    permisos: ['productos.ver'],
+  },
+  {
+    pregunta: '¿Cómo ajusto el stock de varios productos a la vez?',
+    respuesta:
+      'Desde Inventario → Ajustar varios. Escaneá cada producto: si lo volvés a escanear, suma 1; también podés escribir la cantidad. Elegí si sumás, restás o fijás lo que contaste, indicá el motivo y confirmá todo junto.',
+    enlace: { texto: 'Ajustar varios productos', ruta: '/stock/ajuste' },
+    permisos: ['stock.ver', 'stock.ajustar'],
+  },
+  {
     pregunta: '¿Cómo cargo las cantidades con las que arranco?',
     respuesta:
       'Desde Inventario → Cargar stock inicial. Contá lo que hay en el local, escribí la cantidad de cada producto y guardá todo junto. Se carga una sola vez por producto en cada sucursal: después, se corrige con un ajuste.',

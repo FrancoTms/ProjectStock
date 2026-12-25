@@ -7,6 +7,7 @@ import { nivelDe } from '../stock/niveles.js';
 import { AccesoSucursalesService } from '../sucursales/acceso-sucursales.service.js';
 import { coincide, enCategoria, POR_PAGINA } from './busqueda.js';
 import type { ListarProductosDto, Orden } from './dto/listar-productos.dto.js';
+import { buscarPorCodigo } from './por-codigo.js';
 
 const COLUMNAS: Record<Orden, Prisma.Sql> = {
   nombre: Prisma.sql`p.nombre`,
@@ -36,6 +37,15 @@ export class ListadoProductosService {
     private readonly permisos: PermisosService,
     private readonly acceso: AccesoSucursalesService,
   ) {}
+
+  // Una variante se ve en el detalle del producto que la agrupa.
+  async porCodigo(negocioId: string, codigo: string) {
+    const { id, productoPadreId } = await buscarPorCodigo(
+      this.prisma.deEmpresa(negocioId),
+      codigo,
+    );
+    return { id: productoPadreId ?? id };
+  }
 
   async listar(
     negocioId: string,

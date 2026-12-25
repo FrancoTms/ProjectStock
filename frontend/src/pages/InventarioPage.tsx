@@ -1,4 +1,12 @@
-import { ChevronDown, ChevronRight, ClipboardList, Diff, Pencil, Plus } from 'lucide-react'
+import {
+  ChevronDown,
+  ChevronRight,
+  ClipboardList,
+  Diff,
+  Pencil,
+  Plus,
+  ScanBarcode,
+} from 'lucide-react'
 import { Fragment, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { AjusteStock } from '@/components/AjusteStock'
@@ -262,11 +270,18 @@ export function InventarioPage() {
           )}
         </div>
         {inventario?.hayProductos && operables.length > 0 && (
-          <Button variant="outline" asChild>
-            <Link to="/stock/inicial">
-              <ClipboardList aria-hidden /> Cargar stock inicial
-            </Link>
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button variant="outline" asChild>
+              <Link to="/stock/ajuste">
+                <ScanBarcode aria-hidden /> Ajustar varios
+              </Link>
+            </Button>
+            <Button variant="outline" asChild>
+              <Link to="/stock/inicial">
+                <ClipboardList aria-hidden /> Cargar stock inicial
+              </Link>
+            </Button>
+          </div>
         )}
       </div>
 

@@ -3,33 +3,16 @@ import { isAxiosError } from 'axios'
 import { useId, useState } from 'react'
 import { MensajeCampo } from '@/components/AvisosFormulario'
 import type { ProductoElegido } from '@/components/LimitesStock'
+import { MotivoAjuste } from '@/components/MotivoAjuste'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { calcularAjuste, CODIGOS_OPERACION, type Operacion, OPERACIONES } from '@/lib/ajustes'
 import { api } from '@/lib/api'
 import { useEmpresaActual } from '@/lib/empresa'
-import { ESTILO_SELECT } from '@/lib/estilos'
 import { mensajeDeError } from '@/lib/permisos'
-import { formatearCantidad, leerCantidad, UNIDADES } from '@/lib/productos'
-import { conVariante, type Motivo, MOTIVOS } from '@/lib/stock'
-
-const OPERACIONES = {
-  SUMAR: { nombre: 'Sumar', campo: 'Cantidad que entra' },
-  RESTAR: { nombre: 'Restar', campo: 'Cantidad que sale' },
-  FIJAR: { nombre: 'Fijar', campo: 'Cantidad que hay' },
-} as const
-
-type Operacion = keyof typeof OPERACIONES
-
-// El mismo que el backend (ajustar-stock.dto.ts).
-const LARGO_OBSERVACION = 300
-
-function resultadoDe(operacion: Operacion, actual: number, cantidad: number) {
-  if (operacion === 'FIJAR') return cantidad
-  const queda = operacion === 'SUMAR' ? actual + cantidad : actual - cantidad
-  // Sin los errores de redondeo de 0,1 + 0,2.
-  return Number(queda.toFixed(3))
-}
+import { formatearCantidad, UNIDADES } from '@/lib/productos'
+import { conVariante, type Motivo } from '@/lib/stock'
 
 // Corrige el stock de un producto en una sucursal, con su motivo (HU-02-25).
 export function AjusteStock({
@@ -57,13 +40,12 @@ export function AjusteStock({
   const { unidadMedida } = producto
   const actual = Number(stock)
 
-  const cantidad = leerCantidad(texto)
-  const noEntera =
-    unidadMedida === 'UNIDAD' && cantidad !== null && !Number.isInteger(cantidad)
-  const queda =
-    cantidad === null || noEntera ? null : resultadoDe(operacion, actual, cantidad)
-  // Reponer un negativo siempre se puede, aunque no alcance a salir.
-  const enNegativo = queda !== null && queda < 0 && queda < actual
+  const { cantidad, queda, error, enNegativo } = calcularAjuste(
+    operacion,
+    texto,
+    actual,
+    unidadMedida,
+  )
   const seRechaza = enNegativo && empresa?.stockNegativo === 'NO_PERMITIR'
 
   const guardar = useMutation({
@@ -105,12 +87,7 @@ export function AjusteStock({
 
   const enviar = () => {
     const nuevos: typeof errores = {}
-    if (cantidad === null) nuevos.cantidad = 'Ingresá un número, con hasta 3 decimales'
-    else if (noEntera) nuevos.cantidad = 'Va por unidad: tiene que ser un número entero'
-    else if (queda === actual) {
-      nuevos.cantidad =
-        operacion === 'FIJAR' ? 'El stock ya es esa cantidad' : 'Tiene que ser mayor que 0'
-    }
+    if (error) nuevos.cantidad = error
     if (!motivo) nuevos.motivo = 'Elegí el motivo'
     setErrores(nuevos)
     if (!Object.keys(nuevos).length && !seRechaza) guardar.mutate()
@@ -129,7 +106,7 @@ export function AjusteStock({
         <legend className="mb-1 text-sm font-medium wrap-anywhere">
           Ajustar el stock de {conVariante(producto)}
         </legend>
-        {(Object.keys(OPERACIONES) as Operacion[]).map((codigo) => (
+        {CODIGOS_OPERACION.map((codigo) => (
           <label key={codigo} className="flex items-center gap-2 text-sm">
             <input
               type="radio"
@@ -165,40 +142,20 @@ export function AjusteStock({
           />
           <MensajeCampo error={errores.cantidad} />
         </div>
-        <div className="grid content-start gap-1">
-          <Label htmlFor={`${id}-motivo`}>Motivo</Label>
-          <select
-            id={`${id}-motivo`}
-            className={ESTILO_SELECT}
-            aria-invalid={!!errores.motivo}
-            value={motivo}
-            onChange={(e) => {
-              setMotivo(e.target.value as Motivo | '')
-              cambiar()
-            }}
-          >
-            <option value="">Elegí un motivo</option>
-            {Object.entries(MOTIVOS).map(([codigo, nombre]) => (
-              <option key={codigo} value={codigo}>
-                {nombre}
-              </option>
-            ))}
-          </select>
-          <MensajeCampo error={errores.motivo} />
-        </div>
-        <div className="grid min-w-52 flex-1 content-start gap-1">
-          <Label htmlFor={`${id}-observacion`}>Observación (opcional)</Label>
-          <Input
-            id={`${id}-observacion`}
-            autoComplete="off"
-            maxLength={LARGO_OBSERVACION}
-            value={observacion}
-            onChange={(e) => {
-              setObservacion(e.target.value)
-              cambiar()
-            }}
-          />
-        </div>
+        <MotivoAjuste
+          id={id}
+          motivo={motivo}
+          observacion={observacion}
+          error={errores.motivo}
+          onMotivo={(nuevo) => {
+            setMotivo(nuevo)
+            cambiar()
+          }}
+          onObservacion={(nueva) => {
+            setObservacion(nueva)
+            cambiar()
+          }}
+        />
       </div>
       <div id={`${id}-resultado`} role="status" className="text-sm">
         <p>

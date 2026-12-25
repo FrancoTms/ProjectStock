@@ -1,5 +1,10 @@
-import { Transform } from 'class-transformer';
+import { applyDecorators } from '@nestjs/common';
+import { Transform, Type } from 'class-transformer';
 import {
+  ArrayMaxSize,
+  ArrayNotEmpty,
+  ArrayUnique,
+  IsArray,
   IsIn,
   IsNumber,
   IsString,
@@ -7,9 +12,11 @@ import {
   Max,
   MaxLength,
   Min,
+  ValidateNested,
 } from 'class-validator';
 import { SiTieneValor, vacioANull } from '../../auth/dto/opcionales.js';
 import { MotivoMovimiento } from '../../generated/prisma/client.js';
+import { BuscarCodigoDto } from '../../productos/dto/buscar-codigo.dto.js';
 
 export const OPERACIONES = ['SUMAR', 'RESTAR', 'FIJAR'] as const;
 
@@ -21,26 +28,37 @@ export const STOCK_MAXIMO = 999_999_999;
 const NO_VALIDA =
   'La cantidad tiene que ser un número desde 0, con hasta 3 decimales';
 
-export class AjustarStockDto {
-  @IsUUID(undefined, { message: 'Elegí una sucursal' })
-  sucursalId: string;
+// Siempre positiva: el signo lo da la operación. Cuántos decimales acepta depende de
+// la unidad del producto.
+const Cantidad = () =>
+  applyDecorators(
+    IsNumber({ maxDecimalPlaces: 3 }, { message: NO_VALIDA }),
+    Min(0, { message: NO_VALIDA }),
+    Max(STOCK_MAXIMO, { message: 'La cantidad es demasiado alta' }),
+  );
 
+// El que se veía al confirmar. Si ya no es ese, el resultado sería otro.
+const StockActual = () =>
+  IsNumber({ maxDecimalPlaces: 3 }, { message: 'Falta el stock actual' });
+
+class CantidadAjustadaDto {
   @IsUUID(undefined, { message: 'El producto elegido no es válido' })
   productoId: string;
 
-  @IsIn(OPERACIONES, { message: 'Elegí si sumás, restás o fijás la cantidad' })
-  operacion: Operacion;
-
-  // Siempre positiva: el signo lo da la operación. Cuántos decimales acepta depende
-  // de la unidad del producto.
-  @IsNumber({ maxDecimalPlaces: 3 }, { message: NO_VALIDA })
-  @Min(0, { message: NO_VALIDA })
-  @Max(STOCK_MAXIMO, { message: 'La cantidad es demasiado alta' })
+  @Cantidad()
   cantidad: number;
 
-  // El que se veía al confirmar. Si ya no es ese, el resultado sería otro.
-  @IsNumber({ maxDecimalPlaces: 3 }, { message: 'Falta el stock actual' })
+  @StockActual()
   stockActual: number;
+}
+
+// Lo que tienen en común el ajuste de un producto y el de varios.
+class DatosAjusteDto {
+  @IsUUID(undefined, { message: 'Elegí una sucursal' })
+  sucursalId: string;
+
+  @IsIn(OPERACIONES, { message: 'Elegí si sumás, restás o fijás la cantidad' })
+  operacion: Operacion;
 
   @IsIn(Object.values(MotivoMovimiento), { message: 'Elegí el motivo' })
   motivo: MotivoMovimiento;
@@ -52,4 +70,34 @@ export class AjustarStockDto {
     message: 'La observación puede tener hasta 300 caracteres',
   })
   observacion?: string | null;
+}
+
+export class AjustarStockDto extends DatosAjusteDto {
+  @IsUUID(undefined, { message: 'El producto elegido no es válido' })
+  productoId: string;
+
+  @Cantidad()
+  cantidad: number;
+
+  @StockActual()
+  stockActual: number;
+}
+
+// La misma operación y el mismo motivo para todos (HU-02-20).
+export class AjustarVariosDto extends DatosAjusteDto {
+  @IsArray({ message: 'Agregá al menos un producto' })
+  @ArrayNotEmpty({ message: 'Agregá al menos un producto' })
+  @ArrayMaxSize(200, { message: 'Podés ajustar hasta 200 productos a la vez' })
+  @ArrayUnique((p?: CantidadAjustadaDto) => p?.productoId, {
+    message: 'Hay un producto repetido',
+  })
+  @ValidateNested({ each: true })
+  @Type(() => CantidadAjustadaDto)
+  productos: CantidadAjustadaDto[];
+}
+
+// Lo que se escaneó para ajustar en esa sucursal.
+export class ProductoPorCodigoDto extends BuscarCodigoDto {
+  @IsUUID(undefined, { message: 'Elegí una sucursal' })
+  sucursalId: string;
 }

@@ -6,6 +6,7 @@ import { RutaProtegida } from '@/components/RutaProtegida'
 import { ITEMS_MENU } from '@/lib/menu'
 import { AceptarInvitacionPage } from '@/pages/AceptarInvitacionPage'
 import { ActividadPage } from '@/pages/ActividadPage'
+import { AjusteVariosPage } from '@/pages/AjusteVariosPage'
 import { CambiarPasswordInicialPage } from '@/pages/CambiarPasswordInicialPage'
 import { CargaInicialPage } from '@/pages/CargaInicialPage'
 import { CategoriasPage } from '@/pages/CategoriasPage'
@@ -116,6 +117,14 @@ export const router = createBrowserRouter([
             element: (
               <RutaConPermiso permisos={['stock.ver', 'stock.ajustar']}>
                 <CargaInicialPage />
+              </RutaConPermiso>
+            ),
+          },
+          {
+            path: '/stock/ajuste',
+            element: (
+              <RutaConPermiso permisos={['stock.ver', 'stock.ajustar']}>
+                <AjusteVariosPage />
               </RutaConPermiso>
             ),
           },

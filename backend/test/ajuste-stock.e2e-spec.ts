@@ -352,6 +352,205 @@ describe('Ajuste manual de stock (e2e)', () => {
     },
   );
 
+  // HU-02-20
+  describe('de varios productos a la vez', () => {
+    const ajustarVarios = (
+      operacion: string,
+      productos: [string, number, number][],
+      datos: object = {},
+      token = dueno,
+    ) =>
+      servidor()
+        .post('/api/stock/ajustes/varios')
+        .set('Authorization', `Bearer ${token}`)
+        .send({
+          sucursalId: central,
+          operacion,
+          motivo: 'DIFERENCIA_DE_RECUENTO',
+          productos: productos.map(([productoId, cantidad, stockActual]) => ({
+            productoId,
+            cantidad,
+            stockActual,
+          })),
+          ...datos,
+        });
+
+    it('ajusta cada uno con su cantidad y deja un solo registro', async () => {
+      const yerba = await crear('Yerba');
+      const queso = await crear('Queso', { unidadMedida: 'KG' });
+      await ajustar(yerba.id, 'SUMAR', 10);
+      const res = await ajustarVarios('FIJAR', [
+        [yerba.id, 8, 10],
+        [queso.id, 1.5, 0],
+      ]);
+      expect(res.status).toBe(200);
+      expect(res.body).toEqual([
+        { productoId: yerba.id, stock: '8', enNegativo: false },
+        { productoId: queso.id, stock: '1.5', enNegativo: false },
+      ]);
+      expect([await stockDe(yerba.id), await stockDe(queso.id)]).toEqual([
+        8, 1.5,
+      ]);
+      const nuevos = (await movimientos()).filter(
+        (m) => m.motivo === 'DIFERENCIA_DE_RECUENTO',
+      );
+      expect(
+        nuevos.map((m) => [m.productoId, m.cantidad, m.stockResultante]),
+      ).toEqual(
+        expect.arrayContaining([
+          [yerba.id, -2, 8],
+          [queso.id, 1.5, 1.5],
+        ]),
+      );
+      expect(nuevos).toHaveLength(2);
+      const registro = await prisma.auditoria.findFirstOrThrow({
+        where: { negocioId, entidad: '2 productos' },
+      });
+      expect(registro.accion).toBe('stock.ajustar');
+      expect(registro.cambios).toContainEqual({
+        campo: 'productos',
+        antes: null,
+        despues: ['Queso: 0 → 1,5', 'Yerba: 10 → 8'],
+      });
+    });
+
+    it('si uno cambió mientras tanto no ajusta ninguno, y dice cuál', async () => {
+      const yerba = await crear('Yerba');
+      const te = await crear('Té');
+      await ajustar(te.id, 'SUMAR', 4);
+      const res = await ajustarVarios('SUMAR', [
+        [yerba.id, 1, 0],
+        [te.id, 1, 0],
+      ]);
+      expect(res.status).toBe(409);
+      expect(res.body).toMatchObject({
+        codigo: 'STOCK_CAMBIO',
+        cambiados: [{ productoId: te.id, stockActual: '4' }],
+        message: expect.stringContaining('Té (ahora hay 4)'),
+      });
+      expect([await stockDe(yerba.id), await stockDe(te.id)]).toEqual([0, 4]);
+    });
+
+    it('si a uno no le alcanza, no se mueve ninguno', async () => {
+      const yerba = await crear('Yerba');
+      const te = await crear('Té');
+      await ajustar(yerba.id, 'SUMAR', 5);
+      const lineas: [string, number, number][] = [
+        [yerba.id, 1, 5],
+        [te.id, 1, 0],
+      ];
+      const res = await ajustarVarios('RESTAR', lineas);
+      expect(res.status).toBe(409);
+      expect(res.body.faltantes).toEqual([
+        { productoId: te.id, disponible: '0' },
+      ]);
+      expect(await stockDe(yerba.id)).toBe(5);
+      await permitirNegativo();
+      const conAviso = await ajustarVarios('RESTAR', lineas);
+      expect(
+        (conAviso.body as { enNegativo: boolean }[]).map((p) => p.enNegativo),
+      ).toEqual([false, true]);
+    });
+
+    it('rechaza lo que no es válido, con el nombre del producto', async () => {
+      const yerba = await crear('Yerba');
+      const te = await crear('Té');
+      const mensaje = async (
+        operacion: string,
+        lineas: [string, number, number][],
+      ) => {
+        const res = await ajustarVarios(operacion, lineas);
+        expect(res.status).toBe(400);
+        return [res.body.message].flat().join();
+      };
+      const bien: [string, number, number] = [yerba.id, 1, 0];
+      expect(await mensaje('SUMAR', [])).toContain('al menos un producto');
+      expect(await mensaje('SUMAR', [bien, bien])).toContain('repetido');
+      expect(await mensaje('SUMAR', [bien, [te.id, 1.5, 0]])).toMatch(
+        /^Té: .*entera$/,
+      );
+      expect(await mensaje('SUMAR', [bien, [te.id, 0, 0]])).toMatch(/^Té: /);
+      expect(await stockDe(yerba.id)).toBe(0);
+    });
+
+    it('solo con permiso y en las sucursales donde trabaja', async () => {
+      const { id } = await crear('Yerba');
+      const norte = await crearSucursal('Norte');
+      const encargado = await conRol('ENCARGADO', [norte]);
+      const empleado = await conRol('EMPLEADO', [central]);
+      const linea: [string, number, number][] = [[id, 1, 0]];
+      const ajena = await ajustarVarios('SUMAR', linea, {}, encargado);
+      expect(ajena.body.codigo).toBe('SIN_ACCESO_SUCURSAL');
+      const sinPermiso = await ajustarVarios('SUMAR', linea, {}, empleado);
+      expect(sinPermiso.body.permiso).toBe('stock.ajustar');
+      expect(await stockDe(id)).toBe(0);
+    });
+  });
+
+  // Lo que se escanea para ajustar (HU-02-20).
+  describe('producto por código', () => {
+    const escanear = (codigo: string, token = dueno, sucursalId = central) =>
+      servidor()
+        .get('/api/stock/por-codigo')
+        .query({ codigo, sucursalId })
+        .set('Authorization', `Bearer ${token}`);
+
+    it('trae el producto o la variante con lo que hay en la sucursal', async () => {
+      const yerba = await crear('Yerba', { codigosBarras: ['7790895000997'] });
+      await ajustar(yerba.id, 'SUMAR', 3);
+      const res = await escanear('7790895000997').expect(200);
+      expect(res.body).toEqual({
+        id: yerba.id,
+        sku: 'P-00001',
+        nombre: 'Yerba',
+        variante: null,
+        unidadMedida: 'UNIDAD',
+        cantidad: '3',
+      });
+      const norte = await crearSucursal('Norte');
+      const enNorte = await escanear('7790895000997', dueno, norte);
+      expect(enNorte.body.cantidad).toBe('0');
+
+      const remera = await crear('Remera', {
+        sku: 'REM',
+        variantes: {
+          atributos: ['Talle'],
+          combinaciones: [
+            { valores: ['M'], codigosBarras: ['REM-M'] },
+            { valores: ['L'] },
+          ],
+        },
+      });
+      const variante = await escanear('REM-M').expect(200);
+      expect(variante.body).toMatchObject({
+        id: remera.variantes[0].id,
+        variante: 'M',
+      });
+      const grupo = await escanear('REM').expect(409);
+      expect(grupo.body.message).toContain('Remera tiene variantes');
+    });
+
+    it('avisa si no existe o está inactivo', async () => {
+      const { id } = await crear('Yerba', { codigosBarras: ['VIEJO1'] });
+      await prisma.producto.update({ where: { id }, data: { activo: false } });
+      const inactivo = await escanear('VIEJO1').expect(409);
+      expect(inactivo.body.message).toContain('Yerba está inactivo');
+      const nada = await escanear('OTRO1').expect(404);
+      expect(nada.body.codigo).toBe('CODIGO_SIN_PRODUCTO');
+    });
+
+    it('pide el permiso y la sucursal', async () => {
+      await crear('Yerba', { codigosBarras: ['YER1'] });
+      const norte = await crearSucursal('Norte');
+      const encargado = await conRol('ENCARGADO', [norte]);
+      const empleado = await conRol('EMPLEADO', [central]);
+      await escanear('YER1', encargado).expect(403);
+      await escanear('YER1', encargado, norte).expect(200);
+      await escanear('YER1', empleado).expect(403);
+      await escanear('YER1', dueno, 'x').expect(400);
+    });
+  });
+
   describe('regla de stock negativo', () => {
     it('sin permitirlo, rechaza e informa cuánto hay', async () => {
       const { id } = await crear('Yerba');

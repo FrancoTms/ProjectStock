@@ -1,3 +1,4 @@
+import { useMutation } from '@tanstack/react-query'
 import {
   Archive,
   ArchiveRestore,
@@ -9,7 +10,7 @@ import {
   Plus,
 } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
-import { Link, useLocation, useSearchParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { AvisoError } from '@/components/AvisosFormulario'
 import { BajaProducto } from '@/components/BajaProducto'
 import { Buscador, FiltroCategoria, Paginas } from '@/components/Listado'
@@ -17,6 +18,12 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Label } from '@/components/ui/label'
 import { nombreCompleto } from '@/lib/categorias'
+import {
+  buscarPorCodigo,
+  codigoSinProducto,
+  puedeSerCodigo,
+  rutaCrearConCodigo,
+} from '@/lib/escaneo'
 import { ESTILO_SELECT } from '@/lib/estilos'
 import { mensajeDeError, usePermisos } from '@/lib/permisos'
 import { useFormato } from '@/lib/preferencias'
@@ -44,14 +51,22 @@ function Filtros({
   filtros,
   verStock,
   onCambiar,
+  onEnter,
 }: {
   filtros: FiltrosProductos
   verStock: boolean
   onCambiar: Cambiar
+  onEnter: (texto: string) => void
 }) {
   return (
     <div className="flex flex-wrap items-end gap-3">
-      <Buscador buscar={filtros.buscar} onBuscar={(buscar) => onCambiar({ buscar })} />
+      <Buscador
+        buscar={filtros.buscar}
+        onBuscar={(buscar) => onCambiar({ buscar })}
+        onEnter={onEnter}
+        // Para escanear apenas se entra. En un celular abriría el teclado.
+        autoFocus={window.matchMedia('(pointer: fine)').matches}
+      />
       <FiltroCategoria
         categoria={filtros.categoria}
         onElegir={(categoria) => onCambiar({ categoria })}
@@ -327,11 +342,32 @@ export function ProductosPage() {
   const cambiar: Cambiar = (nuevos) => {
     setPorDesactivar(null)
     setCambiado(null)
+    setSinProducto(null)
     cambio.reset()
     // Con otro filtro u otro orden se empieza de nuevo por la primera página.
     setParams(aDireccion({ ...filtros, pagina: 1, ...nuevos }), { replace: true })
   }
   const lista = productos.data
+
+  // Al escanear se abre el producto que tiene exactamente ese código (HU-02-20). Si no
+  // hay ninguno, se busca como cualquier otro texto.
+  const navigate = useNavigate()
+  const { search } = useLocation()
+  const [sinProducto, setSinProducto] = useState<string | null>(null)
+  const escaneo = useMutation({ mutationFn: buscarPorCodigo })
+  const escanear = (texto: string) =>
+    escaneo.mutate(texto, {
+      onSuccess: ({ id }) => navigate(`/productos/${id}`, { state: { listado: search } }),
+      onError: (error) => {
+        cambiar({ buscar: texto })
+        if (codigoSinProducto(error) && puedeSerCodigo(texto)) setSinProducto(texto)
+      },
+    })
+  // Un número largo es un código; otra palabra puede ser parte de un nombre, así que
+  // solo se avisa si tampoco se encontró nada con ella.
+  const avisarCodigo =
+    sinProducto !== null &&
+    (/^\d{4,}$/.test(sinProducto) || (lista?.total === 0 && !productos.isPlaceholderData))
   const variasSucursales = (activa?.disponibles.length ?? 0) > 1
 
   return (
@@ -384,7 +420,29 @@ export function ProductosPage() {
       {lista?.hayProductos && (
         <Card>
           <CardContent className="grid gap-4">
-            <Filtros filtros={filtros} verStock={verStock} onCambiar={cambiar} />
+            <Filtros
+              filtros={filtros}
+              verStock={verStock}
+              onCambiar={cambiar}
+              onEnter={escanear}
+            />
+            {avisarCodigo && (
+              <div
+                role="status"
+                className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg bg-amber-50 p-3 text-sm text-amber-900"
+              >
+                <p className="min-w-48 flex-1 wrap-anywhere">
+                  Ningún producto tiene el código {sinProducto}.
+                </p>
+                {puedeEditar && (
+                  <Button size="sm" asChild>
+                    <Link to={rutaCrearConCodigo(sinProducto)} state={{ listado: search }}>
+                      <Plus aria-hidden /> Crear producto con este código
+                    </Link>
+                  </Button>
+                )}
+              </div>
+            )}
             {lista.total === 0 ? (
               <div role="status" className="grid justify-items-center gap-3 py-8 text-center">
                 <p className="text-muted-foreground">

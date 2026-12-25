@@ -3,7 +3,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { ArrowLeft } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
-import { Link } from 'react-router-dom'
+import { Link, useLocation, useSearchParams } from 'react-router-dom'
 import { AvisoError } from '@/components/AvisosFormulario'
 import { CamposProducto } from '@/components/CamposProducto'
 import { EditorVariantes } from '@/components/EditorVariantes'
@@ -11,7 +11,7 @@ import { PrecioBajoCosto } from '@/components/PrecioBajoCosto'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { api } from '@/lib/api'
-import { listaDeCodigos } from '@/lib/codigos-barras'
+import { listaDeCodigos, SIN_CODIGOS } from '@/lib/codigos-barras'
 import {
   aAlicuota,
   aDatos,
@@ -59,9 +59,15 @@ export function NuevoProductoPage() {
   const queryClient = useQueryClient()
   const formato = useFormato()
   const listado = useRutaListado()
+  const { state } = useLocation()
+  // Viene de escanear uno que no existe (HU-02-20).
+  const [params, setParams] = useSearchParams()
   const form = useForm<ProductoForm>({
     resolver: zodResolver(productoSchema),
-    defaultValues: PRODUCTO_VACIO,
+    defaultValues: {
+      ...PRODUCTO_VACIO,
+      codigosBarras: { lista: [], texto: params.get('codigo')?.trim() ?? '' },
+    },
   })
   const { control, handleSubmit, reset, resetField, setError, setFocus } = form
   const [importe, costo] = useWatch({ control, name: ['precioVenta', 'precioCosto'] }).map(
@@ -74,7 +80,7 @@ export function NuevoProductoPage() {
     setVariantes(nuevas)
     setErroresVariantes(SIN_ERRORES)
     // Deja de verse: no tiene que frenar el alta si quedó mal escrito.
-    if (nuevas) resetField('codigosBarras')
+    if (nuevas) resetField('codigosBarras', { defaultValue: SIN_CODIGOS })
   }
 
   const crear = useMutation({
@@ -95,6 +101,8 @@ export function NuevoProductoPage() {
           datos: {},
         },
       )
+      // El código ya se usó: al recargar no tiene que volver.
+      if (params.has('codigo')) setParams({}, { replace: true, state })
       window.scrollTo({ top: 0 })
       // Con el primer producto se completa un paso y la moneda queda fija.
       void queryClient.invalidateQueries({ queryKey: ['empresa'] })
