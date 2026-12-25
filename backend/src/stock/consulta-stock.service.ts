@@ -3,9 +3,10 @@ import { DATOS_CATEGORIA } from '../categorias/categorias.js';
 import { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { coincide, enCategoria, POR_PAGINA } from '../productos/busqueda.js';
+import type { FiltrosDeListadoDto } from '../productos/dto/filtros-de-listado.dto.js';
 import { AccesoSucursalesService } from '../sucursales/acceso-sucursales.service.js';
 import type { ConsultarStockDto } from './dto/consultar-stock.dto.js';
-import { A_REPONER, type Nivel, nivelDe } from './niveles.js';
+import { A_REPONER, type Nivel, nivelDe, URGENCIA } from './niveles.js';
 
 type Cantidades = {
   cantidad: Prisma.Decimal;
@@ -34,10 +35,22 @@ export class ConsultaStockService {
     private readonly acceso: AccesoSucursalesService,
   ) {}
 
-  async consultar(
+  consultar(negocioId: string, usuarioId: string, filtros: ConsultarStockDto) {
+    return this.listar(negocioId, usuarioId, filtros, false);
+  }
+
+  // Lo que hay que reponer, primero lo más urgente (HU-02-37): sin stock, crítico o
+  // bajo en alguna de las sucursales que se ven. De cada producto vienen solo las
+  // sucursales donde falta. Sin filtros, `total` es el indicador "Stock crítico".
+  critico(negocioId: string, usuarioId: string, filtros: FiltrosDeListadoDto) {
+    return this.listar(negocioId, usuarioId, filtros, true);
+  }
+
+  private async listar(
     negocioId: string,
     usuarioId: string,
     { buscar, categoria, estado, pagina: pedida }: ConsultarStockDto,
+    soloCritico: boolean,
   ) {
     const db = this.prisma.deEmpresa(negocioId);
     const { sucursal, disponibles } = await this.acceso.activa(usuarioId);
@@ -66,6 +79,7 @@ export class ConsultaStockService {
         WHERE s.producto_id = v.id AND s.sucursal_id IN (${ids})
           AND ${NIVEL_SUCURSAL} = ${estado}))`);
     }
+    if (soloCritico) filtros.push(Prisma.sql`t.faltantes > 0`);
     const desdeStock = Prisma.sql`
       FROM productos v
       JOIN productos p ON p.id = COALESCE(v.producto_padre_id, v.id)
@@ -75,12 +89,21 @@ export class ConsultaStockService {
           SUM(s.stock_minimo) AS minimo,
           -- Si a alguna le falta, la suma no sería el máximo del total.
           IF(COUNT(s.stock_maximo) = COUNT(*), SUM(s.stock_maximo), NULL) AS maximo,
-          SUM(${A_REPONER}) AS reponer
+          SUM(${A_REPONER}) AS reponer,
+          SUM(${NIVEL_SUCURSAL} <> 'normal') AS faltantes,
+          -- La de la sucursal que está peor.
+          MIN(${URGENCIA}) AS urgencia,
+          MAX(s.cantidad <= 0 AND s.stock_minimo > 0) AS sin_con_minimo
         FROM stock s
         WHERE s.negocio_id = ${negocioId} AND s.sucursal_id IN (${ids})
         GROUP BY s.producto_id
       ) t ON t.producto_id = v.id
       WHERE ${Prisma.join(filtros, ' AND ')}`;
+
+    // Sin stock y sin mínimo puede ser algo que ya no se repone: va después.
+    const urgentes = soloCritico
+      ? Prisma.sql`t.urgencia, t.sin_con_minimo DESC,`
+      : Prisma.empty;
 
     const [{ cuantos }] = await db.$queryRaw<{ cuantos: bigint }[]>(
       Prisma.sql`SELECT COUNT(*) AS cuantos ${desdeStock}`,
@@ -93,12 +116,12 @@ export class ConsultaStockService {
       ? await db.$queryRaw<FilaDeStock[]>(Prisma.sql`
           SELECT v.id, t.cantidad, t.minimo, t.maximo, t.reponer,
             ${NIVEL_TOTAL} AS nivel ${desdeStock}
-          ORDER BY p.nombre, p.id, v.orden_variante, v.id
+          ORDER BY ${urgentes} p.nombre, p.id, v.orden_variante, v.id
           LIMIT ${POR_PAGINA} OFFSET ${(pagina - 1) * POR_PAGINA}`)
       : [];
 
     return {
-      productos: await this.conDatos(negocioId, filas, sucursales),
+      productos: await this.conDatos(negocioId, filas, sucursales, soloCritico),
       total,
       pagina,
       paginas,
@@ -112,6 +135,7 @@ export class ConsultaStockService {
     negocioId: string,
     filas: FilaDeStock[],
     sucursales: { id: string; nombre: string }[],
+    soloCritico: boolean,
   ) {
     if (!filas.length) return [];
     const db = this.prisma.deEmpresa(negocioId);
@@ -138,7 +162,8 @@ export class ConsultaStockService {
             FROM stock s
             WHERE s.negocio_id = ${negocioId}
               AND s.producto_id IN (${Prisma.join(ids)})
-              AND s.sucursal_id IN (${Prisma.join(sucursales.map((s) => s.id))})`)
+              AND s.sucursal_id IN (${Prisma.join(sucursales.map((s) => s.id))})
+              ${soloCritico ? Prisma.sql`AND ${NIVEL_SUCURSAL} <> 'normal'` : Prisma.empty}`)
         : [],
     ]);
     const porId = new Map(productos.map((p) => [p.id, p]));

@@ -93,6 +93,7 @@ El catálogo y los precios son de la empresa; las cantidades, de cada sucursal (
 - El estado (sin stock, crítico, bajo o normal) sale de la cantidad y del mínimo de esa sucursal. No se guarda ni se vuelve a calcular en otro lado: usá `nivelDe()` (`backend/src/stock/niveles.ts`) en la consulta, y `NIVELES` (`frontend/src/lib/stock.ts`) para mostrarlo
 - El mínimo y el máximo son de cada sucursal y se cambian solo desde Inventario (`LimitesStockService`), con el permiso `stock.ajustar`. `null` es sin definir, y el máximo nunca es menor que el mínimo
 - Cuánto falta reponer sale de `A_REPONER` (`backend/src/stock/niveles.ts`): lo que lleva al máximo lo que no está en nivel normal
+- El listado de stock crítico (`GET /stock/critico`) trae lo que no está en nivel normal en alguna de las sucursales que se ven, por urgencia, y cuenta cada producto una sola vez. Su `total` sin filtros es el indicador "Stock crítico": usalo donde haga falta ese número, no lo cuentes aparte
 - Las cantidades que se escriben a mano se leen con `leerCantidad()` (`frontend/src/lib/productos.ts`), que acepta la coma decimal
 - El costo se ve y se carga solo con el permiso `costos.ver`. No lo incluyas en una respuesta ni en el registro de actividad sin controlarlo
 - Los importes que se escriben a mano se leen con `leerImporte()` (`frontend/src/lib/importes.ts`), que acepta la coma decimal

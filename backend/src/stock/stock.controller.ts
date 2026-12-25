@@ -11,6 +11,7 @@ import { EmpresaActual } from '../auth/empresa-actual.decorator.js';
 import { SesionActual } from '../auth/sesion-actual.decorator.js';
 import type { SesionActiva } from '../auth/sesiones.service.js';
 import { RequierePermiso } from '../permisos/requiere-permiso.decorator.js';
+import { FiltrosDeListadoDto } from '../productos/dto/filtros-de-listado.dto.js';
 import { AjusteStockService } from './ajuste-stock.service.js';
 import { CargaInicialService } from './carga-inicial.service.js';
 import { ConsultaStockService } from './consulta-stock.service.js';
@@ -42,6 +43,16 @@ export class StockController {
     @Query() filtros: ConsultarStockDto,
   ) {
     return this.consulta.consultar(negocioId, sesion.usuario.id, filtros);
+  }
+
+  // Lo que hay que reponer en esas mismas sucursales, por urgencia (HU-02-37).
+  @Get('critico')
+  critico(
+    @EmpresaActual() negocioId: string,
+    @SesionActual() sesion: SesionActiva,
+    @Query() filtros: FiltrosDeListadoDto,
+  ) {
+    return this.consulta.critico(negocioId, sesion.usuario.id, filtros);
   }
 
   // Mínimo y máximo, en uno o varios productos y sucursales (HU-02-35).
