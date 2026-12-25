@@ -6,7 +6,9 @@ import {
   ArrowUp,
   ChevronDown,
   ChevronRight,
+  Lock,
   Pencil,
+  Percent,
   Plus,
   Upload,
 } from 'lucide-react'
@@ -357,6 +359,26 @@ function BotonImportar() {
   )
 }
 
+// HU-02-12. Lleva la categoría y la marca que se están viendo. Si el plan no lo incluye,
+// lo ve con candado quien puede cambiar de plan.
+function BotonPrecios({ categoria, marca }: Pick<FiltrosProductos, 'categoria' | 'marca'>) {
+  const { data: mios, puede } = usePermisos()
+  const incluido = mios?.plan?.funciones.includes('PRODUCTOS_AVANZADOS')
+  if (!puede('precios.editar') && !puede('costos.ver')) return null
+  if (!incluido && !mios?.rol?.esAdministrador) return null
+  const params = new URLSearchParams({
+    ...(categoria && { categoria }),
+    ...(marca && { marca }),
+  })
+  return (
+    <Button variant="outline" asChild>
+      <Link to={{ pathname: '/productos/actualizar-precios', search: params.toString() }}>
+        {incluido ? <Percent aria-hidden /> : <Lock aria-hidden />} Actualizar precios
+      </Link>
+    </Button>
+  )
+}
+
 // Listado y búsqueda de productos (HU-02-02).
 export function ProductosPage() {
   const permisos = usePermisos()
@@ -411,6 +433,7 @@ export function ProductosPage() {
         <h1 className="text-xl font-medium">Productos</h1>
         {puedeEditar && lista?.hayProductos !== false && (
           <div className="flex flex-wrap gap-2">
+            <BotonPrecios categoria={filtros.categoria} marca={filtros.marca} />
             <BotonImportar />
             <BotonNuevo />
           </div>

@@ -82,6 +82,8 @@ export function textoDeValor(
 ) {
   if (valor === null) return ''
   if (campo === 'precioVenta') return importe(Number(valor))
+  // Un monto fijo; si fue un porcentaje, llega como texto (HU-02-12).
+  if (typeof valor === 'number' && ['aumento', 'descuento'].includes(campo)) return importe(valor)
   if (campo === 'alicuotaIva') return `${String(valor).replace('.', ',')} %`
   if (typeof valor === 'number' && campo.startsWith('stock')) return cantidades.format(valor)
   if (typeof valor === 'boolean') return valor ? 'Sí' : 'No'
