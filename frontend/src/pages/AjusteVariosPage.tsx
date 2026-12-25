@@ -15,7 +15,7 @@ import { calcularAjuste, CODIGOS_OPERACION, type Operacion, OPERACIONES } from '
 import { api } from '@/lib/api'
 import { useEmpresaActual } from '@/lib/empresa'
 import { type Linea, useEscaneo } from '@/lib/escaneo'
-import { conVariante, type Motivo } from '@/lib/stock'
+import { conVariante, type MotivoDeAjuste } from '@/lib/stock'
 import { type SucursalPropia, useSucursalParaOperar } from '@/lib/sucursales'
 
 // El mismo que el backend (ajustar-stock.dto.ts).
@@ -39,7 +39,7 @@ function Ajuste({
   const queryClient = useQueryClient()
   const { data: empresa } = useEmpresaActual()
   const [operacion, setOperacion] = useState<Operacion>('SUMAR')
-  const [motivo, setMotivo] = useState<Motivo | ''>('')
+  const [motivo, setMotivo] = useState<MotivoDeAjuste | ''>('')
   const [observacion, setObservacion] = useState('')
   const [faltaMotivo, setFaltaMotivo] = useState(false)
   const [guardados, setGuardados] = useState<{ cuantos: number; enNegativo: number } | null>(null)

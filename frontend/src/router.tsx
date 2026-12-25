@@ -22,6 +22,7 @@ import { InicioPage } from '@/pages/InicioPage'
 import { InventarioPage } from '@/pages/InventarioPage'
 import { LoginPage } from '@/pages/LoginPage'
 import { MarcasPage } from '@/pages/MarcasPage'
+import { MermasPage } from '@/pages/MermasPage'
 import { MiPlanPage } from '@/pages/MiPlanPage'
 import { MovimientosPage } from '@/pages/MovimientosPage'
 import { NuevaTransferenciaPage } from '@/pages/NuevaTransferenciaPage'
@@ -43,6 +44,7 @@ import { ProximamentePage } from '@/pages/ProximamentePage'
 import { RecuentoPage } from '@/pages/RecuentoPage'
 import { RecuentosPage } from '@/pages/RecuentosPage'
 import { RecuperarPage } from '@/pages/RecuperarPage'
+import { RegistrarMermaPage } from '@/pages/RegistrarMermaPage'
 import { RegistroPage } from '@/pages/RegistroPage'
 import { RestablecerPage } from '@/pages/RestablecerPage'
 import { SesionesPage } from '@/pages/SesionesPage'
@@ -64,6 +66,7 @@ const PANTALLAS: Record<string, ReactNode> = {
   '/stock/movimientos': <MovimientosPage />,
   '/stock/transferencias': <TransferenciasPage />,
   '/stock/recuentos': <RecuentosPage />,
+  '/stock/mermas': <MermasPage />,
   '/usuarios': <UsuariosPage />,
   '/empresa': <EmpresaPage />,
   '/sucursales': <SucursalesPage />,
@@ -226,6 +229,18 @@ export const router = createBrowserRouter([
                 descripcionFuncion="los recuentos de inventario"
               >
                 <RecuentoPage />
+              </RutaConPermiso>
+            ),
+          },
+          {
+            path: '/stock/mermas/nueva',
+            element: (
+              <RutaConPermiso
+                permisos={['stock.ver', 'stock.ajustar']}
+                funcion="CONTROL_INVENTARIO"
+                descripcionFuncion="el registro de mermas"
+              >
+                <RegistrarMermaPage />
               </RutaConPermiso>
             ),
           },

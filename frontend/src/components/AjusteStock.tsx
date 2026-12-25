@@ -12,7 +12,7 @@ import { api } from '@/lib/api'
 import { useEmpresaActual } from '@/lib/empresa'
 import { mensajeDeError } from '@/lib/permisos'
 import { formatearCantidad, UNIDADES } from '@/lib/productos'
-import { conVariante, type Motivo } from '@/lib/stock'
+import { conVariante, type MotivoDeAjuste } from '@/lib/stock'
 
 // Corrige el stock de un producto en una sucursal, con su motivo (HU-02-25).
 export function AjusteStock({
@@ -34,7 +34,7 @@ export function AjusteStock({
   const { data: empresa } = useEmpresaActual()
   const [operacion, setOperacion] = useState<Operacion>('SUMAR')
   const [texto, setTexto] = useState('')
-  const [motivo, setMotivo] = useState<Motivo | ''>('')
+  const [motivo, setMotivo] = useState<MotivoDeAjuste | ''>('')
   const [observacion, setObservacion] = useState('')
   const [errores, setErrores] = useState<{ cantidad?: string; motivo?: string }>({})
   const { unidadMedida } = producto
