@@ -1,6 +1,17 @@
-import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, Pencil, Plus } from 'lucide-react'
+import {
+  Archive,
+  ArchiveRestore,
+  ArrowDown,
+  ArrowUp,
+  ChevronDown,
+  ChevronRight,
+  Pencil,
+  Plus,
+} from 'lucide-react'
 import { type ReactNode, useState } from 'react'
 import { Link, useLocation, useSearchParams } from 'react-router-dom'
+import { AvisoError } from '@/components/AvisosFormulario'
+import { BajaProducto } from '@/components/BajaProducto'
 import { Buscador, FiltroCategoria, Paginas } from '@/components/Listado'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
@@ -11,12 +22,15 @@ import { mensajeDeError, usePermisos } from '@/lib/permisos'
 import { useFormato } from '@/lib/preferencias'
 import {
   aDireccion,
+  type CambioEstado,
+  type EstadoCambiado,
   type EstadoListado,
   type FiltrosProductos,
   formatearCantidad,
   leerFiltros,
   type ProductoListado,
   type UnidadMedida,
+  useCambiarEstado,
   useProductos,
 } from '@/lib/productos'
 import { useSucursalActiva } from '@/lib/sucursales'
@@ -125,10 +139,18 @@ function Fila({
   producto,
   verStock,
   puedeEditar,
+  cambio,
+  confirmando,
+  onConfirmar,
 }: {
   producto: ProductoListado
   verStock: boolean
   puedeEditar: boolean
+  // null = no puede desactivar ni reactivar.
+  cambio: CambioEstado | null
+  // Se está por desactivar este producto.
+  confirmando: boolean
+  onConfirmar: (abrir: boolean) => void
 }) {
   const formato = useFormato()
   const { search } = useLocation()
@@ -187,20 +209,53 @@ function Fila({
         <td className="hidden py-3 sm:table-cell">
           <Estado activo={producto.activo} />
         </td>
-        {puedeEditar && (
+        {(puedeEditar || cambio) && (
           <td className="py-3 pl-2 text-right">
-            <Button size="icon-xs" variant="ghost" title="Editar" asChild>
-              <Link
-                to={`/productos/${producto.id}/editar`}
-                state={{ listado: search }}
-                aria-label={`Editar ${producto.nombre}`}
-              >
-                <Pencil aria-hidden />
-              </Link>
-            </Button>
+            <div className="flex flex-wrap justify-end gap-1">
+              {puedeEditar && (
+                <Button size="icon-xs" variant="ghost" title="Editar" asChild>
+                  <Link
+                    to={`/productos/${producto.id}/editar`}
+                    state={{ listado: search }}
+                    aria-label={`Editar ${producto.nombre}`}
+                  >
+                    <Pencil aria-hidden />
+                  </Link>
+                </Button>
+              )}
+              {cambio && (
+                <Button
+                  size="icon-xs"
+                  variant="ghost"
+                  title={producto.activo ? 'Desactivar' : 'Reactivar'}
+                  aria-label={`${producto.activo ? 'Desactivar' : 'Reactivar'} ${producto.nombre}`}
+                  aria-expanded={producto.activo ? confirmando : undefined}
+                  disabled={cambio.isPending}
+                  onClick={() =>
+                    producto.activo
+                      ? onConfirmar(!confirmando)
+                      : cambio.mutate({ id: producto.id, activo: true })
+                  }
+                >
+                  {producto.activo ? <Archive aria-hidden /> : <ArchiveRestore aria-hidden />}
+                </Button>
+              )}
+            </div>
           </td>
         )}
       </tr>
+      {cambio && confirmando && producto.activo && (
+        <tr>
+          {/* Más que las columnas que haya: ocupa todo el ancho. */}
+          <td colSpan={7} className="pb-3">
+            <BajaProducto
+              producto={producto}
+              cambio={cambio}
+              onCancelar={() => onConfirmar(false)}
+            />
+          </td>
+        </tr>
+      )}
       {abierta &&
         variantes.map((variante) => (
           <tr key={variante.id} className="bg-muted/40 align-top">
@@ -228,7 +283,7 @@ function Fila({
             <td className="hidden py-2 sm:table-cell">
               <Estado activo={variante.activo} />
             </td>
-            {puedeEditar && <td />}
+            {(puedeEditar || cambio) && <td />}
           </tr>
         ))}
     </>
@@ -251,14 +306,25 @@ export function ProductosPage() {
   const permisos = usePermisos()
   const verStock = permisos.puede('stock.ver')
   const puedeEditar = permisos.puede('productos.editar')
+  const puedeDesactivar = permisos.puede('productos.desactivar')
   const { guardado } = (useLocation().state as EstadoListado) ?? {}
+  const [porDesactivar, setPorDesactivar] = useState<string | null>(null)
+  const [cambiado, setCambiado] = useState<EstadoCambiado | null>(null)
+  const cambio = useCambiarEstado((producto) => {
+    setPorDesactivar(null)
+    setCambiado(producto)
+  })
   const [params, setParams] = useSearchParams()
   const filtros = leerFiltros(params, verStock)
   const productos = useProductos(filtros, permisos.isSuccess)
   const { data: activa } = useSucursalActiva(verStock)
-  const cambiar: Cambiar = (cambio) =>
+  const cambiar: Cambiar = (nuevos) => {
+    setPorDesactivar(null)
+    setCambiado(null)
+    cambio.reset()
     // Con otro filtro u otro orden se empieza de nuevo por la primera página.
-    setParams(aDireccion({ ...filtros, pagina: 1, ...cambio }), { replace: true })
+    setParams(aDireccion({ ...filtros, pagina: 1, ...nuevos }), { replace: true })
+  }
   const lista = productos.data
   const variasSucursales = (activa?.disponibles.length ?? 0) > 1
 
@@ -269,7 +335,22 @@ export function ProductosPage() {
         {puedeEditar && lista?.hayProductos !== false && <BotonNuevo />}
       </div>
 
-      {guardado && <Aviso>{`Guardamos los cambios de ${guardado}.`}</Aviso>}
+      {guardado && !cambiado && !cambio.isError && (
+        <Aviso>{`Guardamos los cambios de ${guardado}.`}</Aviso>
+      )}
+      {cambiado && !cambio.isError && (
+        <Aviso>
+          {cambiado.activo
+            ? `Reactivamos ${cambiado.nombre}. Ya vuelve a aparecer en el inventario.`
+            : `Desactivamos ${cambiado.nombre}. Lo encontrás eligiendo Inactivos en el filtro Estado.`}
+        </Aviso>
+      )}
+      {cambio.isError && (
+        <AvisoError
+          error={cambio.error}
+          generico="No pudimos cambiar el estado. Probá de nuevo en unos minutos."
+        />
+      )}
       {productos.isPending && <p>Cargando…</p>}
       {productos.isError && (
         <p role="alert" className="text-destructive">
@@ -350,9 +431,9 @@ export function ProductosPage() {
                         </ColumnaOrdenable>
                       )}
                       <th className="hidden py-2 font-normal sm:table-cell">Estado</th>
-                      {puedeEditar && (
+                      {(puedeEditar || puedeDesactivar) && (
                         <th>
-                          <span className="sr-only">Editar</span>
+                          <span className="sr-only">Acciones</span>
                         </th>
                       )}
                     </tr>
@@ -365,6 +446,12 @@ export function ProductosPage() {
                         producto={producto}
                         verStock={verStock}
                         puedeEditar={puedeEditar}
+                        cambio={puedeDesactivar ? cambio : null}
+                        confirmando={porDesactivar === producto.id}
+                        onConfirmar={(abrir) => {
+                          cambio.reset()
+                          setPorDesactivar(abrir ? producto.id : null)
+                        }}
                       />
                     ))}
                   </tbody>
