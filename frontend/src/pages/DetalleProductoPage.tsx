@@ -1,9 +1,10 @@
 import { isAxiosError } from 'axios'
-import { ArrowLeft, Diff, Package, Pencil } from 'lucide-react'
+import { ArrowLeft, Diff, Pencil } from 'lucide-react'
 import { Fragment, type ReactNode, useState } from 'react'
 import { Link, useLocation, useParams } from 'react-router-dom'
 import { AjusteStock } from '@/components/AjusteStock'
 import { CeldasStock } from '@/components/CeldasStock'
+import { ImagenProducto } from '@/components/ImagenProducto'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { nombreCompleto } from '@/lib/categorias'
@@ -471,10 +472,12 @@ function Detalle({ producto }: { producto: ProductoDetallado }) {
     <>
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex min-w-0 items-center gap-4">
-          {/* Falta la imagen de cada producto (HU-02-10): mientras tanto, un ícono. */}
-          <div className="grid size-16 shrink-0 place-items-center rounded-lg bg-muted text-muted-foreground">
-            <Package className="size-8" aria-hidden />
-          </div>
+          <ImagenProducto
+            producto={producto}
+            tamano="grande"
+            alt={`Imagen de ${nombre}`}
+            className="size-20 sm:size-32"
+          />
           <div className="min-w-0">
             <h1 className="text-xl font-medium wrap-anywhere">{nombre}</h1>
             {!activo && (

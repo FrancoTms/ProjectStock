@@ -13,6 +13,7 @@ import { type ReactNode, useState } from 'react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { AvisoError } from '@/components/AvisosFormulario'
 import { BajaProducto } from '@/components/BajaProducto'
+import { ImagenProducto } from '@/components/ImagenProducto'
 import { Buscador, FiltroCategoria, FiltroMarca, Paginas } from '@/components/Listado'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
@@ -187,39 +188,48 @@ function Fila({
     <>
       <tr className="border-t align-top">
         <td className="py-3 pr-4">
-          <Link
-            to={`/productos/${producto.id}`}
-            state={{ listado: search }}
-            className="rounded-sm font-medium wrap-anywhere outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
-          >
-            {producto.nombre}
-          </Link>
-          <span className="block text-xs wrap-anywhere text-muted-foreground sm:hidden">
-            {producto.sku}
-            {!producto.activo && ' · Inactivo'}
-          </span>
-          {producto.categoria && (
-            <span className="block text-xs wrap-anywhere text-muted-foreground md:hidden">
-              {nombreCompleto(producto.categoria)}
-            </span>
-          )}
-          {producto.marca && (
-            <span className="block text-xs wrap-anywhere text-muted-foreground">
-              {producto.marca.nombre}
-            </span>
-          )}
-          {variantes.length > 0 && (
-            <button
-              type="button"
-              aria-expanded={abierta}
-              className="mt-1 flex items-center gap-1 rounded-sm text-xs text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
-              onClick={() => setElegida(!abierta)}
-            >
-              <Flecha className="size-3.5" aria-hidden />
-              {variantes.length} {variantes.length === 1 ? 'variante' : 'variantes'}
-              <span className="sr-only"> de {producto.nombre}</span>
-            </button>
-          )}
+          <div className="flex flex-col gap-2 sm:flex-row sm:gap-3">
+            <ImagenProducto
+              producto={producto}
+              tamano="miniatura"
+              className="size-10 sm:size-12"
+            />
+            <div className="min-w-0">
+              <Link
+                to={`/productos/${producto.id}`}
+                state={{ listado: search }}
+                className="rounded-sm font-medium wrap-anywhere outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
+              >
+                {producto.nombre}
+              </Link>
+              <span className="block text-xs wrap-anywhere text-muted-foreground sm:hidden">
+                {producto.sku}
+                {!producto.activo && ' · Inactivo'}
+              </span>
+              {producto.categoria && (
+                <span className="block text-xs wrap-anywhere text-muted-foreground md:hidden">
+                  {nombreCompleto(producto.categoria)}
+                </span>
+              )}
+              {producto.marca && (
+                <span className="block text-xs wrap-anywhere text-muted-foreground">
+                  {producto.marca.nombre}
+                </span>
+              )}
+              {variantes.length > 0 && (
+                <button
+                  type="button"
+                  aria-expanded={abierta}
+                  className="mt-1 flex items-center gap-1 rounded-sm text-xs text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
+                  onClick={() => setElegida(!abierta)}
+                >
+                  <Flecha className="size-3.5" aria-hidden />
+                  {variantes.length} {variantes.length === 1 ? 'variante' : 'variantes'}
+                  <span className="sr-only"> de {producto.nombre}</span>
+                </button>
+              )}
+            </div>
+          </div>
         </td>
         <td className="hidden py-3 pr-4 wrap-anywhere sm:table-cell">{producto.sku}</td>
         <td className="hidden py-3 pr-4 wrap-anywhere md:table-cell">

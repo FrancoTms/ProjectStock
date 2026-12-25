@@ -161,6 +161,13 @@ export const PREGUNTAS: Pregunta[] = [
     permisos: ['productos.ver', 'productos.editar'],
   },
   {
+    pregunta: '¿Cómo agrego una foto a un producto?',
+    respuesta:
+      'Elegila con Agregar imagen al cargarlo o al editarlo. Puede ser JPG, PNG o WebP, de hasta 5 MB. Se ve en Productos y en el detalle, y la podés cambiar o quitar cuando quieras. Si el producto tiene talles o colores, la foto es la misma para todos.',
+    enlace: { texto: 'Ir a Productos', ruta: '/productos' },
+    permisos: ['productos.ver', 'productos.editar'],
+  },
+  {
     pregunta: '¿Cómo cambio de plan?',
     respuesta:
       'Desde Mi plan. Si pedís uno superior, StockAI lo activa. Si pasás a uno inferior, primero ves qué perdés y elegís qué conservar. En ningún caso se borran tus datos.',
