@@ -24,6 +24,9 @@ const CATALOGOS = ['Plan', 'Permiso'];
 // HU-02-24).
 const SOLO_ALTAS = ['Auditoria', 'MovimientoStock'];
 
+// Con ellos se irían sus movimientos: se desactivan (HU-02-05).
+const SIN_BORRADO = ['Producto'];
+
 // Registro inexistente o referencia a uno que no es de la empresa.
 const CODIGOS_NO_ENCONTRADO = ['P2025', 'P2003'];
 
@@ -70,6 +73,10 @@ function limitarArgs(
 
   if (SOLO_ALTAS.includes(modelo) && !esLectura && !ALTAS.includes(operacion)) {
     throw new Error(`${modelo}.${operacion}: los registros no se modifican`);
+  }
+
+  if (SIN_BORRADO.includes(modelo) && BORRADOS.includes(operacion)) {
+    throw new Error(`${modelo}.${operacion}: se desactiva, no se borra`);
   }
 
   const datos = (valor: unknown, esAlta: boolean) => {

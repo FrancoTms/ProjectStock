@@ -51,6 +51,11 @@ export const PERMISOS = [
     descripcion: 'Crear y editar productos',
   },
   {
+    codigo: 'productos.desactivar',
+    modulo: 'Stock',
+    descripcion: 'Desactivar y reactivar productos',
+  },
+  {
     codigo: 'categorias.gestionar',
     modulo: 'Stock',
     descripcion: 'Crear, editar y eliminar categorías',

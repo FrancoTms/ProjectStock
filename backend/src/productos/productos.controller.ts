@@ -12,10 +12,12 @@ import { EmpresaActual } from '../auth/empresa-actual.decorator.js';
 import { SesionActual } from '../auth/sesion-actual.decorator.js';
 import type { SesionActiva } from '../auth/sesiones.service.js';
 import { RequierePermiso } from '../permisos/requiere-permiso.decorator.js';
+import { CambiarEstadoProductoDto } from './dto/cambiar-estado-producto.dto.js';
 import { CrearProductoDto } from './dto/crear-producto.dto.js';
 import { EditarProductoDto } from './dto/editar-producto.dto.js';
 import { ListarProductosDto } from './dto/listar-productos.dto.js';
 import { EdicionProductosService } from './edicion-productos.service.js';
+import { EstadoProductosService } from './estado-productos.service.js';
 import { ListadoProductosService } from './listado-productos.service.js';
 import { ProductosService } from './productos.service.js';
 
@@ -30,6 +32,7 @@ export class ProductosController {
     private readonly productos: ProductosService,
     private readonly listado: ListadoProductosService,
     private readonly edicion: EdicionProductosService,
+    private readonly estado: EstadoProductosService,
   ) {}
 
   // Con el stock de la sucursal elegida en la barra superior (HU-02-02).
@@ -70,5 +73,26 @@ export class ProductosController {
     @Body() dto: EditarProductoDto,
   ) {
     return this.edicion.editar(negocioId, sesion.usuario.id, id, dto);
+  }
+
+  @RequierePermiso('productos.desactivar')
+  @Get(':id/stock-restante')
+  stockRestante(
+    @EmpresaActual() negocioId: string,
+    @SesionActual() sesion: SesionActiva,
+    @Param('id', idProducto) id: string,
+  ) {
+    return this.estado.stockRestante(negocioId, sesion.usuario.id, id);
+  }
+
+  @RequierePermiso('productos.desactivar')
+  @Patch(':id/estado')
+  cambiarEstado(
+    @EmpresaActual() negocioId: string,
+    @SesionActual() sesion: SesionActiva,
+    @Param('id', idProducto) id: string,
+    @Body() dto: CambiarEstadoProductoDto,
+  ) {
+    return this.estado.cambiar(negocioId, sesion.usuario.id, id, dto);
   }
 }

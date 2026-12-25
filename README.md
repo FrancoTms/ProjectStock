@@ -90,6 +90,9 @@ El catálogo y los precios son de la empresa; las cantidades, de cada sucursal (
 - La carga inicial (`CargaInicialService`) es una sola por producto y sucursal: con movimientos ahí, se rechaza
 - El ajuste manual (`AjusteStockService`) lleva siempre un motivo (`MotivoMovimiento`). El pedido incluye el stock que se veía al confirmar: si cambió mientras tanto, se rechaza con `STOCK_CAMBIO` y se vuelve a mostrar el resultado
 - La edición (`EdicionProductosService`) no toca el stock. El pedido lleva el `actualizadoEn` que se vio al abrir: si otra persona guardó en el medio, se rechaza con un 409 `PRODUCTO_CAMBIO` y la pantalla muestra qué cambió antes de pisarlo. Todo lo que modifique un producto fuera de ahí tiene que ir dentro de `conCupo()` y cambiar esa fecha
+- La baja (`EstadoProductosService`) es lógica: cambia `activo` y conserva el stock y los movimientos. La hace quien tiene el permiso `productos.desactivar` (el Dueño y los Administradores, salvo que se lo den a otro rol). Si queda stock, se rechaza con un 409 `PRODUCTO_CON_STOCK` hasta que se confirme con `aunqueTengaStock`
+- Un producto nunca se borra: `deEmpresa()` lo rechaza. Donde se elija qué vender, comprar o contar, filtrá `activo: true`, y controlalo de nuevo al guardar, después de `bloquearStock()`
+- Al reactivar un producto, su código de barras no puede estar en otro activo
 - El SKU y el código de barras no se repiten: controlalos con `backend/src/productos/identificadores.ts`, también dentro de `conCupo()`
 - Los campos del alta y de la edición son los mismos: el formulario está en `frontend/src/components/CamposProducto.tsx`, y las validaciones, en `DatosProductoDto` y `frontend/src/lib/formulario-producto.ts`
 - Con movimientos, la unidad de medida ya no se puede cambiar
