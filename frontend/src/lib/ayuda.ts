@@ -42,6 +42,13 @@ export const PREGUNTAS: Pregunta[] = [
     permisos: ['productos.ver', 'productos.editar'],
   },
   {
+    pregunta: '¿Cómo cambio el precio u otro dato de un producto?',
+    respuesta:
+      'Desde Productos, con el lápiz de cada uno. El precio nuevo vale para todas las sucursales. El stock no se cambia ahí, sino con un ajuste desde Inventario, y la unidad de medida queda fija cuando el producto ya tiene movimientos.',
+    enlace: { texto: 'Ir a Productos', ruta: '/productos' },
+    permisos: ['productos.ver', 'productos.editar'],
+  },
+  {
     pregunta: 'Vendo ropa o calzado, ¿cómo cargo los talles y colores?',
     respuesta:
       'Con los planes Intermedio y Completo, al crear el producto marcá "Viene en talles, colores u otras variantes", definí los atributos y elegí qué combinaciones vendés. Cada una tiene su propio stock, SKU y código de barras, y puede tener otro precio.',
@@ -100,7 +107,7 @@ export const PREGUNTAS: Pregunta[] = [
   {
     pregunta: '¿Cómo agrupo los productos por categoría?',
     respuesta:
-      'Creá las categorías desde Categorías; cada una puede tener subcategorías, como Remeras dentro de Ropa. Después elegí la de cada producto al cargarlo. Para eliminar una que tiene productos, primero elegís a cuál pasan.',
+      'Creá las categorías desde Categorías; cada una puede tener subcategorías, como Remeras dentro de Ropa. Después elegí la de cada producto al cargarlo o al editarlo. Para eliminar una que tiene productos, primero elegís a cuál pasan.',
     enlace: { texto: 'Ir a Categorías', ruta: '/productos/categorias' },
     permisos: ['productos.ver', 'categorias.gestionar'],
   },

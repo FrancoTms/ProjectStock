@@ -1,9 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import {
-  BadRequestException,
-  ConflictException,
-  Injectable,
-} from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
 import { registrarActividad } from '../auditoria/registrar-actividad.js';
 import {
   buscarCategoria,
@@ -13,11 +9,19 @@ import { Prisma } from '../generated/prisma/client.js';
 import { PermisosService } from '../permisos/permisos.service.js';
 import { ControlPlanService } from '../planes/control-plan.service.js';
 import { CrearProductoDto } from './dto/crear-producto.dto.js';
-import type { CombinacionDto, VariantesDto } from './dto/variantes.dto.js';
+import type { VariantesDto } from './dto/variantes.dto.js';
+import {
+  exigirCodigosDistintos,
+  exigirCodigosLibres,
+  exigirSkusDistintos,
+  exigirSkusLibres,
+  identificadores,
+  siguienteSku,
+  siSonCasiIguales,
+  skusEnUso,
+} from './identificadores.js';
 import { abrirStockDeProducto } from './stock-inicial.js';
 import {
-  clave,
-  conVariante,
   exigirVariantesValidas,
   generarSkuVariante,
   nombreVariante,
@@ -36,48 +40,6 @@ const DATOS_PRODUCTO = {
   categoriaId: true,
   creadoEn: true,
 } satisfies Prisma.ProductoSelect;
-
-// Lo que tiene que ser único. combinacion: la posición de la variante en el pedido;
-// sin ella, es del producto.
-type Identificador = { valor: string; combinacion?: number };
-
-// Con el código, la pantalla marca el campo que hay que corregir y, si es de una
-// variante, en cuál.
-const repetido = (
-  codigo: 'SKU_REPETIDO' | 'CODIGO_BARRAS_REPETIDO',
-  message: string,
-  { combinacion }: Identificador,
-) =>
-  new ConflictException({
-    statusCode: 409,
-    error: 'Conflict',
-    codigo,
-    message,
-    combinacion,
-  });
-
-const identificadores = (
-  propio: string | null | undefined,
-  combinaciones: CombinacionDto[],
-  campo: 'sku' | 'codigoBarras',
-): Identificador[] =>
-  [
-    { valor: propio },
-    ...combinaciones.map((c, combinacion) => ({
-      valor: c[campo],
-      combinacion,
-    })),
-  ].filter((i): i is Identificador => !!i.valor);
-
-// El segundo de dos iguales en el mismo pedido.
-const segundoIgual = (lista: Identificador[]) => {
-  const vistos = new Set<string>();
-  return lista.find(({ valor }) => {
-    if (vistos.has(clave(valor))) return true;
-    vistos.add(clave(valor));
-    return false;
-  });
-};
 
 @Injectable()
 export class ProductosService {
@@ -115,12 +77,14 @@ export class ProductosService {
     // No ocupa cupo, pero conCupo() atiende las altas de la empresa de a una: dos a
     // la vez no pueden tomar el mismo SKU generado ni el mismo código de barras.
     return this.control.conCupo(negocioId, [], async (tx) => {
-      await this.exigirSkusLibres(tx, skus);
-      await this.exigirCodigosLibres(tx, codigos);
+      exigirSkusDistintos(skus);
+      await exigirSkusLibres(tx, skus);
+      exigirCodigosDistintos(codigos);
+      await exigirCodigosLibres(tx, codigos);
       const categoria = datos.categoriaId
         ? await buscarCategoria(tx, datos.categoriaId)
         : null;
-      const sku = skuElegido ?? (await this.siguienteSku(tx, negocioId));
+      const sku = skuElegido ?? (await siguienteSku(tx, negocioId));
 
       const producto = await tx.producto.create({
         data: { ...datos, negocioId, sku, conVariantes: !!variantes },
@@ -177,16 +141,10 @@ export class ProductosService {
     > & { id: string; sku: string },
     { atributos, combinaciones }: VariantesDto,
   ) {
-    const enUso = await tx.producto.findMany({
-      where: {
-        // Uno largo se recorta para que entren los valores.
-        sku: { startsWith: padre.sku.slice(0, 10) },
-      },
-      select: { sku: true },
-    });
-    const elegidos = combinaciones.flatMap((c) => c.sku ?? []);
-    const usados = new Set(
-      [...enUso.map((p) => p.sku), ...elegidos].map(clave),
+    const usados = await skusEnUso(
+      tx,
+      padre.sku,
+      combinaciones.flatMap((c) => c.sku ?? []),
     );
     const variantes = combinaciones.map((c) => ({
       ...c,
@@ -223,16 +181,7 @@ export class ProductosService {
         })),
       });
     } catch (error) {
-      // La base iguala algunos símbolos que clave() distingue, como los emojis.
-      if (
-        error instanceof Prisma.PrismaClientKnownRequestError &&
-        error.code === 'P2002'
-      ) {
-        throw new ConflictException(
-          'Hay variantes con valores o SKU casi iguales: escribilos distinto',
-        );
-      }
-      throw error;
+      siSonCasiIguales(error);
     }
     await tx.valorVariante.createMany({
       data: variantes.flatMap((v) =>
@@ -260,71 +209,5 @@ export class ProductosService {
         codigosBarras: codigoBarras ? [codigoBarras] : [],
       }),
     );
-  }
-
-  private async exigirSkusLibres(
-    tx: Prisma.TransactionClient,
-    skus: Identificador[],
-  ) {
-    if (!skus.length) return;
-    const igual = segundoIgual(skus);
-    if (igual) {
-      throw repetido(
-        'SKU_REPETIDO',
-        `El SKU ${igual.valor} está repetido`,
-        igual,
-      );
-    }
-    const otro = await tx.producto.findFirst({
-      where: { sku: { in: skus.map((s) => s.valor) } },
-      select: { nombre: true, variante: true, sku: true },
-    });
-    if (!otro) return;
-    throw repetido(
-      'SKU_REPETIDO',
-      `Ese SKU ya lo usa "${conVariante(otro)}"`,
-      skus.find((s) => clave(s.valor) === clave(otro.sku)) ?? skus[0],
-    );
-  }
-
-  private async exigirCodigosLibres(
-    tx: Prisma.TransactionClient,
-    codigos: Identificador[],
-  ) {
-    if (!codigos.length) return;
-    const igual = segundoIgual(codigos);
-    if (igual) {
-      throw repetido(
-        'CODIGO_BARRAS_REPETIDO',
-        `El código de barras ${igual.valor} está repetido`,
-        igual,
-      );
-    }
-    const otro = await tx.codigoBarras.findFirst({
-      where: {
-        codigo: { in: codigos.map((c) => c.valor) },
-        producto: { activo: true },
-      },
-      select: {
-        codigo: true,
-        producto: { select: { nombre: true, variante: true, sku: true } },
-      },
-    });
-    if (!otro) return;
-    throw repetido(
-      'CODIGO_BARRAS_REPETIDO',
-      `Ese código de barras ya lo usa "${conVariante(otro.producto)}" (SKU ${otro.producto.sku})`,
-      codigos.find((c) => clave(c.valor) === clave(otro.codigo)) ?? codigos[0],
-    );
-  }
-
-  // Sigue al número más alto que ya haya con esta forma, aunque lo hayan escrito a
-  // mano: P-00001, P-00002…
-  private async siguienteSku(tx: Prisma.TransactionClient, negocioId: string) {
-    const [{ ultimo }] = await tx.$queryRaw<{ ultimo: bigint | null }[]>`
-      SELECT MAX(CAST(SUBSTRING(sku, 3) AS UNSIGNED)) AS ultimo
-      FROM productos
-      WHERE negocio_id = ${negocioId} AND sku REGEXP '^P-[0-9]{1,9}$'`;
-    return `P-${String(Number(ultimo ?? 0) + 1).padStart(5, '0')}`;
   }
 }

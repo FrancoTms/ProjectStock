@@ -89,6 +89,10 @@ El catálogo y los precios son de la empresa; las cantidades, de cada sucursal (
 - Los movimientos no se editan ni se borran: `deEmpresa()` lo rechaza. Un error se corrige con otro movimiento
 - La carga inicial (`CargaInicialService`) es una sola por producto y sucursal: con movimientos ahí, se rechaza
 - El ajuste manual (`AjusteStockService`) lleva siempre un motivo (`MotivoMovimiento`). El pedido incluye el stock que se veía al confirmar: si cambió mientras tanto, se rechaza con `STOCK_CAMBIO` y se vuelve a mostrar el resultado
+- La edición (`EdicionProductosService`) no toca el stock. El pedido lleva el `actualizadoEn` que se vio al abrir: si otra persona guardó en el medio, se rechaza con un 409 `PRODUCTO_CAMBIO` y la pantalla muestra qué cambió antes de pisarlo. Todo lo que modifique un producto fuera de ahí tiene que ir dentro de `conCupo()` y cambiar esa fecha
+- El SKU y el código de barras no se repiten: controlalos con `backend/src/productos/identificadores.ts`, también dentro de `conCupo()`
+- Los campos del alta y de la edición son los mismos: el formulario está en `frontend/src/components/CamposProducto.tsx`, y las validaciones, en `DatosProductoDto` y `frontend/src/lib/formulario-producto.ts`
+- Con movimientos, la unidad de medida ya no se puede cambiar
 - La unidad de medida define qué cantidades se aceptan: por unidad, enteras; las demás, hasta 3 decimales. En el backend controlalas con `errorDeCantidad()` (`backend/src/productos/unidades.ts`), y en el frontend mostralas con `formatearCantidad()` (`lib/productos.ts`)
 - El estado (sin stock, crítico, bajo o normal) sale de la cantidad y del mínimo de esa sucursal. No se guarda ni se vuelve a calcular en otro lado: usá `nivelDe()` (`backend/src/stock/niveles.ts`) en la consulta, y `NIVELES` (`frontend/src/lib/stock.ts`) para mostrarlo
 - El mínimo y el máximo son de cada sucursal y se cambian solo desde Inventario (`LimitesStockService`), con el permiso `stock.ajustar`. `null` es sin definir, y el máximo nunca es menor que el mínimo
@@ -104,7 +108,8 @@ Talles, colores u otras (HU-02-17). Son opcionales y dependen de la función `PR
 - Cada variante es una fila más de `productos`, con su SKU, sus códigos de barras, su precio y su stock. Los movimientos, las ventas y las compras apuntan a la variante igual que a un producto simple
 - El producto que las agrupa (`conVariantes`) no se vende ni tiene stock. Donde se elija qué vender, ajustar o contar, filtrá `conVariantes: false`; en un listado agrupado, filtrá `productoPadreId: null` y sumá el stock de sus `variantes`
 - Mostrala con su nombre y sus valores: `nombre` + `variante` ("Remera (M / Rojo)")
-- La variante repite el nombre, la unidad, el costo y el IVA del producto que la agrupa: si se editan ahí, hay que actualizarlas en la misma transacción. El precio, solo en las que tienen `precioPropio` en `false`. Desactivar el producto desactiva también sus variantes
+- La variante repite el nombre, la unidad, el costo y el IVA del producto que la agrupa: al editarlo ahí se actualizan en la misma transacción. El precio, solo en las que tienen `precioPropio` en `false`. Desactivar el producto desactiva también sus variantes
+- Se editan desde el producto que las agrupa: el precio, el SKU y el código de barras de cada una. Todavía no se pueden sumar ni quitar variantes después del alta
 
 ## Categorías
 Agrupan los productos en dos niveles como máximo: categoría y subcategoría (HU-02-06):

@@ -1,12 +1,26 @@
-import { Body, Controller, Get, Post, Query } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  ParseUUIDPipe,
+  Patch,
+  Post,
+  Query,
+} from '@nestjs/common';
 import { EmpresaActual } from '../auth/empresa-actual.decorator.js';
 import { SesionActual } from '../auth/sesion-actual.decorator.js';
 import type { SesionActiva } from '../auth/sesiones.service.js';
 import { RequierePermiso } from '../permisos/requiere-permiso.decorator.js';
 import { CrearProductoDto } from './dto/crear-producto.dto.js';
+import { EditarProductoDto } from './dto/editar-producto.dto.js';
 import { ListarProductosDto } from './dto/listar-productos.dto.js';
+import { EdicionProductosService } from './edicion-productos.service.js';
 import { ListadoProductosService } from './listado-productos.service.js';
 import { ProductosService } from './productos.service.js';
+
+// Un id que no es UUID responde igual que uno que no existe.
+const idProducto = new ParseUUIDPipe({ errorHttpStatusCode: 404 });
 
 // Catálogo de productos de la empresa (MOD-02).
 @RequierePermiso('productos.ver')
@@ -15,6 +29,7 @@ export class ProductosController {
   constructor(
     private readonly productos: ProductosService,
     private readonly listado: ListadoProductosService,
+    private readonly edicion: EdicionProductosService,
   ) {}
 
   // Con el stock de la sucursal elegida en la barra superior (HU-02-02).
@@ -35,5 +50,25 @@ export class ProductosController {
     @Body() dto: CrearProductoDto,
   ) {
     return this.productos.crear(negocioId, sesion.usuario.id, dto);
+  }
+
+  @Get(':id')
+  buscar(
+    @EmpresaActual() negocioId: string,
+    @SesionActual() sesion: SesionActiva,
+    @Param('id', idProducto) id: string,
+  ) {
+    return this.edicion.buscar(negocioId, sesion.usuario.id, id);
+  }
+
+  @RequierePermiso('productos.editar')
+  @Patch(':id')
+  editar(
+    @EmpresaActual() negocioId: string,
+    @SesionActual() sesion: SesionActiva,
+    @Param('id', idProducto) id: string,
+    @Body() dto: EditarProductoDto,
+  ) {
+    return this.edicion.editar(negocioId, sesion.usuario.id, id, dto);
   }
 }

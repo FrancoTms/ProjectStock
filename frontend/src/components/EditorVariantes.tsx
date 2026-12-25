@@ -37,15 +37,7 @@ type Props = {
 // el alta es la de siempre.
 export function EditorVariantes({ variantes, errores, precio, onChange }: Props) {
   const { data: mios } = usePermisos()
-  const contenedor = useRef<HTMLDivElement>(null)
-  // Con muchas variantes, la que hay que corregir puede haber quedado fuera de la vista.
-  useEffect(() => {
-    if (Object.keys(errores.filas).length) {
-      contenedor.current?.querySelector<HTMLInputElement>('[aria-invalid=true]')?.focus()
-    } else if (errores.general) {
-      contenedor.current?.scrollIntoView({ block: 'center' })
-    }
-  }, [errores])
+  const contenedor = useMostrarErrores(errores)
   if (!mios) return null
   const incluidas = mios.plan?.funciones.includes('PRODUCTOS_AVANZADOS') ?? false
 
@@ -238,6 +230,117 @@ const COLUMNAS: { campo: CampoVariante; titulo: string }[] = [
 
 const GRILLA = 'sm:grid-cols-[minmax(8rem,1.3fr)_repeat(3,minmax(0,1fr))]'
 
+const FILA_VARIANTE = `grid items-start gap-2 border-b pb-3 last:border-0 last:pb-0 sm:gap-3 sm:border-0 sm:pb-0 ${GRILLA}`
+
+const TitulosVariantes = () => (
+  <div aria-hidden className={`hidden gap-3 text-sm text-muted-foreground sm:grid ${GRILLA}`}>
+    <span>Variante</span>
+    {COLUMNAS.map(({ campo, titulo }) => (
+      <span key={campo}>{titulo}</span>
+    ))}
+  </div>
+)
+
+function CamposVariante({
+  nombre,
+  datos,
+  errores,
+  precio,
+  onCambiar,
+}: {
+  nombre: string
+  datos: Record<CampoVariante, string>
+  errores?: Partial<Record<CampoVariante, string>>
+  // El del producto.
+  precio?: string
+  onCambiar: (cambio: Partial<Record<CampoVariante, string>>) => void
+}) {
+  const placeholder: Record<CampoVariante, string> = {
+    precioVenta: precio ?? 'El del producto',
+    sku: 'Automático',
+    codigoBarras: '',
+  }
+  return COLUMNAS.map(({ campo, titulo }) => (
+    <label key={campo} className="grid gap-1">
+      <span className="text-sm text-muted-foreground sm:sr-only">
+        {titulo}
+        <span className="sr-only"> de {nombre}</span>
+      </span>
+      <Input
+        data-variante={campo}
+        inputMode={campo === 'precioVenta' ? 'decimal' : undefined}
+        maxLength={50}
+        autoComplete="off"
+        placeholder={placeholder[campo]}
+        value={datos[campo]}
+        aria-invalid={!!errores?.[campo]}
+        onChange={(e) => onCambiar({ [campo]: e.target.value })}
+        onKeyDown={pasarAlSiguiente}
+      />
+      <MensajeCampo error={errores?.[campo]} />
+    </label>
+  ))
+}
+
+// Con muchas variantes, la que hay que corregir puede haber quedado fuera de la vista.
+function useMostrarErrores(errores: ErroresVariantes) {
+  const contenedor = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (Object.keys(errores.filas).length) {
+      contenedor.current?.querySelector<HTMLInputElement>('[aria-invalid=true]')?.focus()
+    } else if (errores.general) {
+      contenedor.current?.scrollIntoView({ block: 'center' })
+    }
+  }, [errores])
+  return contenedor
+}
+
+// Las variantes de un producto que ya existe (HU-02-04): cambia lo propio de cada una,
+// no cuáles son.
+export function EdicionVariantes({
+  variantes,
+  datos,
+  errores,
+  precio,
+  onChange,
+}: {
+  variantes: { id: string; variante: string }[]
+  // Por id.
+  datos: Record<string, Record<CampoVariante, string>>
+  errores: ErroresVariantes
+  precio?: string
+  onChange: (datos: Record<string, Record<CampoVariante, string>>) => void
+}) {
+  const contenedor = useMostrarErrores(errores)
+  return (
+    <div ref={contenedor} className="grid gap-4 border-t pt-4">
+      <div className="grid gap-1">
+        <p className="font-medium">Variantes</p>
+        <p className="text-sm text-muted-foreground">
+          Las que no tienen un precio propio siguen el del producto.
+        </p>
+      </div>
+      <TitulosVariantes />
+      <ul className="grid gap-3">
+        {variantes.map(({ id, variante }) => (
+          <li key={id} className={FILA_VARIANTE}>
+            <span className="flex min-h-8 min-w-0 items-center text-sm font-medium wrap-anywhere">
+              {variante}
+            </span>
+            <CamposVariante
+              nombre={variante}
+              datos={datos[id]}
+              errores={errores.filas[id]}
+              precio={precio}
+              onCambiar={(cambio) => onChange({ ...datos, [id]: { ...datos[id], ...cambio } })}
+            />
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+
 function Combinaciones({
   variantes,
   errores,
@@ -286,26 +389,13 @@ function Combinaciones({
           {elegidas < combinaciones.length ? 'Marcar todas' : 'Desmarcar todas'}
         </Button>
       </div>
-      <div aria-hidden className={`hidden gap-3 text-sm text-muted-foreground sm:grid ${GRILLA}`}>
-        <span>Variante</span>
-        {COLUMNAS.map(({ campo, titulo }) => (
-          <span key={campo}>{titulo}</span>
-        ))}
-      </div>
+      <TitulosVariantes />
       <ul className="grid gap-3">
         {combinaciones.map((valores) => {
           const nombre = nombreVariante(valores)
           const datos = datosDe(variantes, valores)
-          const placeholder: Record<CampoVariante, string> = {
-            precioVenta: precio ?? 'El del producto',
-            sku: 'Automático',
-            codigoBarras: '',
-          }
           return (
-            <li
-              key={nombre}
-              className={`grid items-start gap-2 border-b pb-3 last:border-0 last:pb-0 sm:gap-3 sm:border-0 sm:pb-0 ${GRILLA}`}
-            >
+            <li key={nombre} className={FILA_VARIANTE}>
               <label className="flex min-h-8 items-center gap-2 text-sm font-medium">
                 <input
                   type="checkbox"
@@ -314,27 +404,15 @@ function Combinaciones({
                 />
                 <span className="min-w-0 break-words">{nombre}</span>
               </label>
-              {datos.incluida &&
-                COLUMNAS.map(({ campo, titulo }) => (
-                  <label key={campo} className="grid gap-1">
-                    <span className="text-sm text-muted-foreground sm:sr-only">
-                      {titulo}
-                      <span className="sr-only"> de {nombre}</span>
-                    </span>
-                    <Input
-                      data-variante={campo}
-                      inputMode={campo === 'precioVenta' ? 'decimal' : undefined}
-                      maxLength={50}
-                      autoComplete="off"
-                      placeholder={placeholder[campo]}
-                      value={datos[campo]}
-                      aria-invalid={!!errores.filas[nombre]?.[campo]}
-                      onChange={(e) => guardar([valores], { [campo]: e.target.value })}
-                      onKeyDown={pasarAlSiguiente}
-                    />
-                    <MensajeCampo error={errores.filas[nombre]?.[campo]} />
-                  </label>
-                ))}
+              {datos.incluida && (
+                <CamposVariante
+                  nombre={nombre}
+                  datos={datos}
+                  errores={errores.filas[nombre]}
+                  precio={precio}
+                  onCambiar={(cambio) => guardar([valores], cambio)}
+                />
+              )}
             </li>
           )
         })}

@@ -78,6 +78,42 @@ export type ProductoCreado = {
   variantes: { id: string; variante: string; sku: string }[]
 }
 
+// Un producto con todo lo que se puede editar (HU-02-04).
+export type ProductoEditable = {
+  id: string
+  sku: string
+  nombre: string
+  descripcion: string | null
+  unidadMedida: UnidadMedida
+  precioVenta: string
+  // null = sin cargar. No viene si no tiene permiso para verlo.
+  precioCosto?: string | null
+  alicuotaIva: string | null
+  activo: boolean
+  categoria: (CategoriaDeProducto & { id: string }) | null
+  codigosBarras: string[]
+  // Con variantes, el stock y los códigos de barras son de cada una.
+  conVariantes: boolean
+  variantes: VarianteEditable[]
+  // Con movimientos, la unidad de medida queda fija (HU-02-08).
+  tieneMovimientos: boolean
+  // La versión: si cambió desde que se abrió, el backend rechaza la edición.
+  actualizadoEn: string
+}
+
+export type VarianteEditable = {
+  id: string
+  variante: string
+  sku: string
+  precioVenta: string
+  // false = sigue el precio del producto.
+  precioPropio: boolean
+  codigosBarras: string[]
+}
+
+export const buscarProducto = async (id: string) =>
+  (await api.get<ProductoEditable>(`/productos/${id}`)).data
+
 const CAMPO_REPETIDO: Record<string, 'sku' | 'codigoBarras'> = {
   SKU_REPETIDO: 'sku',
   CODIGO_BARRAS_REPETIDO: 'codigoBarras',
@@ -195,6 +231,9 @@ export const useProductos = (filtros: FiltrosProductos, habilitado: boolean) =>
     // Mientras llega lo nuevo queda lo anterior, sin parpadeos.
     placeholderData: keepPreviousData,
   })
+
+// Lo que deja la edición para confirmar en el listado.
+export type EstadoListado = { guardado?: string } | null
 
 // Para volver al listado como estaba. Quien enlaza desde ahí pasa
 // state={{ listado: location.search }}.

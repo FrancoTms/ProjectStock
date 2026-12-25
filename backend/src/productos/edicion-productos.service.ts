@@ -1,0 +1,472 @@
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { registrarActividad } from '../auditoria/registrar-actividad.js';
+import {
+  buscarCategoria,
+  DATOS_CATEGORIA,
+  nombreCompletoCategoria,
+} from '../categorias/categorias.js';
+import { Prisma, type UnidadMedida } from '../generated/prisma/client.js';
+import { PermisosService } from '../permisos/permisos.service.js';
+import { ControlPlanService } from '../planes/control-plan.service.js';
+import { PrismaService } from '../prisma/prisma.service.js';
+import type {
+  EditarProductoDto,
+  VarianteEditadaDto,
+} from './dto/editar-producto.dto.js';
+import {
+  exigirCodigosDistintos,
+  exigirCodigosLibres,
+  exigirSkusDistintos,
+  exigirSkusLibres,
+  identificadores,
+  siguienteSku,
+  siSonCasiIguales,
+  skusEnUso,
+} from './identificadores.js';
+import { errorDeCantidad } from './unidades.js';
+import { clave, conVariante, generarSkuVariante } from './variantes.js';
+
+const CODIGOS = {
+  orderBy: { creadoEn: 'asc' },
+  select: { codigo: true },
+} satisfies Prisma.Producto$codigosBarrasArgs;
+
+const DATOS_EDITABLES = {
+  id: true,
+  sku: true,
+  nombre: true,
+  descripcion: true,
+  unidadMedida: true,
+  precioCosto: true,
+  precioVenta: true,
+  alicuotaIva: true,
+  activo: true,
+  conVariantes: true,
+  actualizadoEn: true,
+  categoria: { select: DATOS_CATEGORIA },
+  codigosBarras: CODIGOS,
+  variantes: {
+    orderBy: { ordenVariante: 'asc' },
+    select: {
+      id: true,
+      variante: true,
+      sku: true,
+      precioVenta: true,
+      precioPropio: true,
+      activo: true,
+      codigosBarras: CODIGOS,
+      valoresVariante: {
+        orderBy: { posicion: 'asc' },
+        select: { valor: true },
+      },
+    },
+  },
+} satisfies Prisma.ProductoSelect;
+
+type Producto = Prisma.ProductoGetPayload<{ select: typeof DATOS_EDITABLES }>;
+
+const idsDe = (producto: Producto) => [
+  producto.id,
+  ...producto.variantes.map((v) => v.id),
+];
+
+const codigoDe = (p: Pick<Producto, 'codigosBarras'>) =>
+  p.codigosBarras[0]?.codigo ?? null;
+
+const aNumero = (valor: Prisma.Decimal | null) =>
+  valor === null ? null : Number(valor);
+
+const conflicto = (codigo: string, message: string) =>
+  new ConflictException({
+    statusCode: 409,
+    error: 'Conflict',
+    codigo,
+    message,
+  });
+
+// Edición de productos (HU-02-04). El stock no se toca: cambia solo con movimientos.
+@Injectable()
+export class EdicionProductosService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly control: ControlPlanService,
+    private readonly permisos: PermisosService,
+  ) {}
+
+  async buscar(negocioId: string, usuarioId: string, id: string) {
+    const { permisos } = await this.permisos.delUsuario(usuarioId);
+    const db = this.prisma.deEmpresa(negocioId);
+    const producto = await this.leer(db, id);
+    const movimiento = await db.movimientoStock.findFirst({
+      where: { productoId: { in: idsDe(producto) } },
+      select: { id: true },
+    });
+    const { precioCosto, codigosBarras, variantes, ...datos } = producto;
+    return {
+      ...datos,
+      // Sin permiso no viene: es distinto de no tenerlo cargado.
+      ...(permisos.includes('costos.ver') && { precioCosto }),
+      codigosBarras: codigosBarras.map((c) => c.codigo),
+      variantes: variantes.map((v) => ({
+        id: v.id,
+        variante: v.variante,
+        sku: v.sku,
+        precioVenta: v.precioVenta,
+        precioPropio: v.precioPropio,
+        activo: v.activo,
+        codigosBarras: v.codigosBarras.map((c) => c.codigo),
+      })),
+      // Con movimientos, la unidad de medida queda fija (HU-02-08).
+      tieneMovimientos: !!movimiento,
+    };
+  }
+
+  async editar(
+    negocioId: string,
+    actorId: string,
+    id: string,
+    {
+      sku: skuPedido,
+      codigoBarras,
+      variantes: pedidas,
+      actualizadoEn,
+      ...datos
+    }: EditarProductoDto,
+  ) {
+    // También para borrarlo: quien no lo ve no tiene que perderlo sin saberlo.
+    if (datos.precioCosto !== undefined) {
+      await this.permisos.exigir(actorId, ['costos.ver']);
+    }
+    // conCupo() atiende de a una las altas y las ediciones de la empresa: lo que se
+    // controla acá sigue valiendo al guardar.
+    await this.control.conCupo(negocioId, [], async (tx) => {
+      const antes = await this.leer(tx, id);
+      if (antes.actualizadoEn.getTime() !== Date.parse(actualizadoEn)) {
+        throw conflicto(
+          'PRODUCTO_CAMBIO',
+          'Otra persona modificó este producto mientras lo editabas',
+        );
+      }
+      if (antes.conVariantes && codigoBarras) {
+        throw new BadRequestException(
+          'Con variantes, el código de barras va en cada una',
+        );
+      }
+      const propios = idsDe(antes);
+      if (datos.unidadMedida !== antes.unidadMedida) {
+        // Va antes de guardar: bloquea el stock primero, como los movimientos.
+        await this.exigirUnidadLibre(
+          tx,
+          negocioId,
+          propios,
+          datos.unidadMedida,
+        );
+      }
+      const categoria = datos.categoriaId
+        ? await buscarCategoria(tx, datos.categoriaId)
+        : datos.categoriaId === null
+          ? null
+          : antes.categoria;
+
+      const variantes = this.combinar(antes, pedidas, datos.precioVenta);
+      const skus = identificadores(
+        skuPedido === undefined ? antes.sku : skuPedido,
+        variantes,
+        'sku',
+      );
+      exigirSkusDistintos(skus);
+      await exigirSkusLibres(tx, skus, propios);
+      const codigo =
+        codigoBarras === undefined ? codigoDe(antes) : codigoBarras;
+      exigirCodigosDistintos(
+        identificadores(codigo, variantes, 'codigoBarras'),
+      );
+      // Uno que no cambió no frena la edición: en un producto inactivo puede haberlo
+      // tomado otro.
+      await exigirCodigosLibres(
+        tx,
+        identificadores(
+          codigo === codigoDe(antes) ? null : codigo,
+          variantes.map((v) => ({
+            codigoBarras:
+              v.codigoBarras === codigoDe(v.antes) ? null : v.codigoBarras,
+          })),
+          'codigoBarras',
+        ),
+        propios,
+      );
+
+      const sku =
+        skuPedido === undefined
+          ? antes.sku
+          : (skuPedido ?? (await siguienteSku(tx, negocioId)));
+      const usados = variantes.some((v) => !v.sku)
+        ? await skusEnUso(
+            tx,
+            sku,
+            [sku, ...variantes.flatMap((v) => v.sku ?? [])],
+            propios,
+          )
+        : new Set<string>();
+      const finales = variantes.map((v) => ({
+        ...v,
+        sku:
+          v.sku ??
+          generarSkuVariante(
+            sku,
+            v.antes.valoresVariante.map((x) => x.valor),
+            usados,
+          ),
+      }));
+
+      await this.guardarSkus(tx, [
+        { id, antes: antes.sku, sku },
+        ...finales.map((v) => ({ id: v.id, antes: v.antes.sku, sku: v.sku })),
+      ]);
+      await this.guardarCodigos(tx, negocioId, [
+        { id, antes: codigoDe(antes), codigo },
+        ...finales.map((v) => ({
+          id: v.id,
+          antes: codigoDe(v.antes),
+          codigo: v.codigoBarras,
+        })),
+      ]);
+      const producto = await tx.producto.update({
+        where: { id },
+        // La fecha es la versión: cambia aunque solo se haya tocado una variante.
+        data: { ...datos, actualizadoEn: new Date() },
+        select: DATOS_EDITABLES,
+      });
+      if (antes.conVariantes) {
+        await this.guardarVariantes(tx, id, datos, finales);
+      }
+
+      await registrarActividad(tx, negocioId, {
+        accion: 'producto.editar',
+        usuarioId: actorId,
+        entidadId: id,
+        entidad: producto.nombre,
+        // El costo no va: el registro lo puede leer quien no tiene permiso para verlo.
+        antes: {
+          ...this.paraElRegistro(antes),
+          sku: antes.sku,
+          codigoBarras: codigoDe(antes),
+          categoria:
+            antes.categoria && nombreCompletoCategoria(antes.categoria),
+        },
+        despues: {
+          ...this.paraElRegistro(producto),
+          sku,
+          codigoBarras: codigo,
+          categoria: categoria && nombreCompletoCategoria(categoria),
+        },
+      });
+      // De las variantes, solo lo que se les cambió a ellas: el precio que siguen del
+      // producto ya quedó arriba.
+      for (const v of finales) {
+        const cambioPrecio = v.precioPropio || v.antes.precioPropio;
+        await registrarActividad(tx, negocioId, {
+          accion: 'producto.editar',
+          usuarioId: actorId,
+          entidadId: v.id,
+          entidad: conVariante({
+            nombre: producto.nombre,
+            variante: v.antes.variante,
+          }).slice(0, 255),
+          antes: {
+            sku: v.antes.sku,
+            codigoBarras: codigoDe(v.antes),
+            precioVenta: cambioPrecio ? Number(v.antes.precioVenta) : null,
+          },
+          despues: {
+            sku: v.sku,
+            codigoBarras: v.codigoBarras,
+            precioVenta: cambioPrecio ? v.precioVenta : null,
+          },
+        });
+      }
+    });
+    return this.buscar(negocioId, actorId, id);
+  }
+
+  // Una variante se edita desde el producto que la agrupa: acá no se encuentra.
+  private async leer(db: Prisma.TransactionClient, id: string) {
+    const producto = await db.producto.findFirst({
+      where: { id, productoPadreId: null },
+      select: DATOS_EDITABLES,
+    });
+    if (!producto) throw new NotFoundException('No encontrado');
+    return producto;
+  }
+
+  private paraElRegistro(p: Producto) {
+    return {
+      nombre: p.nombre,
+      descripcion: p.descripcion,
+      unidadMedida: p.unidadMedida,
+      precioVenta: Number(p.precioVenta),
+      alicuotaIva: aNumero(p.alicuotaIva),
+    };
+  }
+
+  // Cómo queda cada variante. sku null = hay que generarlo.
+  private combinar(
+    { variantes }: Producto,
+    pedidas: VarianteEditadaDto[] | null | undefined,
+    precioProducto: number,
+  ) {
+    const porId = new Map(variantes.map((v) => [v.id, v]));
+    const lista: VarianteEditadaDto[] =
+      pedidas ?? variantes.map(({ id }) => ({ id }));
+    if (
+      lista.length !== variantes.length ||
+      new Set(lista.map((v) => v.id)).size !== lista.length ||
+      lista.some((v) => !porId.has(v.id))
+    ) {
+      throw new BadRequestException(
+        'Las variantes no son las de este producto: volvé a abrirlo',
+      );
+    }
+    return lista.map(({ id, sku, codigoBarras, precioVenta }) => {
+      const antes = porId.get(id)!;
+      const propio =
+        precioVenta === undefined && antes.precioPropio
+          ? Number(antes.precioVenta)
+          : (precioVenta ?? null);
+      return {
+        id,
+        antes,
+        sku: sku === undefined ? antes.sku : sku,
+        codigoBarras:
+          codigoBarras === undefined ? codigoDe(antes) : codigoBarras,
+        precioVenta: propio ?? precioProducto,
+        precioPropio: propio !== null,
+      };
+    });
+  }
+
+  // Cambiar la unidad de algo que ya se movió cambiaría lo que dicen sus movimientos
+  // (HU-02-08). Las dos consultas bloquean: si entra un movimiento a la vez, o se lo ve
+  // acá o espera y ya se controla con la unidad nueva.
+  private async exigirUnidadLibre(
+    tx: Prisma.TransactionClient,
+    negocioId: string,
+    productoIds: string[],
+    unidad: UnidadMedida,
+  ) {
+    const ids = Prisma.join(productoIds);
+    const limites = await tx.$queryRaw<
+      { minimo: Prisma.Decimal | null; maximo: Prisma.Decimal | null }[]
+    >(Prisma.sql`
+      SELECT stock_minimo AS minimo, stock_maximo AS maximo
+      FROM stock
+      WHERE negocio_id = ${negocioId} AND producto_id IN (${ids})
+      ORDER BY producto_id, sucursal_id
+      FOR UPDATE`);
+    const movimientos = await tx.$queryRaw<unknown[]>(Prisma.sql`
+      SELECT id FROM movimientos_stock
+      WHERE negocio_id = ${negocioId} AND producto_id IN (${ids})
+      LIMIT 1
+      FOR SHARE`);
+    if (movimientos.length) {
+      throw conflicto(
+        'UNIDAD_CON_MOVIMIENTOS',
+        'El producto ya tiene movimientos de stock: la unidad de medida no se puede cambiar',
+      );
+    }
+    const noEntra = limites
+      .flatMap(({ minimo, maximo }) => [minimo, maximo])
+      .some((valor) => valor && errorDeCantidad(unidad, Number(valor)));
+    if (noEntra) {
+      throw conflicto(
+        'UNIDAD_CON_LIMITES',
+        'El stock mínimo o máximo tiene decimales y con esa unidad tiene que ser entero: cambialo antes desde Inventario',
+      );
+    }
+  }
+
+  private async guardarSkus(
+    tx: Prisma.TransactionClient,
+    lista: { id: string; antes: string; sku: string }[],
+  ) {
+    const cambian = lista.filter((p) => p.sku !== p.antes);
+    // Si uno toma el que deja otro, primero se libera: la base no acepta que se
+    // repitan ni por un momento.
+    const nuevos = new Map(cambian.map((p) => [clave(p.sku), p.id]));
+    const liberar = cambian.filter(({ id, antes }) => {
+      const quien = nuevos.get(clave(antes));
+      return quien !== undefined && quien !== id;
+    });
+    try {
+      for (const { id } of liberar) {
+        await tx.producto.update({ where: { id }, data: { sku: id } });
+      }
+      for (const { id, sku } of cambian) {
+        await tx.producto.update({ where: { id }, data: { sku } });
+      }
+    } catch (error) {
+      siSonCasiIguales(error);
+    }
+  }
+
+  private async guardarCodigos(
+    tx: Prisma.TransactionClient,
+    negocioId: string,
+    lista: { id: string; antes: string | null; codigo: string | null }[],
+  ) {
+    const cambian = lista.filter((p) => p.codigo !== p.antes);
+    const quitar = cambian.flatMap(({ id, antes }) =>
+      antes ? { productoId: id, codigo: antes } : [],
+    );
+    const sumar = cambian.flatMap(({ id, codigo }) =>
+      codigo ? { negocioId, productoId: id, codigo } : [],
+    );
+    if (quitar.length) {
+      await tx.codigoBarras.deleteMany({ where: { OR: quitar } });
+    }
+    if (sumar.length) await tx.codigoBarras.createMany({ data: sumar });
+  }
+
+  // Repiten los datos del producto que las agrupa; el precio, solo las que no tienen
+  // uno propio.
+  private async guardarVariantes(
+    tx: Prisma.TransactionClient,
+    productoPadreId: string,
+    {
+      nombre,
+      unidadMedida,
+      precioCosto,
+      alicuotaIva,
+      precioVenta,
+    }: Pick<
+      EditarProductoDto,
+      'nombre' | 'unidadMedida' | 'precioCosto' | 'alicuotaIva' | 'precioVenta'
+    >,
+    variantes: { id: string; precioVenta: number; precioPropio: boolean }[],
+  ) {
+    await tx.producto.updateMany({
+      where: { productoPadreId },
+      data: {
+        nombre,
+        unidadMedida,
+        precioCosto,
+        alicuotaIva,
+        precioVenta,
+        precioPropio: false,
+      },
+    });
+    for (const { id, precioVenta: propio } of variantes.filter(
+      (v) => v.precioPropio,
+    )) {
+      await tx.producto.update({
+        where: { id },
+        data: { precioVenta: propio, precioPropio: true },
+      });
+    }
+  }
+}
