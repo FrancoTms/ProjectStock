@@ -3,6 +3,8 @@ import { ArchivosModule } from '../archivos/archivos.module.js';
 import { PermisosModule } from '../permisos/permisos.module.js';
 import { PlanesModule } from '../planes/planes.module.js';
 import { SucursalesModule } from '../sucursales/sucursales.module.js';
+import { ActualizacionPreciosController } from './actualizacion-precios/actualizacion-precios.controller.js';
+import { ActualizacionPreciosService } from './actualizacion-precios/actualizacion-precios.service.js';
 import { DetalleProductosService } from './detalle-productos.service.js';
 import { EdicionProductosService } from './edicion-productos.service.js';
 import { EstadoProductosService } from './estado-productos.service.js';
@@ -16,8 +18,13 @@ import { ProductosService } from './productos.service.js';
 
 @Module({
   imports: [ArchivosModule, PermisosModule, PlanesModule, SucursalesModule],
-  controllers: [ImportacionProductosController, ProductosController],
+  controllers: [
+    ActualizacionPreciosController,
+    ImportacionProductosController,
+    ProductosController,
+  ],
   providers: [
+    ActualizacionPreciosService,
     DetalleProductosService,
     EdicionProductosService,
     EstadoProductosService,
