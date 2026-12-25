@@ -12,7 +12,7 @@ export type Modulo = keyof typeof MODULOS;
 type DatosAccion = { modulo: Modulo; nombre: string };
 
 // Acciones que quedan en el registro de actividad (HU-01-31). Para sumar una (por
-// ejemplo, una transferencia) agregala acá y guardala con registrarActividad():
+// ejemplo, una venta) agregala acá y guardala con registrarActividad():
 // no hace falta migrar. No cambies el código de una que ya se usó.
 export const ACCIONES = {
   'usuario.crear': { modulo: 'USUARIOS', nombre: 'Creó un usuario' },
@@ -118,6 +118,18 @@ export const ACCIONES = {
     nombre: 'Cargó el stock inicial',
   },
   'stock.ajustar': { modulo: 'STOCK', nombre: 'Ajustó el stock' },
+  'transferencia.enviar': {
+    modulo: 'STOCK',
+    nombre: 'Envió una transferencia',
+  },
+  'transferencia.recibir': {
+    modulo: 'STOCK',
+    nombre: 'Recibió una transferencia',
+  },
+  'transferencia.cancelar': {
+    modulo: 'STOCK',
+    nombre: 'Canceló una transferencia',
+  },
 } as const satisfies Record<string, DatosAccion>;
 
 export type Accion = keyof typeof ACCIONES;
@@ -141,6 +153,8 @@ export const CAMPOS = {
   direccion: 'Dirección',
   rol: 'Rol',
   sucursales: 'Sucursales',
+  origen: 'Sucursal de origen',
+  destino: 'Sucursal de destino',
   permisos: 'Permisos',
   activo: 'Activo',
   activa: 'Activa',

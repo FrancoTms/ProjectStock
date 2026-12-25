@@ -29,6 +29,9 @@ const MAXIMO_EXCEL = 20_000;
 const TIPOS: Record<TipoMovimiento, string> = {
   CARGA_INICIAL: 'Carga inicial',
   AJUSTE: 'Ajuste',
+  TRANSFERENCIA_SALIDA: 'Transferencia enviada',
+  TRANSFERENCIA_ENTRADA: 'Transferencia recibida',
+  TRANSFERENCIA_CANCELADA: 'Transferencia cancelada',
 };
 const MOTIVOS: Record<MotivoMovimiento, string> = {
   ERROR_DE_CARGA: 'Error de carga',
@@ -45,6 +48,8 @@ type Fila = {
   stockResultante: Prisma.Decimal;
   motivo: MotivoMovimiento | null;
   observacion: string | null;
+  // La operación original. null = no es de una transferencia.
+  transferenciaId: string | null;
   autor: string;
   sucursal: string;
   // El que se abre: en una variante, el que la agrupa.
@@ -122,7 +127,7 @@ export class HistorialStockService {
         { titulo: 'Producto', ancho: 36, valor: conVariante },
         { titulo: 'SKU', ancho: 18, valor: (m) => m.sku },
         { titulo: 'Sucursal', ancho: 20, valor: (m) => m.sucursal },
-        { titulo: 'Tipo', ancho: 14, valor: (m) => TIPOS[m.tipo] },
+        { titulo: 'Tipo', ancho: 23, valor: (m) => TIPOS[m.tipo] },
         { titulo: 'Cantidad', ancho: 11, valor: (m) => Number(m.cantidad) },
         {
           titulo: 'Stock resultante',
@@ -242,6 +247,7 @@ export class HistorialStockService {
     return this.prisma.deEmpresa(negocioId).$queryRaw<Fila[]>(Prisma.sql`
       SELECT m.id, m.creado_en AS creadoEn, m.tipo, m.cantidad,
         m.stock_resultante AS stockResultante, m.motivo, m.observacion, m.autor,
+        m.transferencia_id AS transferenciaId,
         s.nombre AS sucursal, COALESCE(v.producto_padre_id, v.id) AS productoId,
         v.nombre, v.variante, v.sku, v.unidad_medida AS unidadMedida
       FROM (

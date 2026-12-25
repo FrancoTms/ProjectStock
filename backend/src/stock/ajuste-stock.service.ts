@@ -71,23 +71,25 @@ export class AjusteStockService {
     private readonly acceso: AccesoSucursalesService,
   ) {}
 
-  // Uno que no se puede ajustar se rechaza al escanearlo, no recién al confirmar.
+  // Uno que no se puede ajustar o transferir se rechaza al escanearlo, no recién al
+  // confirmar.
   async porCodigo(
     negocioId: string,
     usuarioId: string,
     { codigo, sucursalId }: ProductoPorCodigoDto,
+    para: 'ajustar' | 'transferir' = 'ajustar',
   ) {
     await this.acceso.exigirParaOperar(usuarioId, [sucursalId]);
     const db = this.prisma.deEmpresa(negocioId);
     const producto = await buscarPorCodigo(db, codigo);
     if (producto.conVariantes) {
       throw new ConflictException(
-        `${producto.nombre} tiene variantes: escaneá el código de la que querés ajustar`,
+        `${producto.nombre} tiene variantes: escaneá el código de la que querés ${para}`,
       );
     }
     if (!producto.activo) {
       throw new ConflictException(
-        `${conVariante(producto)} está inactivo: para ajustarlo hay que reactivarlo`,
+        `${conVariante(producto)} está inactivo: para ${para}lo hay que reactivarlo`,
       );
     }
     const { cantidad } = await db.stock.findFirstOrThrow({

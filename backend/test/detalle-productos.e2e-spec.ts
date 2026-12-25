@@ -288,6 +288,7 @@ describe('Detalle de producto (e2e)', () => {
           stockResultante: '3',
           motivo: 'OTRO',
           observacion: null,
+          transferenciaId: null,
           autor: expect.stringContaining('dueno'),
           creadoEn: expect.any(String),
           variante: null,

@@ -78,7 +78,7 @@ Cada empresa elige su moneda y su zona horaria (Empresa → Preferencias):
 
 ## Sucursales desactivadas
 - Para operar y consultar por sucursal, el acceso sale de `AccesoSucursalesService`, que deja afuera las desactivadas. Su historial no se borra
-- Una sucursal con stock o transferencias pendientes no se puede desactivar. Al crear la tabla de transferencias, sumala a `SucursalesService.pendientes()`
+- Una sucursal con stock o con transferencias en tránsito, desde o hacia ella, no se puede desactivar (`SucursalesService.pendientes()`)
 
 ## Productos y stock
 El catálogo y los precios son de la empresa; las cantidades, de cada sucursal (tabla `stock`):
@@ -87,7 +87,7 @@ El catálogo y los precios son de la empresa; las cantidades, de cada sucursal (
 - La regla de stock negativo de la empresa la aplica `registrarMovimientos()` para todos los módulos: si una salida no alcanza, rechaza la operación entera con un 409 `STOCK_INSUFICIENTE` (con cuánto hay de cada uno) o, si la empresa lo permite, la guarda y devuelve en `enNegativo` los productos que hay que advertir. No la controles aparte
 - Si antes de mover hay que controlar algo (que alcance, que no tenga movimientos), empezá la transacción con `bloquearStock()`: devuelve cuánto hay y hace esperar a las demás operaciones sobre esos productos
 - Los movimientos no se editan ni se borran: `deEmpresa()` lo rechaza. Un error se corrige con otro movimiento
-- El historial (`GET /stock/movimientos`, `HistorialStockService`, HU-02-29) muestra los de la sucursal elegida arriba o, con "todas", los de cada una. Al sumar un tipo o un motivo, agregá su texto ahí y en `frontend/src/lib/stock.ts`. Cuando existan ventas, compras y transferencias, falta que cada movimiento guarde su operación y la enlace desde la pantalla
+- El historial (`GET /stock/movimientos`, `HistorialStockService`, HU-02-29) muestra los de la sucursal elegida arriba o, con "todas", los de cada una. Al sumar un tipo o un motivo, agregá su texto ahí y en `frontend/src/lib/stock.ts`. Los de una transferencia guardan su `transferenciaId` y la abren con `<QueMovimiento>`; cuando existan ventas y compras, falta hacer lo mismo
 - Para exportar a Excel, `crearExcel()` (`backend/src/archivos/excel.ts`): recibe las columnas y las filas, y escribe las fechas con la hora de la empresa. Se arma en memoria: poné un tope de filas, como el historial
 - La carga inicial (`CargaInicialService`) es una sola por producto y sucursal: con movimientos ahí, se rechaza
 - El ajuste manual (`AjusteStockService`) lleva siempre un motivo (`MotivoMovimiento`). El pedido incluye el stock que se veía al confirmar: si cambió mientras tanto, se rechaza con `STOCK_CAMBIO` y se vuelve a mostrar el resultado. Se pueden ajustar varios con el mismo motivo (`POST /stock/ajustes/varios`): todos o ninguno
@@ -101,7 +101,7 @@ El catálogo y los precios son de la empresa; las cantidades, de cada sucursal (
 - Un producto o una variante puede tener varios códigos de barras (hasta 20): van siempre como lista, en `codigosBarras`. Al editar, la lista que llega reemplaza a la que había
 - Un código de 8, 12 o 13 números se toma como EAN-8, UPC o EAN-13 y su dígito verificador tiene que estar bien; cualquier otro es interno y vale como está. La cuenta está en `backend/src/productos/codigos-barras.ts` y en `frontend/src/lib/codigos-barras.ts`: si cambia una, cambiá la otra. Al editar se controlan solo los que se suman
 - Un lector de códigos escribe como un teclado y termina con Enter (HU-02-20). Para encontrar lo que se escaneó está `buscarPorCodigo()` (`backend/src/productos/por-codigo.ts`): busca el código de barras exacto y, si nadie lo tiene, el SKU. Puede devolver uno inactivo o que agrupa variantes. Si no hay ninguno, responde un 404 `CODIGO_SIN_PRODUCTO` y la pantalla ofrece crearlo en `/productos/nuevo?codigo=…`
-- Donde se arme una lista escaneando (transferencias, recuentos), usá `useEscaneo()` (`frontend/src/lib/escaneo.ts`) con `<Escaner>`: agrega el producto con lo que hay en la sucursal y, si ya estaba, suma 1. El ejemplo es `AjusteVariosPage`
+- Donde se arme una lista escaneando (como los recuentos), usá `useEscaneo()` (`frontend/src/lib/escaneo.ts`) con `<Escaner>`: agrega el producto con lo que hay en la sucursal y, si ya estaba, suma 1. Cada fila es una `<FilaCantidad>`. Los ejemplos son `AjusteVariosPage` y `NuevaTransferenciaPage`
 - Los campos del alta y de la edición son los mismos: el formulario está en `frontend/src/components/CamposProducto.tsx`, y las validaciones, en `DatosProductoDto` y `frontend/src/lib/formulario-producto.ts`
 - Con movimientos, la unidad de medida ya no se puede cambiar
 - La unidad de medida define qué cantidades se aceptan: por unidad, enteras; las demás, hasta 3 decimales. En el backend controlalas con `errorDeCantidad()` (`backend/src/productos/unidades.ts`), y en el frontend mostralas con `formatearCantidad()` (`lib/productos.ts`)
@@ -131,6 +131,15 @@ Desde Productos → Importar, con un .xlsx o un .csv (HU-02-15). El código est�
 - Hasta 5.000 filas y 5 MB. Con el máximo tarda unos segundos, y mientras tanto los demás cambios del catálogo de esa empresa esperan
 - En el registro de actividad queda una sola entrada por importación y, de cada producto que ya estaba, qué cambió
 - Para leer otra planilla está `leerPlanilla()` (`backend/src/archivos/planillas.ts`)
+
+## Transferencias entre sucursales
+Mercadería que va de una sucursal a otra (HU-02-31). Dependen de la función `TRANSFERENCIAS` del plan y del permiso `stock.transferir`:
+- Al enviarla se descuenta del origen y queda `EN_TRANSITO`: no está en el stock de ninguna de las dos. Al recibirla se suma en el destino (`RECIBIDA`) y, si se cancela, vuelve al origen (`CANCELADA`). Cada paso es un movimiento con su `transferenciaId`
+- La envía y la cancela quien trabaja en el origen, y la recibe quien trabaja en el destino. Se le puede enviar a cualquier sucursal activa, aunque no se la tenga asignada
+- Se recibe completa. La recepción con diferencias es la HU-02-32: lo enviado de cada producto está en `transferencia_items`
+- Verla, recibirla y cancelarla no dependen del plan: si la empresa baja de plan con mercadería en camino, la puede cerrar en las sucursales que siguen operando
+- `TransferenciasService` bloquea siempre en el mismo orden: el stock, la sucursal y la transferencia. Si sumás otro paso, respetalo
+- No se borran: `deEmpresa()` lo rechaza, porque se irían sus movimientos
 
 ## Variantes de producto
 Talles, colores u otras (HU-02-17). Son opcionales y dependen de la función `PRODUCTOS_AVANZADOS` del plan:

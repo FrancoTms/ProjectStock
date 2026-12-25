@@ -417,10 +417,8 @@ describe('Baja y reactivación de productos (e2e)', () => {
       .expect(404);
     const db = prisma.deEmpresa(negocioId);
     await expect(db.producto.delete({ where: { id } })).rejects.toThrow(
-      'se desactiva, no se borra',
+      'no se borra',
     );
-    await expect(db.producto.deleteMany()).rejects.toThrow(
-      'se desactiva, no se borra',
-    );
+    await expect(db.producto.deleteMany()).rejects.toThrow('no se borra');
   });
 });
