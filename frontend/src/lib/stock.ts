@@ -30,6 +30,9 @@ export type Motivo = keyof typeof MOTIVOS
 export const TIPOS_MOVIMIENTO = {
   CARGA_INICIAL: 'Carga inicial',
   AJUSTE: 'Ajuste',
+  TRANSFERENCIA_SALIDA: 'Transferencia enviada',
+  TRANSFERENCIA_ENTRADA: 'Transferencia recibida',
+  TRANSFERENCIA_CANCELADA: 'Transferencia cancelada',
 } as const
 
 export type TipoMovimiento = keyof typeof TIPOS_MOVIMIENTO

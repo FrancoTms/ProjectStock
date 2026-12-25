@@ -51,6 +51,8 @@ export function sumarUno(lineas: Linea[], producto: ProductoEscaneado): Linea[] 
 export function useEscaneo(
   sucursalId: string,
   onLineas: (cambiar: (antes: Linea[]) => Linea[]) => void,
+  // Cada operación tiene la suya, con su permiso.
+  ruta = '/stock/por-codigo',
 ) {
   const [buscando, setBuscando] = useState(0)
   const [ultimo, setUltimo] = useState<ProductoEscaneado | null>(null)
@@ -62,7 +64,7 @@ export function useEscaneo(
   const escanear = async (codigo: string) => {
     setBuscando((n) => n + 1)
     try {
-      const { data } = await api.get<ProductoEscaneado>('/stock/por-codigo', {
+      const { data } = await api.get<ProductoEscaneado>(ruta, {
         params: { codigo, sucursalId },
       })
       onLineas((antes) => sumarUno(antes, data))

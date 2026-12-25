@@ -41,6 +41,8 @@ export type VistaPreviaBaja = {
   // null = el período pagado ya terminó: se aplica al confirmar.
   aplicaEn: string | null
   funcionesQuePierde: string[]
+  // 0 si el plan nuevo las sigue incluyendo.
+  transferenciasEnTransito: number
   cuentaCompartida: boolean
   usuarios: {
     lista: {

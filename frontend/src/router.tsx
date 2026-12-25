@@ -22,6 +22,7 @@ import { LoginPage } from '@/pages/LoginPage'
 import { MarcasPage } from '@/pages/MarcasPage'
 import { MiPlanPage } from '@/pages/MiPlanPage'
 import { MovimientosPage } from '@/pages/MovimientosPage'
+import { NuevaTransferenciaPage } from '@/pages/NuevaTransferenciaPage'
 import { NuevoProductoPage } from '@/pages/NuevoProductoPage'
 import { PanelPage } from '@/pages/PanelPage'
 import { PerfilPage } from '@/pages/PerfilPage'
@@ -42,6 +43,8 @@ import { RestablecerPage } from '@/pages/RestablecerPage'
 import { SesionesPage } from '@/pages/SesionesPage'
 import { StockCriticoPage } from '@/pages/StockCriticoPage'
 import { SucursalesPage } from '@/pages/SucursalesPage'
+import { TransferenciaPage } from '@/pages/TransferenciaPage'
+import { TransferenciasPage } from '@/pages/TransferenciasPage'
 import { UsuariosPage } from '@/pages/UsuariosPage'
 import { VerificarCorreoPage } from '@/pages/VerificarCorreoPage'
 
@@ -54,6 +57,7 @@ const PANTALLAS: Record<string, ReactNode> = {
   '/stock': <InventarioPage />,
   '/stock/critico': <StockCriticoPage />,
   '/stock/movimientos': <MovimientosPage />,
+  '/stock/transferencias': <TransferenciasPage />,
   '/usuarios': <UsuariosPage />,
   '/empresa': <EmpresaPage />,
   '/sucursales': <SucursalesPage />,
@@ -147,6 +151,27 @@ export const router = createBrowserRouter([
             element: (
               <RutaConPermiso permisos={['stock.ver', 'stock.ajustar']}>
                 <AjusteVariosPage />
+              </RutaConPermiso>
+            ),
+          },
+          {
+            path: '/stock/transferencias/nueva',
+            element: (
+              <RutaConPermiso
+                permisos={['stock.ver', 'stock.transferir']}
+                funcion="TRANSFERENCIAS"
+                descripcionFuncion="las transferencias entre sucursales"
+              >
+                <NuevaTransferenciaPage />
+              </RutaConPermiso>
+            ),
+          },
+          // Se abre también desde un movimiento, y se cierra aunque el plan ya no las incluya.
+          {
+            path: '/stock/transferencias/:id',
+            element: (
+              <RutaConPermiso permisos={['stock.ver']}>
+                <TransferenciaPage />
               </RutaConPermiso>
             ),
           },

@@ -1,21 +1,20 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { isAxiosError } from 'axios'
-import { ArrowLeft, X } from 'lucide-react'
+import { ArrowLeft } from 'lucide-react'
 import { useId, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { AvisoError, MensajeCampo } from '@/components/AvisosFormulario'
+import { AvisoError } from '@/components/AvisosFormulario'
 import { ElegirSucursal } from '@/components/ElegirSucursal'
 import { Escaner } from '@/components/Escaner'
+import { FilaCantidad } from '@/components/FilaCantidad'
 import { MotivoAjuste } from '@/components/MotivoAjuste'
 import { SinGuardar } from '@/components/SinGuardar'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
-import { Input } from '@/components/ui/input'
 import { calcularAjuste, CODIGOS_OPERACION, type Operacion, OPERACIONES } from '@/lib/ajustes'
 import { api } from '@/lib/api'
 import { useEmpresaActual } from '@/lib/empresa'
 import { type Linea, useEscaneo } from '@/lib/escaneo'
-import { formatearCantidad, UNIDADES } from '@/lib/productos'
 import { conVariante, type Motivo } from '@/lib/stock'
 import { type SucursalPropia, useSucursalParaOperar } from '@/lib/sucursales'
 
@@ -24,90 +23,6 @@ const MAXIMO = 200
 
 type Ajustado = { productoId: string; stock: string; enNegativo: boolean }
 type CambiarLineas = (cambiar: (antes: Linea[]) => Linea[]) => void
-
-function Fila({
-  linea: { producto, texto },
-  ajuste: { queda, sinCambios, enNegativo },
-  error,
-  reciente,
-  onEscribir,
-  onQuitar,
-  onListo,
-}: {
-  linea: Linea
-  ajuste: ReturnType<typeof calcularAjuste>
-  error?: string
-  // El último que se escaneó.
-  reciente: boolean
-  onEscribir: (texto: string) => void
-  onQuitar: () => void
-  onListo: () => void
-}) {
-  const { unidadMedida } = producto
-  return (
-    <tr className={`border-t align-top ${reciente ? 'bg-muted/40' : ''}`}>
-      <td className="py-3 pr-4 pl-2">
-        <span className="font-medium wrap-anywhere">{producto.nombre}</span>
-        {producto.variante && (
-          <span className="wrap-anywhere text-muted-foreground"> ({producto.variante})</span>
-        )}
-        <span className="block text-xs wrap-anywhere text-muted-foreground">
-          {producto.sku}
-          <span className="sm:hidden">
-            {' · Hay '}
-            {formatearCantidad(producto.cantidad, unidadMedida)}
-          </span>
-        </span>
-      </td>
-      <td className="hidden py-3 pr-4 text-right tabular-nums sm:table-cell">
-        {formatearCantidad(producto.cantidad, unidadMedida)}
-      </td>
-      <td className="w-28 py-2 pr-4 sm:w-52">
-        <div className="flex items-center gap-2">
-          <Input
-            className="w-20"
-            inputMode="decimal"
-            autoComplete="off"
-            aria-label={`Cantidad de ${conVariante(producto)}`}
-            aria-invalid={!!error}
-            value={texto}
-            onChange={(e) => onEscribir(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') onListo()
-            }}
-          />
-          <span className="hidden text-muted-foreground sm:inline">
-            {UNIDADES[unidadMedida].por}
-          </span>
-        </div>
-        <MensajeCampo error={error} />
-      </td>
-      <td className="py-3 pr-2 text-right tabular-nums">
-        {queda === null ? (
-          '—'
-        ) : (
-          <span className={enNegativo ? 'font-medium text-destructive' : 'font-medium'}>
-            {formatearCantidad(queda, unidadMedida)}
-          </span>
-        )}
-        {sinCambios && !error && (
-          <span className="block text-xs text-muted-foreground">Sin cambios</span>
-        )}
-      </td>
-      <td className="py-3 pr-2 text-right">
-        <Button
-          size="icon-xs"
-          variant="ghost"
-          title="Quitar"
-          aria-label={`Quitar ${conVariante(producto)}`}
-          onClick={onQuitar}
-        >
-          <X aria-hidden />
-        </Button>
-      </td>
-    </tr>
-  )
-}
 
 function Ajuste({
   sucursal,
@@ -255,7 +170,7 @@ function Ajuste({
               </thead>
               <tbody>
                 {filas.map(({ linea, ajuste, error }) => (
-                  <Fila
+                  <FilaCantidad
                     key={linea.producto.id}
                     linea={linea}
                     ajuste={ajuste}

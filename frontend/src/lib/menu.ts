@@ -85,10 +85,9 @@ export const MENU: SeccionMenu[] = [
         titulo: 'Transferencias',
         ruta: '/stock/transferencias',
         icono: ArrowLeftRight,
-        permisos: ['stock.transferir'],
+        permisos: ['stock.ver', 'stock.transferir'],
         funcion: 'TRANSFERENCIAS',
         descripcionFuncion: 'las transferencias entre sucursales',
-        proximamente: true,
       },
       {
         titulo: 'Reportes de inventario',
