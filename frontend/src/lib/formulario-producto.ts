@@ -1,0 +1,90 @@
+import { z } from 'zod'
+import { leerImporte } from '@/lib/importes'
+import { ALICUOTAS_IVA, CODIGOS_UNIDAD, type ProductoEditable } from '@/lib/productos'
+
+// El formulario del alta y de la edición: los mismos datos y las mismas validaciones.
+
+const IMPORTE_INVALIDO = 'Ingresá un importe desde 0, por ejemplo 1500 o 1500,50'
+const esImporte = (texto: string) => leerImporte(texto) !== null
+
+// Los importes se editan como texto, para aceptar la coma decimal.
+export const productoSchema = z.object({
+  nombre: z
+    .string()
+    .trim()
+    .min(1, 'Ingresá el nombre del producto')
+    .max(150, 'El nombre no puede superar los 150 caracteres'),
+  unidadMedida: z.enum(CODIGOS_UNIDAD),
+  precioVenta: z
+    .string()
+    .trim()
+    .min(1, 'Ingresá el precio de venta')
+    .refine((texto) => !texto || esImporte(texto), IMPORTE_INVALIDO),
+  sku: z.string().trim().max(50, 'El SKU no puede superar los 50 caracteres'),
+  codigoBarras: z
+    .string()
+    .trim()
+    .max(50, 'El código de barras no puede superar los 50 caracteres')
+    .regex(/^\S*$/, 'El código de barras no puede tener espacios'),
+  descripcion: z.string().trim().max(1000, 'La descripción no puede superar los 1000 caracteres'),
+  // "" = sin categoría.
+  categoriaId: z.string(),
+  precioCosto: z
+    .string()
+    .trim()
+    .refine((texto) => !texto || esImporte(texto), IMPORTE_INVALIDO),
+  // "" = sin indicar.
+  alicuotaIva: z.enum(['', ...ALICUOTAS_IVA]),
+})
+
+export type ProductoForm = z.infer<typeof productoSchema>
+
+export const PRODUCTO_VACIO: ProductoForm = {
+  nombre: '',
+  unidadMedida: 'UNIDAD',
+  precioVenta: '',
+  sku: '',
+  codigoBarras: '',
+  descripcion: '',
+  categoriaId: '',
+  precioCosto: '',
+  alicuotaIva: '21',
+}
+
+export const aAlicuota = (valor: string | number | null) =>
+  ALICUOTAS_IVA.find((alicuota) => valor !== null && Number(alicuota) === Number(valor)) ?? ''
+
+// Los que son iguales en los dos pedidos.
+export const aDatos = ({
+  nombre,
+  unidadMedida,
+  precioVenta,
+  sku,
+  descripcion,
+  categoriaId,
+  alicuotaIva,
+}: ProductoForm) => ({
+  nombre,
+  unidadMedida,
+  precioVenta: leerImporte(precioVenta) ?? 0,
+  sku,
+  descripcion,
+  categoriaId,
+  alicuotaIva: alicuotaIva ? Number(alicuotaIva) : null,
+})
+
+// Para editar uno que ya está guardado: "1500" o "1500,50". Sin cargar, vacío.
+export const aTextoImporte = (importe: string | null | undefined) =>
+  importe ? Number(importe).toFixed(2).replace(/\.00$/, '').replace('.', ',') : ''
+
+export const aFormulario = (producto: ProductoEditable): ProductoForm => ({
+  nombre: producto.nombre,
+  unidadMedida: producto.unidadMedida,
+  precioVenta: aTextoImporte(producto.precioVenta),
+  sku: producto.sku,
+  codigoBarras: producto.codigosBarras[0] ?? '',
+  descripcion: producto.descripcion ?? '',
+  categoriaId: producto.categoria?.id ?? '',
+  precioCosto: aTextoImporte(producto.precioCosto),
+  alicuotaIva: aAlicuota(producto.alicuotaIva),
+})

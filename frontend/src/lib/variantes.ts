@@ -35,7 +35,7 @@ export type NuevasVariantes = {
 
 export type ErroresVariantes = {
   general?: string
-  // Por combinación y campo.
+  // Por combinación (en la edición, por id) y campo.
   filas: Record<string, Partial<Record<CampoVariante, string>>>
 }
 
@@ -111,19 +111,24 @@ function errorGeneral(variantes: Variantes) {
   if (!elegidasDe(variantes).length) return 'Elegí al menos una variante'
 }
 
+// null = está bien.
+export function erroresDeFila({ precioVenta, codigoBarras }: Record<CampoVariante, string>) {
+  const errores: ErroresVariantes['filas'][string] = {}
+  if (precioVenta.trim() && leerImporte(precioVenta) === null) {
+    errores.precioVenta = 'Ingresá un importe desde 0'
+  }
+  if (/\s/.test(codigoBarras.trim())) errores.codigoBarras = 'No puede tener espacios'
+  return Object.keys(errores).length ? errores : null
+}
+
 // null = están bien. Que un SKU o un código esté en uso lo controla el backend.
 export function erroresDe(variantes: Variantes): ErroresVariantes | null {
   const general = errorGeneral(variantes)
   if (general) return { ...SIN_ERRORES, general }
   const filas: ErroresVariantes['filas'] = {}
   for (const valores of elegidasDe(variantes)) {
-    const { precioVenta, codigoBarras } = datosDe(variantes, valores)
-    const errores: ErroresVariantes['filas'][string] = {}
-    if (precioVenta.trim() && leerImporte(precioVenta) === null) {
-      errores.precioVenta = 'Ingresá un importe desde 0'
-    }
-    if (/\s/.test(codigoBarras.trim())) errores.codigoBarras = 'No puede tener espacios'
-    if (Object.keys(errores).length) filas[nombreVariante(valores)] = errores
+    const errores = erroresDeFila(datosDe(variantes, valores))
+    if (errores) filas[nombreVariante(valores)] = errores
   }
   return Object.keys(filas).length ? { filas } : null
 }

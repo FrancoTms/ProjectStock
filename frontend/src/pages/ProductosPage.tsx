@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, Plus } from 'lucide-react'
+import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, Pencil, Plus } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
 import { Link, useLocation, useSearchParams } from 'react-router-dom'
 import { Buscador, FiltroCategoria, Paginas } from '@/components/Listado'
@@ -11,6 +11,7 @@ import { mensajeDeError, usePermisos } from '@/lib/permisos'
 import { useFormato } from '@/lib/preferencias'
 import {
   aDireccion,
+  type EstadoListado,
   type FiltrosProductos,
   formatearCantidad,
   leerFiltros,
@@ -19,6 +20,7 @@ import {
   useProductos,
 } from '@/lib/productos'
 import { useSucursalActiva } from '@/lib/sucursales'
+import { Aviso } from '@/pages/PerfilPage'
 
 const SIN_FILTROS = { buscar: '', categoria: '', estado: 'activos', stock: '', pagina: 1 } as const
 
@@ -119,8 +121,17 @@ function Cantidad({ stock, unidad }: { stock: string | null; unidad: UnidadMedid
 const Estado = ({ activo }: { activo: boolean }) =>
   activo ? 'Activo' : <span className="text-muted-foreground">Inactivo</span>
 
-function Fila({ producto, verStock }: { producto: ProductoListado; verStock: boolean }) {
+function Fila({
+  producto,
+  verStock,
+  puedeEditar,
+}: {
+  producto: ProductoListado
+  verStock: boolean
+  puedeEditar: boolean
+}) {
   const formato = useFormato()
+  const { search } = useLocation()
   const { precio, variantes, unidadMedida } = producto
   // null = no la tocó: se abre sola si los filtros encontraron una variante.
   const [elegida, setElegida] = useState<boolean | null>(null)
@@ -176,6 +187,19 @@ function Fila({ producto, verStock }: { producto: ProductoListado; verStock: boo
         <td className="hidden py-3 sm:table-cell">
           <Estado activo={producto.activo} />
         </td>
+        {puedeEditar && (
+          <td className="py-3 pl-2 text-right">
+            <Button size="icon-xs" variant="ghost" title="Editar" asChild>
+              <Link
+                to={`/productos/${producto.id}/editar`}
+                state={{ listado: search }}
+                aria-label={`Editar ${producto.nombre}`}
+              >
+                <Pencil aria-hidden />
+              </Link>
+            </Button>
+          </td>
+        )}
       </tr>
       {abierta &&
         variantes.map((variante) => (
@@ -204,6 +228,7 @@ function Fila({ producto, verStock }: { producto: ProductoListado; verStock: boo
             <td className="hidden py-2 sm:table-cell">
               <Estado activo={variante.activo} />
             </td>
+            {puedeEditar && <td />}
           </tr>
         ))}
     </>
@@ -225,7 +250,8 @@ function BotonNuevo() {
 export function ProductosPage() {
   const permisos = usePermisos()
   const verStock = permisos.puede('stock.ver')
-  const puedeCrear = permisos.puede('productos.editar')
+  const puedeEditar = permisos.puede('productos.editar')
+  const { guardado } = (useLocation().state as EstadoListado) ?? {}
   const [params, setParams] = useSearchParams()
   const filtros = leerFiltros(params, verStock)
   const productos = useProductos(filtros, permisos.isSuccess)
@@ -240,9 +266,10 @@ export function ProductosPage() {
     <div className="mx-auto grid max-w-5xl gap-6 p-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-xl font-medium">Productos</h1>
-        {puedeCrear && lista?.hayProductos !== false && <BotonNuevo />}
+        {puedeEditar && lista?.hayProductos !== false && <BotonNuevo />}
       </div>
 
+      {guardado && <Aviso>{`Guardamos los cambios de ${guardado}.`}</Aviso>}
       {productos.isPending && <p>Cargando…</p>}
       {productos.isError && (
         <p role="alert" className="text-destructive">
@@ -258,12 +285,12 @@ export function ProductosPage() {
             <div className="grid gap-1">
               <p className="font-medium">Todavía no hay productos cargados</p>
               <p className="text-muted-foreground">
-                {puedeCrear
+                {puedeEditar
                   ? 'Cargá el primero para empezar a controlar su stock.'
                   : 'Pedile a un administrador que cargue el primero.'}
               </p>
             </div>
-            {puedeCrear && <BotonNuevo />}
+            {puedeEditar && <BotonNuevo />}
           </CardContent>
         </Card>
       )}
@@ -323,6 +350,11 @@ export function ProductosPage() {
                         </ColumnaOrdenable>
                       )}
                       <th className="hidden py-2 font-normal sm:table-cell">Estado</th>
+                      {puedeEditar && (
+                        <th>
+                          <span className="sr-only">Editar</span>
+                        </th>
+                      )}
                     </tr>
                   </thead>
                   <tbody>
@@ -332,6 +364,7 @@ export function ProductosPage() {
                         key={`${producto.id} ${filtros.stock} ${filtros.buscar}`}
                         producto={producto}
                         verStock={verStock}
+                        puedeEditar={puedeEditar}
                       />
                     ))}
                   </tbody>

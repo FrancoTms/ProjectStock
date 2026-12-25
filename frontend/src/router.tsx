@@ -10,6 +10,7 @@ import { CambiarPasswordInicialPage } from '@/pages/CambiarPasswordInicialPage'
 import { CargaInicialPage } from '@/pages/CargaInicialPage'
 import { CategoriasPage } from '@/pages/CategoriasPage'
 import { CrearEmpresaPage } from '@/pages/CrearEmpresaPage'
+import { EditarProductoPage } from '@/pages/EditarProductoPage'
 import { EmpresaPage } from '@/pages/EmpresaPage'
 import { InicioPage } from '@/pages/InicioPage'
 import { InventarioPage } from '@/pages/InventarioPage'
@@ -90,6 +91,14 @@ export const router = createBrowserRouter([
             element: (
               <RutaConPermiso permisos={['productos.ver', 'productos.editar']}>
                 <NuevoProductoPage />
+              </RutaConPermiso>
+            ),
+          },
+          {
+            path: '/productos/:id/editar',
+            element: (
+              <RutaConPermiso permisos={['productos.ver', 'productos.editar']}>
+                <EditarProductoPage />
               </RutaConPermiso>
             ),
           },
