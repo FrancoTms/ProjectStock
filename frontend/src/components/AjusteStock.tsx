@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { isAxiosError } from 'axios'
 import { useId, useState } from 'react'
 import { MensajeCampo } from '@/components/AvisosFormulario'
+import { ElegirPresentacion } from '@/components/ElegirPresentacion'
 import type { ProductoElegido } from '@/components/LimitesStock'
 import { MotivoAjuste } from '@/components/MotivoAjuste'
 import { Button } from '@/components/ui/button'
@@ -11,7 +12,8 @@ import { calcularAjuste, CODIGOS_OPERACION, type Operacion, OPERACIONES } from '
 import { api } from '@/lib/api'
 import { useEmpresaActual } from '@/lib/empresa'
 import { mensajeDeError } from '@/lib/permisos'
-import { formatearCantidad, UNIDADES } from '@/lib/productos'
+import { aBulto, presentacionCambiada, usePresentaciones } from '@/lib/presentaciones'
+import { formatearCantidad } from '@/lib/productos'
 import { conVariante, type MotivoDeAjuste } from '@/lib/stock'
 
 // Corrige el stock de un producto en una sucursal, con su motivo (HU-02-25).
@@ -34,17 +36,22 @@ export function AjusteStock({
   const { data: empresa } = useEmpresaActual()
   const [operacion, setOperacion] = useState<Operacion>('SUMAR')
   const [texto, setTexto] = useState('')
+  const { data: presentaciones = [] } = usePresentaciones(producto.id)
+  // null = en la unidad del producto.
+  const [presentacionId, setPresentacionId] = useState<string | null>(null)
+  const presentacion = presentaciones.find((p) => p.id === presentacionId) ?? null
   const [motivo, setMotivo] = useState<MotivoDeAjuste | ''>('')
   const [observacion, setObservacion] = useState('')
   const [errores, setErrores] = useState<{ cantidad?: string; motivo?: string }>({})
   const { unidadMedida } = producto
   const actual = Number(stock)
 
-  const { cantidad, queda, error, enNegativo } = calcularAjuste(
+  const { escrita, cantidad, queda, error, enNegativo } = calcularAjuste(
     operacion,
     texto,
     actual,
     unidadMedida,
+    presentacion,
   )
   const seRechaza = enNegativo && empresa?.stockNegativo === 'NO_PERMITIR'
 
@@ -55,7 +62,8 @@ export function AjusteStock({
           sucursalId: sucursal.id,
           productoId: producto.id,
           operacion,
-          cantidad,
+          cantidad: escrita,
+          bulto: aBulto(presentacion),
           // Si ya no es el que se ve, el backend lo rechaza y se vuelve a confirmar.
           stockActual: actual,
           motivo,
@@ -70,6 +78,12 @@ export function AjusteStock({
     onError: async (error) => {
       if (!isAxiosError<{ codigo?: string }>(error)) return
       const codigo = error.response?.data?.codigo
+      // Con otra equivalencia, lo que se escribió sería otra cantidad.
+      if (presentacionCambiada(error)) {
+        setTexto('')
+        setPresentacionId(null)
+        await queryClient.invalidateQueries({ queryKey: ['stock'] })
+      }
       if (codigo === 'STOCK_CAMBIO') {
         await queryClient.invalidateQueries({ queryKey: ['stock'] })
       }
@@ -122,24 +136,37 @@ export function AjusteStock({
         ))}
       </fieldset>
       <div className="flex flex-wrap gap-3">
-        <div className="grid w-52 content-start gap-1">
+        <div className={`grid content-start gap-1 ${presentaciones.length ? 'w-64' : 'w-52'}`}>
           <Label htmlFor={`${id}-cantidad`}>
-            {OPERACIONES[operacion].campo} ({UNIDADES[unidadMedida].por})
+            {OPERACIONES[operacion].campo}
           </Label>
-          <Input
-            id={`${id}-cantidad`}
-            inputMode="decimal"
-            autoComplete="off"
-            // Al abrirlo se escribe directo.
-            autoFocus
-            aria-invalid={!!errores.cantidad || seRechaza}
-            aria-describedby={`${id}-resultado`}
-            value={texto}
-            onChange={(e) => {
-              setTexto(e.target.value)
-              cambiar()
-            }}
-          />
+          <div className="flex items-center gap-2 text-sm">
+            <Input
+              id={`${id}-cantidad`}
+              className="min-w-16"
+              inputMode="decimal"
+              autoComplete="off"
+              // Al abrirlo se escribe directo.
+              autoFocus
+              aria-invalid={!!errores.cantidad || seRechaza}
+              aria-describedby={`${id}-resultado`}
+              value={texto}
+              onChange={(e) => {
+                setTexto(e.target.value)
+                cambiar()
+              }}
+            />
+            <ElegirPresentacion
+              presentaciones={presentaciones}
+              elegida={presentacion}
+              unidad={unidadMedida}
+              de={conVariante(producto)}
+              onElegir={(elegida) => {
+                setPresentacionId(elegida?.id ?? null)
+                cambiar()
+              }}
+            />
+          </div>
           <MensajeCampo error={errores.cantidad} />
         </div>
         <MotivoAjuste
@@ -159,6 +186,9 @@ export function AjusteStock({
       </div>
       <div id={`${id}-resultado`} role="status" className="text-sm">
         <p>
+          {presentacion && cantidad !== null && !error && (
+            <>Son {formatearCantidad(cantidad, unidadMedida)}. </>
+          )}
           Hay {formatearCantidad(actual, unidadMedida)}
           {queda !== null && (
             <>

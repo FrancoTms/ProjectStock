@@ -5,6 +5,7 @@ import { Link, useLocation, useParams } from 'react-router-dom'
 import { AjusteStock } from '@/components/AjusteStock'
 import { CeldasStock } from '@/components/CeldasStock'
 import { ImagenProducto } from '@/components/ImagenProducto'
+import { Presentaciones } from '@/components/Presentaciones'
 import { QueMovimiento } from '@/components/QueMovimiento'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -524,6 +525,7 @@ function Detalle({ producto }: { producto: ProductoDetallado }) {
         <Precios producto={producto} />
       </div>
       {variantes.length > 0 && <Variantes variantes={variantes} />}
+      <Presentaciones producto={producto} />
       {stock && (
         <>
           <Stock producto={producto} stock={stock} />

@@ -14,11 +14,11 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { calcularAjuste } from '@/lib/ajustes'
 import { api } from '@/lib/api'
-import { type Linea, sumarUno, useEscaneo } from '@/lib/escaneo'
+import { type Linea, loEscaneado, sumarProducto, useEscaneo } from '@/lib/escaneo'
 import { useProductosParaMerma } from '@/lib/mermas'
 import { usePermisos } from '@/lib/permisos'
 import { formatearCantidad } from '@/lib/productos'
-import { conVariante, type MermaAMano, MERMAS_A_MANO } from '@/lib/stock'
+import { type MermaAMano, MERMAS_A_MANO } from '@/lib/stock'
 import { type SucursalPropia, useSucursalParaOperar } from '@/lib/sucursales'
 
 // El mismo que el backend (mermas.dto.ts).
@@ -120,14 +120,14 @@ function Registro({
           deshabilitado={registrar.isPending}
           onAgregar={(producto) => {
             cambiar()
-            onLineas((antes) => sumarUno(antes, producto))
+            onLineas((antes) => sumarProducto(antes, producto))
           }}
         />
         <p role="status" className="text-sm text-muted-foreground">
           {guardados
             ? `Registramos la merma de ${guardados === 1 ? '1 producto' : `${guardados} productos`} y la descontamos del stock.`
             : lineaDelUltimo
-              ? `Último escaneado: ${conVariante(lineaDelUltimo.producto)}, van ${lineaDelUltimo.texto || '0'}.`
+              ? `Último escaneado: ${loEscaneado(ultimo ?? lineaDelUltimo.producto)}, van ${lineaDelUltimo.texto || '0'}.`
               : 'Cada vez que agregás un producto suma 1. También podés escribir la cantidad.'}
         </p>
         {lineas.length > 0 && (

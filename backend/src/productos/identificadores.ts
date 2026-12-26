@@ -1,5 +1,6 @@
 import { ConflictException } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client.js';
+import { nombrePresentacion } from './presentaciones.js';
 import { clave, conVariante } from './variantes.js';
 
 // El SKU y el código de barras, que no se repiten en la empresa. Todo esto va dentro
@@ -126,6 +127,43 @@ export async function exigirCodigosLibres(
     'CODIGO_BARRAS_REPETIDO',
     `El código de barras ${otro.codigo} ya lo usa "${conVariante(otro.producto)}" (SKU ${otro.producto.sku})`,
     codigos.find((c) => clave(c.valor) === clave(otro.codigo)) ?? codigos[0],
+  );
+}
+
+// Dentro de un mismo producto, con sus variantes, un código tampoco se repite: ni en otra
+// presentación (HU-02-09) ni en el producto suelto, aunque esté inactivo.
+export async function exigirCodigosSinUsarEn(
+  tx: Prisma.TransactionClient,
+  codigos: Identificador[],
+  // El producto que agrupa o el simple.
+  productoId: string,
+  // En la edición: los demás códigos se controlan con lo que se está guardando.
+  { soloPresentaciones = false } = {},
+) {
+  if (!codigos.length) return;
+  const otro = await tx.codigoBarras.findFirst({
+    where: {
+      codigo: { in: codigos.map((c) => c.valor) },
+      producto: { OR: [{ id: productoId }, { productoPadreId: productoId }] },
+      ...(soloPresentaciones && { presentacionId: { not: null } }),
+    },
+    select: {
+      codigo: true,
+      producto: {
+        select: { nombre: true, variante: true, unidadMedida: true },
+      },
+      presentacion: { select: { nombre: true, unidades: true } },
+    },
+  });
+  if (!otro) return;
+  const { codigo, producto, presentacion } = otro;
+  throw repetido(
+    'CODIGO_BARRAS_REPETIDO',
+    `El código de barras ${codigo} ya lo usa "${conVariante(producto)}"` +
+      (presentacion
+        ? ` en ${nombrePresentacion(presentacion, producto.unidadMedida)}`
+        : ''),
+    codigos.find((c) => clave(c.valor) === clave(codigo)) ?? codigos[0],
   );
 }
 

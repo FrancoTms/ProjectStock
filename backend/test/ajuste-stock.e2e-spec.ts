@@ -506,6 +506,8 @@ describe('Ajuste manual de stock (e2e)', () => {
         variante: null,
         unidadMedida: 'UNIDAD',
         cantidad: '3',
+        unidades: '1',
+        presentacion: null,
       });
       const norte = await crearSucursal('Norte');
       const enNorte = await escanear('7790895000997', dueno, norte);

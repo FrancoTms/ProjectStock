@@ -420,10 +420,21 @@ Table valores_variante {
   }
 }
 
+Table presentaciones {
+  id varchar [pk]
+  negocio_id varchar [not null]
+  producto_id varchar [not null, ref: > productos.id, note: 'FK compuesta con negocio_id. Con variantes, es de cada una']
+  nombre varchar(50) [not null, note: 'Caja, Pack, Bolsa…']
+  unidades decimal(12,3) [not null, note: 'cuánto trae, en la unidad de medida del producto']
+  creado_en datetime
+  Note: 'Los bultos en los que se compra un producto (HU-02-09). El stock se guarda siempre en la unidad de medida'
+}
+
 Table codigos_barras {
   producto_id varchar [not null, ref: > productos.id, note: 'FK compuesta con negocio_id']
   codigo varchar(50) [not null]
   negocio_id varchar [not null]
+  presentacion_id varchar [ref: - presentaciones.id, note: 'null = es del producto suelto; si no, el del bulto (HU-02-09)']
   creado_en datetime
   indexes {
     (producto_id, codigo) [pk]
@@ -488,6 +499,8 @@ Table movimientos_stock {
   tipo tipo_movimiento [not null]
   cantidad decimal(12,3) [not null, note: '+ entra / - sale']
   stock_resultante decimal(12,3) [not null, note: 'lo que quedó en esa sucursal']
+  bultos int [note: 'cuántos se cargaron, si fue por bulto (HU-02-09); cantidad ya está en unidades']
+  presentacion varchar(80) [note: 'cómo era en ese momento: Caja x 12. No cambia si cambia la equivalencia']
   motivo motivo_movimiento [note: 'solo en los que se cargan a mano; en una merma, su tipo']
   observacion varchar(300) [note: 'en una anulación, por qué se anuló']
   costo_unitario decimal(12,2) [note: 'el costo del momento, solo en las mermas; null = no tenía']

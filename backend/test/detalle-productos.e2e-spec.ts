@@ -286,6 +286,8 @@ describe('Detalle de producto (e2e)', () => {
           tipo: 'AJUSTE',
           cantidad: '-2',
           stockResultante: '3',
+          bultos: null,
+          presentacion: null,
           motivo: 'OTRO',
           observacion: null,
           transferenciaId: null,

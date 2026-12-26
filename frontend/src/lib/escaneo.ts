@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { api } from '@/lib/api'
 import { mensajeDeError } from '@/lib/permisos'
 import { aTextoCantidad, leerCantidad } from '@/lib/productos'
-import type { ProductoEnStock } from '@/lib/stock'
+import { conVariante, type ProductoEnStock } from '@/lib/stock'
 
 // Búsqueda con lector de códigos de barras (HU-02-20). El lector escribe como un
 // teclado y termina con Enter.
@@ -26,22 +26,32 @@ export const buscarPorCodigo = async (codigo: string) =>
 export type ProductoEscaneado = Pick<
   ProductoEnStock,
   'id' | 'sku' | 'nombre' | 'variante' | 'unidadMedida' | 'cantidad'
->
+> & {
+  // Lo que suma: 1 o, con el código de un bulto, lo que trae (HU-02-09). Solo al escanearlo.
+  unidades?: string
+  // "Caja x 12". null = es el código del producto suelto.
+  presentacion?: string | null
+}
+
+// "Gaseosa" o, si se escaneó el bulto, "Gaseosa, Caja x 12".
+export const loEscaneado = (producto: ProductoEscaneado) =>
+  [conVariante(producto), producto.presentacion].filter(Boolean).join(', ')
 
 // Un producto de la lista, con la cantidad como se escribe.
 export type Linea = { producto: ProductoEscaneado; texto: string }
 
 export type Rechazado = { codigo: string; mensaje: string; noExiste: boolean }
 
-// El primero de la lista es el último que se agregó. Si ya estaba, suma 1.
-export function sumarUno(lineas: Linea[], producto: ProductoEscaneado): Linea[] {
+// El primero de la lista es el último que se agregó. Si ya estaba, se suma.
+export function sumarProducto(lineas: Linea[], producto: ProductoEscaneado): Linea[] {
+  const suma = Number(producto.unidades ?? 1)
   if (!lineas.some((l) => l.producto.id === producto.id)) {
-    return [{ producto, texto: '1' }, ...lineas]
+    return [{ producto, texto: aTextoCantidad(String(suma)) }, ...lineas]
   }
   return lineas.map((linea) => {
     if (linea.producto.id !== producto.id) return linea
-    const cantidad = (leerCantidad(linea.texto) ?? 0) + 1
-    // Sin los errores de redondeo de 0,1 + 1. El stock también se actualiza.
+    const cantidad = (leerCantidad(linea.texto) ?? 0) + suma
+    // Sin los errores de redondeo de 0,1 + 0,2. El stock también se actualiza.
     return { producto, texto: aTextoCantidad(cantidad.toFixed(3)) }
   })
 }
@@ -92,5 +102,5 @@ export const useEscaneo = (
   useCodigos(
     async (codigo) =>
       (await api.get<ProductoEscaneado>(ruta, { params: { codigo, sucursalId } })).data,
-    (producto) => onLineas((antes) => sumarUno(antes, producto)),
+    (producto) => onLineas((antes) => sumarProducto(antes, producto)),
   )

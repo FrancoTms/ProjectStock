@@ -139,7 +139,12 @@ function Cerrar({
   )
 }
 
-type Escaneado = { producto: ProductoAContar; agregado: boolean }
+type Escaneado = {
+  producto: ProductoAContar
+  agregado: boolean
+  // "Caja x 12", si se escaneó el bulto (HU-02-09).
+  presentacion: string | null
+}
 
 function Contar({
   recuentoId,
@@ -172,7 +177,8 @@ function Contar({
       <p role="status" className="text-sm text-muted-foreground">
         {ultimo ? (
           <>
-            Último escaneado: {conVariante(ultimo.producto)}, van{' '}
+            Último escaneado: {conVariante(ultimo.producto)}
+            {ultimo.presentacion && `, ${ultimo.presentacion}`}, van{' '}
             {formatearCantidad(ultimo.producto.contado ?? 0, ultimo.producto.unidadMedida)}.
             {ultimo.agregado && ' No estaba en la lista: lo agregamos.'}{' '}
             <button

@@ -4,6 +4,7 @@ import {
   Get,
   HttpCode,
   Param,
+  ParseUUIDPipe,
   Post,
   Put,
   Query,
@@ -177,6 +178,16 @@ export class StockController {
     @Body() dto: AjustarStockDto,
   ) {
     return this.ajustes.ajustar(negocioId, sesion.usuario.id, dto);
+  }
+
+  @RequierePermiso('stock.ajustar')
+  @Get('presentaciones/:productoId')
+  presentaciones(
+    @EmpresaActual() negocioId: string,
+    @Param('productoId', new ParseUUIDPipe({ errorHttpStatusCode: 404 }))
+    productoId: string,
+  ) {
+    return this.ajustes.presentaciones(negocioId, productoId);
   }
 
   // El producto que se escaneó, con lo que hay en esa sucursal (HU-02-20).

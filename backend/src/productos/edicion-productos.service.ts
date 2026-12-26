@@ -23,6 +23,7 @@ import type {
 import {
   exigirCodigosDistintos,
   exigirCodigosLibres,
+  exigirCodigosSinUsarEn,
   exigirSkusDistintos,
   exigirSkusLibres,
   identificadoresCodigo,
@@ -36,7 +37,9 @@ import { registrarPrecios } from './registrar-precios.js';
 import { errorDeCantidad } from './unidades.js';
 import { clave, conVariante, generarSkuVariante } from './variantes.js';
 
+// Los de las presentaciones se cambian aparte (HU-02-09).
 const CODIGOS = {
+  where: { presentacionId: null },
   orderBy: [{ creadoEn: 'asc' }, { codigo: 'asc' }],
   select: { codigo: true },
 } satisfies Prisma.Producto$codigosBarrasArgs;
@@ -226,6 +229,9 @@ export class EdicionProductosService {
       // Pasarse uno entre variantes tampoco es sumarlo.
       const tenia = [antes, ...antes.variantes].flatMap(codigosDe);
       exigirVerificadores(nuevos.filter(({ valor }) => !tenia.includes(valor)));
+      await exigirCodigosSinUsarEn(tx, nuevos, id, {
+        soloPresentaciones: true,
+      });
       await exigirCodigosLibres(tx, nuevos, propios);
 
       const sku =
@@ -475,6 +481,15 @@ export class EdicionProductosService {
       throw conflicto(
         'UNIDAD_CON_MOVIMIENTOS',
         'El producto ya tiene movimientos de stock: la unidad de medida no se puede cambiar',
+      );
+    }
+    const presentaciones = await tx.presentacion.count({
+      where: { productoId: { in: productoIds } },
+    });
+    if (presentaciones) {
+      throw conflicto(
+        'UNIDAD_CON_PRESENTACIONES',
+        'Las presentaciones del producto están en esa unidad de medida: para cambiarla, quitalas antes desde su detalle',
       );
     }
     const noEntra = limites

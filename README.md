@@ -123,7 +123,7 @@ El catálogo y los precios son de la empresa; las cantidades, de cada sucursal (
 - Un producto o una variante puede tener varios códigos de barras (hasta 20): van siempre como lista, en `codigosBarras`. Al editar, la lista que llega reemplaza a la que había
 - Un código de 8, 12 o 13 números se toma como EAN-8, UPC o EAN-13 y su dígito verificador tiene que estar bien; cualquier otro es interno y vale como está. La cuenta está en `backend/src/productos/codigos-barras.ts` y en `frontend/src/lib/codigos-barras.ts`: si cambia una, cambiá la otra. Al editar se controlan solo los que se suman
 - Un lector de códigos escribe como un teclado y termina con Enter (HU-02-20). Para encontrar lo que se escaneó está `buscarPorCodigo()` (`backend/src/productos/por-codigo.ts`): busca el código de barras exacto y, si nadie lo tiene, el SKU. Puede devolver uno inactivo o que agrupa variantes. Si no hay ninguno, responde un 404 `CODIGO_SIN_PRODUCTO` y la pantalla ofrece crearlo en `/productos/nuevo?codigo=…`
-- Donde se arme una lista escaneando, usá `useEscaneo()` (`frontend/src/lib/escaneo.ts`) con `<Escaner>`: agrega el producto con lo que hay en la sucursal y, si ya estaba, suma 1. Cada fila es una `<FilaCantidad>`. Los ejemplos son `AjusteVariosPage` y `NuevaTransferenciaPage`. Si cada código se guarda al escanearlo, como en los recuentos, usá `useCodigos()`
+- Donde se arme una lista escaneando, usá `useEscaneo()` (`frontend/src/lib/escaneo.ts`) con `<Escaner>`: agrega el producto con lo que hay en la sucursal y, si ya estaba, suma 1 o, con el código de un bulto, lo que trae. Cada fila es una `<FilaCantidad>`. Los ejemplos son `AjusteVariosPage` y `NuevaTransferenciaPage`. Si cada código se guarda al escanearlo, como en los recuentos, usá `useCodigos()`
 - Los campos del alta y de la edición son los mismos: el formulario está en `frontend/src/components/CamposProducto.tsx`, y las validaciones, en `DatosProductoDto` y `frontend/src/lib/formulario-producto.ts`
 - Con movimientos, la unidad de medida ya no se puede cambiar
 - La unidad de medida define qué cantidades se aceptan: por unidad, enteras; las demás, hasta 3 decimales. En el backend controlalas con `errorDeCantidad()` (`backend/src/productos/unidades.ts`), y en el frontend mostralas con `formatearCantidad()` (`lib/productos.ts`)
@@ -169,6 +169,7 @@ Desde Productos → Exportar, en .xlsx o .csv (HU-02-16). `GET /productos/export
 - Lleva las columnas de la plantilla de importación (`importacion/columnas.ts`): sin cambios, volver a subir el archivo no modifica nada. Si sumás una columna ahí, TypeScript pide también su valor en la exportación
 - El stock va en una columna por cada sucursal en la que trabaja el usuario, aunque arriba haya una elegida, y solo con `stock.ver`. No se llama "Stock inicial" para que al volver a importarlo no se cargue: la importación avisa que esas columnas son solo de consulta. El costo va solo con `costos.ver`
 - De un producto con variantes va una fila por cada una. La importación las rechaza, porque se editan desde Productos
+- No lleva las presentaciones ni sus códigos de barras: la importación tampoco los carga
 - Hasta 20.000 filas
 - Para otro .csv está `crearCsv()` (`backend/src/archivos/csv.ts`), con las mismas columnas que `crearExcel()`. A un texto que Excel tomaría como fórmula le pone una tabulación adelante
 
@@ -209,6 +210,16 @@ Talles, colores u otras (HU-02-17). Son opcionales y dependen de la función `PR
 - Mostrala con su nombre y sus valores: `nombre` + `variante` ("Remera (M / Rojo)")
 - La variante repite el nombre, la unidad, el costo y el IVA del producto que la agrupa: al editarlo ahí se actualizan en la misma transacción. El precio, solo en las que tienen `precioPropio` en `false`. Desactivar el producto desactiva también sus variantes
 - Se editan desde el producto que las agrupa: el precio, el SKU y el código de barras de cada una. Todavía no se pueden sumar ni quitar variantes después del alta
+
+## Presentaciones de producto
+Los bultos en los que se compra un producto, como "Caja x 12" (HU-02-09). Sirven para ingresar por bulto y vender por unidad:
+- El stock y los movimientos van siempre en la unidad de medida del producto. La presentación (tabla `presentaciones`) solo dice cuánto trae cada bulto
+- Son de cada producto simple o de cada variante, nunca del que agrupa variantes. Se cargan desde el detalle (`<Presentaciones>`, `PresentacionesService`), con `productos.editar`. Agregarlas y editarlas depende de la función `PRODUCTOS_AVANZADOS` del plan; quitarlas y usar las que ya están, no
+- Para que una operación acepte bultos, sumá `bulto` (`BultoOpcional`) a su DTO y convertí con `aUnidades()` (`backend/src/stock/bultos.ts`) dentro de la transacción. La `cantidad` del pedido es entonces la de bultos, siempre entera. En la pantalla, `<ElegirPresentacion>`. Los ejemplos son el ajuste y la carga inicial; cuando existan las compras, falta hacer lo mismo
+- El pedido lleva lo que traía el bulto al elegirlo: si cambió mientras tanto, se rechaza con un 409 `PRESENTACION_CAMBIO` y no se guarda nada
+- El movimiento guarda las unidades y, aparte, cuántos bultos fueron y cómo era la presentación en ese momento (`bultos` y `presentacion`). Cambiar la equivalencia o quitarla no toca los movimientos anteriores
+- El código de barras del bulto es una fila más de `codigos_barras`, con su `presentacionId`: no se repite con los de los productos. Al escanearlo, `buscarPorCodigo()` devuelve el producto con lo que trae, y se suma eso. Donde leas los códigos propios de un producto, filtrá `presentacionId: null`
+- Con presentaciones, la unidad de medida no se puede cambiar: su equivalencia quedaría en otra unidad
 
 ## Categorías
 Agrupan los productos en dos niveles como máximo: categoría y subcategoría (HU-02-06):
