@@ -9,6 +9,13 @@ import { leerImporte } from '@/lib/importes'
 import { MAXIMO_MARCA } from '@/lib/marcas'
 import { aTextoMargen, leerMargen, margenDe } from '@/lib/precios'
 import { ALICUOTAS_IVA, CODIGOS_UNIDAD, type ProductoEditable } from '@/lib/productos'
+import {
+  atributoVacio,
+  combinacionesDe,
+  datosDe,
+  nombreVariante,
+  type Variantes,
+} from '@/lib/variantes'
 
 // El formulario del alta y de la edición: los mismos datos y las mismas validaciones.
 
@@ -116,3 +123,38 @@ export const aFormulario = (producto: ProductoEditable): ProductoForm => ({
   ),
   alicuotaIva: aAlicuota(producto.alicuotaIva),
 })
+
+// Para dar de alta uno parecido (HU-02-14): los mismos datos, sin lo que lo identifica.
+export const aDuplicado = (producto: ProductoEditable): ProductoForm => ({
+  ...aFormulario(producto),
+  sku: '',
+  codigosBarras: SIN_CODIGOS,
+})
+
+// Las variantes de un duplicado: las mismas combinaciones y sus precios propios, sin SKU
+// ni códigos de barras. null = producto simple.
+export function aVariantesDuplicadas({
+  conVariantes,
+  atributos,
+  variantes,
+}: ProductoEditable): Variantes | null {
+  if (!conVariantes) return null
+  const copia: Variantes = {
+    atributos: atributos.map((nombre, i) => ({
+      ...atributoVacio(nombre),
+      valores: [...new Set(variantes.map((v) => v.valores[i]))],
+    })),
+    datos: {},
+  }
+  const originales = new Map(variantes.map((v) => [nombreVariante(v.valores), v]))
+  for (const valores of combinacionesDe(copia)) {
+    const original = originales.get(nombreVariante(valores))
+    copia.datos[nombreVariante(valores)] = {
+      ...datosDe(copia, valores),
+      // Las que el original no vende quedan sin marcar.
+      incluida: !!original,
+      precioVenta: original?.precioPropio ? aTextoImporte(original.precioVenta) : '',
+    }
+  }
+  return copia
+}

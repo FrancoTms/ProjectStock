@@ -1,5 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod'
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { isAxiosError } from 'axios'
 import { ArrowLeft } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
@@ -12,24 +13,29 @@ import { PrecioBajoCosto } from '@/components/PrecioBajoCosto'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { api } from '@/lib/api'
+import { nombreCompleto, useCategorias } from '@/lib/categorias'
 import { listaDeCodigos, SIN_CODIGOS } from '@/lib/codigos-barras'
 import {
   aAlicuota,
   aDatos,
+  aDuplicado,
+  aVariantesDuplicadas,
   PRODUCTO_VACIO,
   type ProductoForm,
   productoSchema,
 } from '@/lib/formulario-producto'
 import { leerImporte } from '@/lib/importes'
-import { subirImagen } from '@/lib/imagenes'
-import { mensajeDeError } from '@/lib/permisos'
+import { bajarImagen, subirImagen } from '@/lib/imagenes'
+import { mensajeDeError, usePermisos } from '@/lib/permisos'
 import { useFormato } from '@/lib/preferencias'
 import {
+  buscarProducto,
   campoRechazado,
   formatearCantidad,
   type NuevoProducto,
   precioBajoCosto,
   type ProductoCreado,
+  type ProductoEditable,
   useRutaListado,
 } from '@/lib/productos'
 import {
@@ -55,9 +61,12 @@ const aPedido = (datos: ProductoForm, variantes: Variantes | null): NuevoProduct
 const textoVariantes = ({ variantes: { length } }: ProductoCreado) =>
   length ? `, con ${length} ${length === 1 ? 'variante' : 'variantes'}` : ''
 
+// El producto que se duplica. imagen: null = no tiene o no se pudo traer.
+type Original = { producto: ProductoEditable; imagen: File | null }
+
 // Alta de productos (HU-02-01, HU-02-08, HU-02-11, HU-02-17). Al guardar queda lista para
 // cargar otro.
-export function NuevoProductoPage() {
+function Formulario({ original }: { original?: Original }) {
   const queryClient = useQueryClient()
   const formato = useFormato()
   const listado = useRutaListado()
@@ -66,17 +75,25 @@ export function NuevoProductoPage() {
   const [params, setParams] = useSearchParams()
   const form = useForm<ProductoForm>({
     resolver: zodResolver(productoSchema),
-    defaultValues: {
-      ...PRODUCTO_VACIO,
-      codigosBarras: { lista: [], texto: params.get('codigo')?.trim() ?? '' },
-    },
+    defaultValues: original
+      ? aDuplicado(original.producto)
+      : {
+          ...PRODUCTO_VACIO,
+          codigosBarras: { lista: [], texto: params.get('codigo')?.trim() ?? '' },
+        },
   })
   const { control, handleSubmit, reset, resetField, setError, setFocus } = form
   const [importe, costo] = useWatch({ control, name: ['precioVenta', 'precioCosto'] }).map(
     leerImporte,
   )
   // null = producto simple.
-  const [variantes, setVariantes] = useState<Variantes | null>(null)
+  const { data: mios } = usePermisos()
+  const [variantes, setVariantes] = useState<Variantes | null>(() =>
+    // Si el plan ya no las incluye, no se podrían guardar.
+    original && mios?.plan?.funciones.includes('PRODUCTOS_AVANZADOS')
+      ? aVariantesDuplicadas(original.producto)
+      : null,
+  )
   const [erroresVariantes, setErroresVariantes] = useState<ErroresVariantes>(SIN_ERRORES)
   const cambiarVariantes = (nuevas: Variantes | null) => {
     setVariantes(nuevas)
@@ -85,7 +102,7 @@ export function NuevoProductoPage() {
     if (nuevas) resetField('codigosBarras', { defaultValue: SIN_CODIGOS })
   }
 
-  const [imagen, setImagen] = useState<File | null>(null)
+  const [imagen, setImagen] = useState<File | null>(original?.imagen ?? null)
 
   const crear = useMutation({
     mutationFn: async (datos: NuevoProducto) => {
@@ -117,8 +134,8 @@ export function NuevoProductoPage() {
           datos: {},
         },
       )
-      // El código ya se usó: al recargar no tiene que volver.
-      if (params.has('codigo')) setParams({}, { replace: true, state })
+      // El código o el duplicado ya se usó: al recargar no tiene que volver.
+      if (params.size) setParams({}, { replace: true, state })
       window.scrollTo({ top: 0 })
       // Con el primer producto se completa un paso y la moneda queda fija.
       void queryClient.invalidateQueries({ queryKey: ['empresa'] })
@@ -141,6 +158,7 @@ export function NuevoProductoPage() {
     },
   })
   const creado = crear.data
+  const duplicado = creado ? undefined : original?.producto
   const bajoCosto = precioBajoCosto(crear.error)
   // La confirmación vale para lo que se advirtió: si cambia algo, se controla de nuevo.
   const descartarAviso = () => {
@@ -158,13 +176,7 @@ export function NuevoProductoPage() {
   }
 
   return (
-    <div className="mx-auto grid max-w-3xl gap-6 p-6">
-      <Link
-        to={listado}
-        className="flex w-fit items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
-      >
-        <ArrowLeft className="size-4" aria-hidden /> Productos
-      </Link>
+    <>
       {creado && (
         <Aviso>
           {`Creamos ${creado.nombre} (SKU ${creado.sku})${textoVariantes(creado)}. Arranca con ${formatearCantidad(0, creado.unidadMedida)} en stock. Ya podés cargar otro.`}
@@ -180,10 +192,13 @@ export function NuevoProductoPage() {
       )}
       <Card>
         <CardHeader>
-          <CardTitle>Nuevo producto</CardTitle>
+          <CardTitle className="wrap-anywhere">
+            {duplicado ? `Duplicar ${duplicado.nombre}` : 'Nuevo producto'}
+          </CardTitle>
           <CardDescription>
-            Queda disponible en toda la empresa, con el mismo precio. El stock se lleva por sucursal
-            y arranca en 0.
+            {duplicado
+              ? 'Copiamos sus datos, sin el SKU, los códigos de barras ni el stock. Cambiá lo que haga falta: el producto nuevo se crea cuando guardás.'
+              : 'Queda disponible en toda la empresa, con el mismo precio. El stock se lleva por sucursal y arranca en 0.'}
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -197,6 +212,11 @@ export function NuevoProductoPage() {
               form={form}
               conVariantes={!!variantes}
               ayudaSku="Tu código interno. Si lo dejás vacío, generamos uno."
+              categoriaActual={
+                duplicado?.categoria
+                  ? { id: duplicado.categoria.id, texto: nombreCompleto(duplicado.categoria) }
+                  : undefined
+              }
             >
               <EditorVariantes
                 variantes={variantes}
@@ -242,6 +262,62 @@ export function NuevoProductoPage() {
           </form>
         </CardContent>
       </Card>
+    </>
+  )
+}
+
+// Duplicar (HU-02-14): el alta, con los datos de otro. No se guarda nada hasta crearlo.
+function Duplicar({ id }: { id: string }) {
+  // Sin esperarlas, los select y las variantes no pueden arrancar con lo copiado.
+  const categorias = useCategorias()
+  const permisos = usePermisos()
+  const original = useQuery({
+    queryKey: ['producto', id, 'duplicar'],
+    queryFn: async (): Promise<Original> => {
+      const producto = await buscarProducto(id)
+      return {
+        producto,
+        // Sin la imagen se puede duplicar igual.
+        imagen: producto.imagen ? await bajarImagen(id).catch(() => null) : null,
+      }
+    },
+    // Siempre lo último, y sin cambiarlo mientras se completa el alta.
+    gcTime: 0,
+    staleTime: Infinity,
+  })
+  if (original.isError) {
+    return (
+      <p role="alert" className="text-destructive">
+        {isAxiosError(original.error) && original.error.response?.status === 404
+          ? 'No encontramos el producto que querés duplicar.'
+          : mensajeDeError(
+              original.error,
+              'No pudimos cargar el producto. Probá de nuevo en unos minutos.',
+            )}
+      </p>
+    )
+  }
+  if (!original.data || categorias.isPending || permisos.isPending) return <p>Cargando…</p>
+  return <Formulario original={original.data} />
+}
+
+export function NuevoProductoPage() {
+  const listado = useRutaListado()
+  const [params] = useSearchParams()
+  const pedido = params.get('duplicar')
+  // Al crearlo sale de la dirección, pero la pantalla sigue siendo la misma.
+  const [duplicar, setDuplicar] = useState(pedido)
+  if (pedido && pedido !== duplicar) setDuplicar(pedido)
+
+  return (
+    <div className="mx-auto grid max-w-3xl gap-6 p-6">
+      <Link
+        to={listado}
+        className="flex w-fit items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
+      >
+        <ArrowLeft className="size-4" aria-hidden /> Productos
+      </Link>
+      {duplicar ? <Duplicar key={duplicar} id={duplicar} /> : <Formulario />}
     </div>
   )
 }

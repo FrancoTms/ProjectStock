@@ -1,5 +1,5 @@
 import { isAxiosError } from 'axios'
-import { ArrowLeft, Diff, History, Lock, Pencil, Tag } from 'lucide-react'
+import { ArrowLeft, Copy, Diff, History, Lock, Pencil, Tag } from 'lucide-react'
 import { Fragment, type ReactNode, useState } from 'react'
 import { Link, useLocation, useParams } from 'react-router-dom'
 import { AjusteStock } from '@/components/AjusteStock'
@@ -526,14 +526,24 @@ function Detalle({ producto }: { producto: ProductoDetallado }) {
         <div className="flex flex-wrap gap-2">
           {activo && <ImprimirEtiquetas id={id} />}
           {puede('productos.editar') && (
-            <Button variant="outline" asChild>
-              <Link
-                to={`/productos/${id}/editar`}
-                state={{ listado: state?.listado, desdeDetalle: true }}
-              >
-                <Pencil aria-hidden /> Editar
-              </Link>
-            </Button>
+            <>
+              <Button variant="outline" asChild>
+                <Link
+                  to={`/productos/nuevo?duplicar=${id}`}
+                  state={{ listado: state?.listado }}
+                >
+                  <Copy aria-hidden /> Duplicar
+                </Link>
+              </Button>
+              <Button variant="outline" asChild>
+                <Link
+                  to={`/productos/${id}/editar`}
+                  state={{ listado: state?.listado, desdeDetalle: true }}
+                >
+                  <Pencil aria-hidden /> Editar
+                </Link>
+              </Button>
+            </>
           )}
         </div>
       </div>

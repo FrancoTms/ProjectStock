@@ -49,6 +49,13 @@ export const PREGUNTAS: Pregunta[] = [
     permisos: ['productos.ver', 'productos.editar'],
   },
   {
+    pregunta: '¿Cómo cargo un producto parecido a otro?',
+    respuesta:
+      'Desde Productos, con el botón Duplicar de cada uno, o desde su detalle. Se abre el alta con sus datos, su imagen y sus variantes, sin el SKU, los códigos de barras ni el stock. Cambiá lo que haga falta: el producto nuevo se crea cuando guardás.',
+    enlace: { texto: 'Ir a Productos', ruta: '/productos' },
+    permisos: ['productos.ver', 'productos.editar'],
+  },
+  {
     pregunta: 'Tengo mis productos en Excel, ¿cómo los importo?',
     respuesta:
       'Desde Productos → Importar. Descargá la plantilla, completá un producto por fila y subila en .xlsx o .csv, con hasta 5.000 productos. Antes de guardar ves qué se crea, qué se actualiza y los errores de cada fila. Podés incluir el stock inicial de una sucursal. Las filas con errores se descargan con su motivo, para corregirlas y volver a subirlas.',

@@ -49,3 +49,12 @@ export async function subirImagen(id: string, archivo: File) {
   datos.append('imagen', archivo)
   return (await api.put<{ imagen: string }>(`/productos/${id}/imagen`, datos)).data.imagen
 }
+
+// La de un producto, como archivo: para subirla también a su duplicado (HU-02-14).
+export async function bajarImagen(id: string) {
+  const { data } = await api.get<Blob>(`/productos/${id}/imagen`, {
+    params: { tamano: 'grande' },
+    responseType: 'blob',
+  })
+  return new File([data], 'imagen.webp', { type: 'image/webp' })
+}
