@@ -27,6 +27,7 @@ import {
   productoNoDisponible,
   registrarMovimientos,
 } from './registrar-movimientos.js';
+import { reservadoEn } from './reservas.js';
 
 // Los que se ofrecen al buscar: si no aparece, se escribe algo más.
 const MAXIMO_BUSQUEDA = 10;
@@ -114,6 +115,10 @@ export class AjusteStockService {
       unidades,
       presentacion,
     } = producto;
+    const reservado =
+      para === 'transferir'
+        ? await reservadoEn(db, negocioId, [id], sucursalId)
+        : null;
     return {
       id,
       sku,
@@ -122,6 +127,8 @@ export class AjusteStockService {
       unidadMedida,
       controlaVencimiento,
       cantidad,
+      // Lo que no se puede transferir (HU-02-42). Al ajustar no se mira.
+      ...(reservado && { reservado: reservado(id) }),
       unidades,
       presentacion,
     };
@@ -143,13 +150,15 @@ export class AjusteStockService {
     negocioId: string,
     usuarioId: string,
     { sucursalId, buscar }: BuscarParaMoverDto,
+    para: 'ajustar' | 'transferir' = 'ajustar',
   ) {
     await this.acceso.exigirParaOperar(usuarioId, [sucursalId]);
     // Por el SKU del producto que las agrupa aparecen todas sus variantes.
     const filtro = buscar
       ? Prisma.sql`AND ((${coincide(buscar, 'v')}) OR (${coincide(buscar, 'p')}))`
       : Prisma.empty;
-    const productos = await this.prisma.deEmpresa(negocioId).$queryRaw<
+    const db = this.prisma.deEmpresa(negocioId);
+    const productos = await db.$queryRaw<
       {
         id: string;
         sku: string;
@@ -169,9 +178,19 @@ export class AjusteStockService {
       WHERE v.negocio_id = ${negocioId} AND v.activo = true ${filtro}
       ORDER BY s.cantidad > 0 DESC, p.nombre, p.id, v.orden_variante, v.id
       LIMIT ${MAXIMO_BUSQUEDA}`);
+    const reservado =
+      para === 'transferir'
+        ? await reservadoEn(
+            db,
+            negocioId,
+            productos.map((p) => p.id),
+            sucursalId,
+          )
+        : null;
     return productos.map((p) => ({
       ...p,
       controlaVencimiento: !!p.controlaVencimiento,
+      ...(reservado && { reservado: reservado(p.id) }),
     }));
   }
 

@@ -18,6 +18,8 @@ import { RecuentosController } from './recuentos.controller.js';
 import { RecuentosService } from './recuentos.service.js';
 import { ReposicionController } from './reposicion.controller.js';
 import { ReposicionService } from './reposicion.service.js';
+import { ReservasController } from './reservas.controller.js';
+import { ReservasService } from './reservas.service.js';
 import { RevisionRecuentosService } from './revision-recuentos.service.js';
 import { StockController } from './stock.controller.js';
 import { TransferenciasController } from './transferencias.controller.js';
@@ -36,6 +38,7 @@ import { VencimientosService } from './vencimientos.service.js';
     RecuentosController,
     ValorizacionController,
     ReposicionController,
+    ReservasController,
   ],
   providers: [
     ConsultaStockService,
@@ -56,6 +59,7 @@ import { VencimientosService } from './vencimientos.service.js';
     RevisionRecuentosService,
     ValorizacionService,
     ReposicionService,
+    ReservasService,
   ],
 })
 export class StockModule {}

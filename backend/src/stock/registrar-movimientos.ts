@@ -12,6 +12,7 @@ import { conVariante } from '../productos/variantes.js';
 import { revisarAlertas } from './alertas.js';
 import type { DetalleBulto } from './bultos.js';
 import { abrirLotes, type CantidadDeLote } from './lotes.js';
+import { reservadoEn } from './reservas.js';
 
 type NuevosMovimientos = {
   tipo: TipoMovimiento;
@@ -33,6 +34,10 @@ type NuevosMovimientos = {
   permitirSinLote?: boolean;
   // true = lo vencido no puede salir (HU-02-40): lo tienen que mandar las ventas.
   sinVencidos?: boolean;
+  // true = lo reservado para clientes no cuenta como disponible (HU-02-42): lo mandan las
+  // transferencias y lo tienen que mandar las ventas. Lo que corrige el stock (ajustes,
+  // mermas, recuentos) no: dice lo que pasó de verdad.
+  respetarReservas?: boolean;
   // + entra, - sale. costoUnitario: el de ese momento, solo en las mermas. tipo y motivo:
   // si son distintos de los de la operación.
   movimientos: {
@@ -88,8 +93,8 @@ async function exigirAlcance(
   tx: Prisma.TransactionClient,
   negocioId: string,
   sucursalId: string,
-  // De los que no alcanzan, cuánto había.
-  faltantes: Map<string, Prisma.Decimal>,
+  // De los que no alcanzan, cuánto había y cuánto de eso está reservado.
+  faltantes: Map<string, { hay: Prisma.Decimal; reservado: Prisma.Decimal }>,
   exigirDisponible: boolean,
 ) {
   const { stockNegativo } = await tx.negocio.findUniqueOrThrow({
@@ -106,17 +111,26 @@ async function exigirAlcance(
     orderBy: [{ nombre: 'asc' }, { ordenVariante: 'asc' }],
     select: { id: true, nombre: true, variante: true },
   });
-  const detalle = productos.map(
-    (p) => `${conVariante(p)} (hay ${textoCantidad(faltantes.get(p.id)!)})`,
-  );
+  const detalle = productos.map((p) => {
+    const { hay, reservado } = faltantes.get(p.id)!;
+    const aparte = reservado.isZero()
+      ? ''
+      : `, con ${textoCantidad(reservado)} en reservas`;
+    return `${conVariante(p)} (hay ${textoCantidad(hay)}${aparte})`;
+  });
   throw new ConflictException({
     statusCode: 409,
     error: 'Conflict',
     codigo: 'STOCK_INSUFICIENTE',
-    faltantes: productos.map((p) => ({
-      productoId: p.id,
-      disponible: faltantes.get(p.id)!,
-    })),
+    faltantes: productos.map(({ id }) => {
+      const { hay, reservado } = faltantes.get(id)!;
+      return {
+        productoId: id,
+        disponible: hay.minus(reservado),
+        // Solo si hay algo reservado.
+        reservado: reservado.isZero() ? undefined : reservado,
+      };
+    }),
     message: `No hay stock suficiente en ${sucursal.nombre}: ${detalle.join(', ')}`,
   });
 }
@@ -135,6 +149,7 @@ async function hoyEn(tx: Prisma.TransactionClient, negocioId: string) {
 // stock también. No controla permisos ni unidades de medida.
 // Aplica la regla de stock negativo: si no alcanza, rechaza la operación o, si la
 // empresa lo permite, devuelve los productos que quedaron en negativo para avisarlo.
+// Con respetarReservas, tampoco alcanza si hay que usar lo reservado (HU-02-42).
 // En los productos con control de vencimiento, reparte cada uno entre sus lotes (HU-02-39).
 // También abre y resuelve las alertas de stock mínimo (HU-02-36).
 export async function registrarMovimientos(
@@ -152,10 +167,15 @@ export async function registrarMovimientos(
     exigirDisponible = false,
     permitirSinLote = false,
     sinVencidos = false,
+    respetarReservas = false,
     movimientos,
   }: NuevosMovimientos,
-): Promise<{ enNegativo: string[] }> {
-  if (!movimientos.length) return { enNegativo: [] };
+): Promise<{
+  enNegativo: string[];
+  // Los que ya no alcanzan para lo reservado. Solo con respetarReservas.
+  sinReserva: string[];
+}> {
+  if (!movimientos.length) return { enNegativo: [], sinReserva: [] };
   const stock = await bloquearStock(
     tx,
     negocioId,
@@ -196,16 +216,33 @@ export async function registrarMovimientos(
       creadoEn: new Date(ahora + vez),
     };
   });
+  const reservadoDe = respetarReservas
+    ? await reservadoEn(
+        tx,
+        negocioId,
+        [...stock.keys()],
+        sucursalId,
+        await hoyEn(tx, negocioId),
+      )
+    : () => new Prisma.Decimal(0);
   // Una entrada siempre se acepta, aunque no alcance a salir del negativo.
-  const enNegativo = [...stock]
-    .filter(([id, queda]) => queda.lt(0) && queda.lt(habia.get(id)!))
-    .map(([id]) => id);
-  if (enNegativo.length) {
+  const quedanDebajoDe = (piso: (id: string) => Prisma.Decimal | number) =>
+    [...stock]
+      .filter(([id, queda]) => queda.lt(piso(id)) && queda.lt(habia.get(id)!))
+      .map(([id]) => id);
+  const enNegativo = quedanDebajoDe(() => 0);
+  const noAlcanzan = quedanDebajoDe(reservadoDe);
+  if (noAlcanzan.length) {
     await exigirAlcance(
       tx,
       negocioId,
       sucursalId,
-      new Map(enNegativo.map((id) => [id, habia.get(id)!])),
+      new Map(
+        noAlcanzan.map((id) => [
+          id,
+          { hay: habia.get(id)!, reservado: reservadoDe(id) },
+        ]),
+      ),
       exigirDisponible,
     );
   }
@@ -235,5 +272,8 @@ export async function registrarMovimientos(
     WHERE negocio_id = ${negocioId} AND sucursal_id = ${sucursalId}
       AND producto_id IN (${Prisma.join([...stock.keys()])})`);
   await revisarAlertas(tx, negocioId, sucursalId, [...stock.keys()]);
-  return { enNegativo };
+  return {
+    enNegativo,
+    sinReserva: noAlcanzan.filter((id) => reservadoDe(id).gt(0)),
+  };
 }

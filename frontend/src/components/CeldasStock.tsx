@@ -27,10 +27,33 @@ export function Ubicacion({ ubicacion }: { ubicacion: string | null }) {
   )
 }
 
+// Debajo del stock físico, si hay algo apartado para clientes (HU-02-42).
+export function Reservado({
+  reservado,
+  disponible,
+  unidad,
+}: {
+  reservado: string
+  disponible: string
+  unidad: UnidadMedida
+}) {
+  if (Number(reservado) === 0) return null
+  return (
+    <span className="block text-xs">
+      <span className="block text-muted-foreground">
+        Reservado: {formatearCantidad(reservado, unidad)}
+      </span>
+      <span className={`block ${Number(disponible) < 0 ? 'text-destructive' : ''}`}>
+        Disponible: {formatearCantidad(disponible, unidad)}
+      </span>
+    </span>
+  )
+}
+
 // Cantidad, mínimo, máximo y estado. En pantallas chicas los límites van debajo de la
 // cantidad.
 export function CeldasStock({
-  stock: { cantidad, minimo, maximo, reponer, nivel },
+  stock: { cantidad, reservado, disponible, minimo, maximo, reponer, nivel },
   unidad,
   alto,
   conReponer = true,
@@ -52,6 +75,7 @@ export function CeldasStock({
     <>
       <td className={`${alto} pr-4 text-right tabular-nums`}>
         {formatearCantidad(cantidad, unidad)}
+        <Reservado reservado={reservado} disponible={disponible} unidad={unidad} />
         {limites.map(
           ({ nombre, texto }) =>
             texto && (

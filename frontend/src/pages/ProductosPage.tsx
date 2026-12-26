@@ -22,7 +22,7 @@ import { type ReactNode, useState } from 'react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { AvisoError } from '@/components/AvisosFormulario'
 import { BajaProducto } from '@/components/BajaProducto'
-import { Ubicacion } from '@/components/CeldasStock'
+import { Reservado, Ubicacion } from '@/components/CeldasStock'
 import { ImagenProducto } from '@/components/ImagenProducto'
 import { Buscador, FiltroCategoria, FiltroMarca, Paginas } from '@/components/Listado'
 import { Button } from '@/components/ui/button'
@@ -46,6 +46,7 @@ import {
   type FiltrosProductos,
   type FormatoExportacion,
   formatearCantidad,
+  loQueQueda,
   leerFiltros,
   type ProductoListado,
   type UnidadMedida,
@@ -197,12 +198,29 @@ function BotonOrden({
   )
 }
 
-function Cantidad({ stock, unidad }: { stock: string | null; unidad: UnidadMedida }) {
+function Cantidad({
+  stock,
+  reservado,
+  unidad,
+}: {
+  stock: string | null
+  reservado: string | null
+  unidad: UnidadMedida
+}) {
   if (stock === null) return '—'
   return (
-    <span className={Number(stock) <= 0 ? 'font-medium text-destructive' : undefined}>
-      {Number(stock) === 0 ? 'Sin stock' : formatearCantidad(stock, unidad)}
-    </span>
+    <>
+      <span className={Number(stock) <= 0 ? 'font-medium text-destructive' : undefined}>
+        {Number(stock) === 0 ? 'Sin stock' : formatearCantidad(stock, unidad)}
+      </span>
+      {reservado !== null && (
+        <Reservado
+          reservado={reservado}
+          disponible={String(loQueQueda(stock, reservado))}
+          unidad={unidad}
+        />
+      )}
+    </>
   )
 }
 
@@ -302,7 +320,11 @@ function Fila({
         </td>
         {verStock && (
           <td className="py-3 text-right tabular-nums sm:pr-4">
-            <Cantidad stock={producto.stock} unidad={unidadMedida} />
+            <Cantidad
+              stock={producto.stock}
+              reservado={producto.reservado}
+              unidad={unidadMedida}
+            />
           </td>
         )}
         <td className="hidden py-3 sm:table-cell">
@@ -388,7 +410,11 @@ function Fila({
             </td>
             {verStock && (
               <td className="py-2 text-right tabular-nums sm:pr-4">
-                <Cantidad stock={variante.stock} unidad={unidadMedida} />
+                <Cantidad
+                  stock={variante.stock}
+                  reservado={variante.reservado}
+                  unidad={unidadMedida}
+                />
               </td>
             )}
             <td className="hidden py-2 sm:table-cell">

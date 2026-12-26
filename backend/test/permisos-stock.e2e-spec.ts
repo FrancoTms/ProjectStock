@@ -25,6 +25,7 @@ import { ProductosController } from './../src/productos/productos.controller.js'
 import { MermasController } from './../src/stock/mermas.controller.js';
 import { RecuentosController } from './../src/stock/recuentos.controller.js';
 import { ReposicionController } from './../src/stock/reposicion.controller.js';
+import { ReservasController } from './../src/stock/reservas.controller.js';
 import { StockController } from './../src/stock/stock.controller.js';
 import { TransferenciasController } from './../src/stock/transferencias.controller.js';
 import { ValorizacionController } from './../src/stock/valorizacion.controller.js';
@@ -45,6 +46,7 @@ const CONTROLADORES: Type[] = [
   RecuentosController,
   ValorizacionController,
   ReposicionController,
+  ReservasController,
 ];
 
 const VER: CodigoPermiso[] = ['productos.ver'];
@@ -54,6 +56,7 @@ const CATEGORIAS: CodigoPermiso[] = ['productos.ver', 'categorias.gestionar'];
 const VER_STOCK: CodigoPermiso[] = ['stock.ver'];
 const AJUSTAR: CodigoPermiso[] = ['stock.ver', 'stock.ajustar'];
 const TRANSFERIR: CodigoPermiso[] = ['stock.ver', 'stock.transferir'];
+const RESERVAR: CodigoPermiso[] = ['stock.ver', 'stock.reservar'];
 const CONTAR: CodigoPermiso[] = ['recuentos.hacer'];
 const APROBAR: CodigoPermiso[] = ['recuentos.hacer', 'recuentos.aprobar'];
 const VALORIZAR: CodigoPermiso[] = ['stock.reportes', 'costos.ver'];
@@ -145,6 +148,9 @@ const RUTAS: Record<string, CodigoPermiso[]> = {
   'GET stock/valorizacion/excel': VALORIZAR,
   'GET stock/reposicion': VER_STOCK,
   'POST stock/reposicion/excel': VER_STOCK,
+  'GET stock/reservas': VER_STOCK,
+  'POST stock/reservas': RESERVAR,
+  'POST stock/reservas/:id/cancelacion': RESERVAR,
 };
 
 const DE_STOCK = PERMISOS.filter((p) => p.modulo === 'Stock').map(

@@ -28,6 +28,8 @@ export type ProductoEscaneado = Pick<
   ProductoEnStock,
   'id' | 'sku' | 'nombre' | 'variante' | 'unidadMedida' | 'cantidad'
 > & {
+  // Lo que está apartado para clientes (HU-02-42). Solo donde no se puede sacar.
+  reservado?: string
   // Lo que suma: 1 o, con el código de un bulto, lo que trae (HU-02-09). Solo al escanearlo.
   unidades?: string
   // Se lleva por lote, con fecha de vencimiento (HU-02-39).

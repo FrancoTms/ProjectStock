@@ -253,7 +253,11 @@ function Detalle({ transferencia }: { transferencia: TransferenciaDetallada }) {
 export function TransferenciaPage() {
   const { id = '' } = useParams()
   // Lo que deja la pantalla de envío.
-  const recien = useLocation().state as { enviada?: boolean; enNegativo?: number } | null
+  const recien = useLocation().state as {
+    enviada?: boolean
+    enNegativo?: number
+    sinReserva?: number
+  } | null
   const { puede, data: permisos } = usePermisos()
   const { data, error, isPending, isError } = useTransferencia(id)
   const veLista = puede('stock.transferir') && permisos?.plan?.funciones.includes('TRANSFERENCIAS')
@@ -292,6 +296,13 @@ export function TransferenciaPage() {
               {recien.enNegativo === 1
                 ? 'Un producto quedó en negativo: revisalo cuando puedas.'
                 : `${recien.enNegativo} productos quedaron en negativo: revisalos cuando puedas.`}
+            </p>
+          )}
+          {!!recien.sinReserva && (
+            <p className="text-amber-900">
+              {recien.sinReserva === 1
+                ? 'De un producto ya no alcanza para lo que estaba reservado: revisá sus reservas.'
+                : `De ${recien.sinReserva} productos ya no alcanza para lo que estaba reservado: revisá sus reservas.`}
             </p>
           )}
         </div>

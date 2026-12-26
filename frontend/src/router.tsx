@@ -49,6 +49,7 @@ import { RecuperarPage } from '@/pages/RecuperarPage'
 import { RegistrarMermaPage } from '@/pages/RegistrarMermaPage'
 import { RegistroPage } from '@/pages/RegistroPage'
 import { ReposicionPage } from '@/pages/ReposicionPage'
+import { ReservasPage } from '@/pages/ReservasPage'
 import { RestablecerPage } from '@/pages/RestablecerPage'
 import { SesionesPage } from '@/pages/SesionesPage'
 import { StockCriticoPage } from '@/pages/StockCriticoPage'
@@ -195,6 +196,15 @@ export const router = createBrowserRouter([
             element: (
               <RutaConPermiso permisos={['stock.ver']}>
                 <VencimientosPage />
+              </RutaConPermiso>
+            ),
+          },
+          // Sin función del plan: si la empresa baja de plan, tiene que poder cancelarlas.
+          {
+            path: '/stock/reservas',
+            element: (
+              <RutaConPermiso permisos={['stock.ver']}>
+                <ReservasPage />
               </RutaConPermiso>
             ),
           },

@@ -1,5 +1,7 @@
 import {
   BellRing,
+  Bookmark,
+  BookmarkPlus,
   CalendarClock,
   ChevronDown,
   ChevronRight,
@@ -20,6 +22,7 @@ import { ConPermiso } from '@/components/ConPermiso'
 import { LimitesStock, type ProductoElegido } from '@/components/LimitesStock'
 import { Buscador, FiltroCategoria, OrdenarPor, Paginas, Vacio } from '@/components/Listado'
 import { PorLlegar } from '@/components/PorLlegar'
+import { ReservarStock } from '@/components/ReservarStock'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Label } from '@/components/ui/label'
@@ -28,6 +31,7 @@ import { nombreCompleto } from '@/lib/categorias'
 import { ESTILO_SELECT } from '@/lib/estilos'
 import { mensajeDeError, usePermisos } from '@/lib/permisos'
 import { formatearCantidad } from '@/lib/productos'
+import { useDondeReservar, useReservas } from '@/lib/reservas'
 import {
   aDireccionStock,
   CODIGOS_NIVEL,
@@ -49,7 +53,10 @@ const SIN_FILTROS = { buscar: '', categoria: '', estado: '', pagina: 1 } as cons
 const COLUMNAS = 9
 
 type Sucursal = { id: string; nombre: string }
-type Actuales = Pick<ProductoEnStock, 'cantidad' | 'minimo' | 'maximo' | 'ubicacion'>
+type Actuales = Pick<
+  ProductoEnStock,
+  'cantidad' | 'reservado' | 'disponible' | 'minimo' | 'maximo' | 'ubicacion'
+>
 // advertencia: se guardó, pero hay algo para revisar.
 type Aviso = { texto: string; advertencia?: boolean }
 
@@ -59,6 +66,8 @@ type Edicion = {
   sucursalActiva: Sucursal | null
   // En las que puede operar. Vacío = no puede cambiar nada.
   operables: Sucursal[]
+  // En las que puede reservar para un cliente (HU-02-42).
+  reservables: Sucursal[]
   elegido: boolean
   onElegir: () => void
   onGuardado: (aviso: Aviso) => void
@@ -81,7 +90,7 @@ function Fila({
   producto,
   estado,
   buscar,
-  edicion: { sucursalActiva, operables, elegido, onElegir, onGuardado },
+  edicion: { sucursalActiva, operables, reservables, elegido, onElegir, onGuardado },
 }: {
   producto: ProductoEnStock
   estado: FiltrosStock['estado']
@@ -101,25 +110,33 @@ function Fila({
   // El formulario abierto y en qué sucursal.
   const [editando, setEditando] = useState<{
     sucursalId: string
-    que: 'ajuste' | 'limites' | 'ubicacion'
+    que: 'ajuste' | 'limites' | 'ubicacion' | 'reserva'
   } | null>(null)
   const puedeEditar = operables.length > 0
+  const conAcciones = puedeEditar || reservables.length > 0
   // Si se ve una sola sucursal, no hace falta aclarar cuál es.
   const conLugar = (sucursal: Sucursal) =>
     conVariante(producto) + (sucursalActiva ? '' : ` en ${sucursal.nombre}`)
 
   const celdaEditar = (sucursal: Sucursal | null, alto: string) =>
-    puedeEditar && (
+    conAcciones && (
       <td className={`${alto} text-right`}>
-        {sucursal && operables.some((s) => s.id === sucursal.id) && (
+        {sucursal && (
           <div className="flex flex-col items-end gap-1 sm:flex-row sm:justify-end">
             {(
               [
-                { que: 'ajuste', titulo: 'Ajustar stock', Icono: Diff },
-                { que: 'limites', titulo: 'Definir mínimo y máximo', Icono: Pencil },
-                { que: 'ubicacion', titulo: 'Cambiar ubicación', Icono: MapPin },
+                { que: 'ajuste', titulo: 'Ajustar stock', Icono: Diff, donde: operables },
+                {
+                  que: 'limites',
+                  titulo: 'Definir mínimo y máximo',
+                  Icono: Pencil,
+                  donde: operables,
+                },
+                { que: 'ubicacion', titulo: 'Cambiar ubicación', Icono: MapPin, donde: operables },
+                { que: 'reserva', titulo: 'Reservar', Icono: BookmarkPlus, donde: reservables },
               ] as const
-            ).map(({ que, titulo, Icono }) => {
+            ).map(({ que, titulo, Icono, donde }) => {
+              if (!donde.some((s) => s.id === sucursal.id)) return null
               const abierto = editando?.sucursalId === sucursal.id && editando.que === que
               return (
                 <Button
@@ -155,6 +172,17 @@ function Fila({
                   texto: `Ajustamos el stock de ${conLugar(sucursal)}: ahora hay ${formatearCantidad(stock, unidadMedida)}.${enNegativo ? ' Quedó en negativo: revisalo cuando puedas.' : ''}`,
                   advertencia: enNegativo,
                 })
+              }}
+              onCancelar={() => setEditando(null)}
+            />
+          ) : editando.que === 'reserva' ? (
+            <ReservarStock
+              producto={producto}
+              sucursal={sucursal}
+              stock={actuales}
+              onGuardado={(texto) => {
+                setEditando(null)
+                onGuardado({ texto })
               }}
               onCancelar={() => setEditando(null)}
             />
@@ -335,8 +363,29 @@ function BotonPorLlegar() {
   )
 }
 
+// Lleva a lo que está apartado para clientes, con cuántas reservas hay (HU-02-42). Sin
+// reservas en el plan aparece solo si quedó alguna.
+function BotonReservas() {
+  const { data } = useReservas({ buscar: '', categoria: '', estado: 'VIGENTE', pagina: 1 })
+  const { data: mios } = usePermisos()
+  if (!data?.total && !mios?.plan?.funciones.includes('REPOSICION')) return null
+  return (
+    <Button variant="outline" asChild>
+      <Link to="/stock/reservas">
+        <Bookmark aria-hidden /> Reservas
+        {!!data?.total && (
+          <span className="rounded-full bg-muted px-1.5 text-xs tabular-nums">
+            {data.total}
+            <span className="sr-only"> vigentes</span>
+          </span>
+        )}
+      </Link>
+    </Button>
+  )
+}
+
 // Consulta de stock por sucursal (HU-02-23), con su mínimo y su máximo (HU-02-35), los
-// ajustes (HU-02-25) y la ubicación en el depósito (HU-02-43).
+// ajustes (HU-02-25), la ubicación en el depósito (HU-02-43) y las reservas (HU-02-42).
 export function InventarioPage() {
   const [params, setParams] = useSearchParams()
   const filtros = leerFiltrosStock(params)
@@ -346,6 +395,7 @@ export function InventarioPage() {
   const operables = puede('stock.ajustar')
     ? (activa?.disponibles.filter((s) => !s.soloConsulta) ?? [])
     : []
+  const reservables = useDondeReservar()
   // Se mantienen al cambiar de página o de filtro, para juntar de varias búsquedas.
   const [elegidos, setElegidos] = useState<ProductoElegido[]>([])
   const [aplicando, setAplicando] = useState(false)
@@ -386,6 +436,7 @@ export function InventarioPage() {
             <BotonAlertas />
             <BotonVencimientos />
             <BotonPorLlegar />
+            <BotonReservas />
             {operables.length > 0 && (
               <>
                 <Button variant="outline" asChild>
@@ -568,7 +619,7 @@ export function InventarioPage() {
                         Máximo
                       </th>
                       <th className="py-2 font-normal">Estado</th>
-                      {operables.length > 0 && (
+                      {(operables.length > 0 || reservables.length > 0) && (
                         <th>
                           <span className="sr-only">Acciones</span>
                         </th>
@@ -586,6 +637,7 @@ export function InventarioPage() {
                         edicion={{
                           sucursalActiva: activa?.sucursal ?? null,
                           operables,
+                          reservables,
                           elegido: estaElegido(producto),
                           onElegir: () => elegir([producto], !estaElegido(producto)),
                           onGuardado: setAviso,

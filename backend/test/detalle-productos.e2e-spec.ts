@@ -185,6 +185,8 @@ describe('Detalle de producto (e2e)', () => {
         id,
         variante: null,
         total: '6',
+        reservado: '0',
+        disponible: '6',
         porLlegar: [],
         sucursales: [
           expect.objectContaining({ cantidad: '4', nivel: 'normal' }),
@@ -192,6 +194,8 @@ describe('Detalle de producto (e2e)', () => {
             id: anexo,
             nombre: 'Anexo',
             cantidad: '2',
+            reservado: '0',
+            disponible: '2',
             minimo: '4',
             maximo: '10',
             reponer: '8',

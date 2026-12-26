@@ -1,14 +1,25 @@
 import { isAxiosError } from 'axios'
-import { ArrowLeft, Copy, Diff, History, Lock, MapPin, Pencil, Tag } from 'lucide-react'
+import {
+  ArrowLeft,
+  BookmarkPlus,
+  Copy,
+  Diff,
+  History,
+  Lock,
+  MapPin,
+  Pencil,
+  Tag,
+} from 'lucide-react'
 import { Fragment, type ReactNode, useState } from 'react'
 import { Link, useLocation, useParams } from 'react-router-dom'
 import { AjusteStock } from '@/components/AjusteStock'
-import { CeldasStock, Ubicacion } from '@/components/CeldasStock'
+import { CeldasStock, Reservado, Ubicacion } from '@/components/CeldasStock'
 import { IdentificarLotes } from '@/components/IdentificarLotes'
 import { ImagenProducto } from '@/components/ImagenProducto'
 import { LlegadaEstimada } from '@/components/PorLlegar'
 import { Presentaciones } from '@/components/Presentaciones'
 import { QueMovimiento } from '@/components/QueMovimiento'
+import { ReservarStock } from '@/components/ReservarStock'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { UbicacionStock } from '@/components/UbicacionStock'
@@ -31,6 +42,7 @@ import {
   UNIDADES,
   useRutaListado,
 } from '@/lib/productos'
+import { useDondeReservar } from '@/lib/reservas'
 import { conVariante } from '@/lib/stock'
 import { useSucursalActiva } from '@/lib/sucursales'
 import { Aviso } from '@/pages/PerfilPage'
@@ -273,7 +285,7 @@ function Stock({
   // El formulario abierto y en qué fila.
   const [editando, setEditando] = useState<{
     clave: string
-    que: 'ajuste' | 'ubicacion' | 'lotes'
+    que: 'ajuste' | 'ubicacion' | 'lotes' | 'reserva'
   } | null>(null)
   const [resultado, setResultado] = useState<Resultado | null>(null)
   const { activo, nombre, unidadMedida } = producto
@@ -283,6 +295,10 @@ function Stock({
     activo && puede('stock.ajustar')
       ? (activa?.disponibles.filter((s) => !s.soloConsulta).map((s) => s.id) ?? [])
       : []
+
+  const dondeReservar = useDondeReservar()
+  const reservables = activo ? dondeReservar.map((s) => s.id) : []
+  const conAcciones = operables.length > 0 || reservables.length > 0
 
   const fila = (
     { id, variante }: StockDetallado,
@@ -302,16 +318,28 @@ function Stock({
             <Ubicacion ubicacion={sucursal.ubicacion} />
           </td>
           <CeldasStock stock={sucursal} unidad={unidadMedida} alto="py-3" />
-          {operables.length > 0 && (
+          {conAcciones && (
             <td className="py-3 text-right">
-              {operables.includes(sucursal.id) && (
-                <div className="flex flex-col items-end gap-1 sm:flex-row sm:justify-end">
-                  {(
-                    [
-                      { que: 'ajuste', titulo: 'Ajustar stock', Icono: Diff },
-                      { que: 'ubicacion', titulo: 'Cambiar ubicación', Icono: MapPin },
-                    ] as const
-                  ).map(({ que, titulo, Icono }) => (
+              <div className="flex flex-col items-end gap-1 sm:flex-row sm:justify-end">
+                {(
+                  [
+                    { que: 'ajuste', titulo: 'Ajustar stock', Icono: Diff, donde: operables },
+                    {
+                      que: 'ubicacion',
+                      titulo: 'Cambiar ubicación',
+                      Icono: MapPin,
+                      donde: operables,
+                    },
+                    {
+                      que: 'reserva',
+                      titulo: 'Reservar',
+                      Icono: BookmarkPlus,
+                      donde: reservables,
+                    },
+                  ] as const
+                )
+                  .filter(({ donde }) => donde.includes(sucursal.id))
+                  .map(({ que, titulo, Icono }) => (
                     <Button
                       key={que}
                       size="icon-xs"
@@ -327,8 +355,7 @@ function Stock({
                       <Icono aria-hidden />
                     </Button>
                   ))}
-                </div>
-              )}
+              </div>
             </td>
           )}
         </tr>
@@ -368,6 +395,17 @@ function Stock({
                   }}
                   onCancelar={() => setEditando(null)}
                 />
+              ) : abierto === 'reserva' ? (
+                <ReservarStock
+                  producto={{ id, nombre, variante, unidadMedida }}
+                  sucursal={sucursal}
+                  stock={sucursal}
+                  onGuardado={(texto) => {
+                    setEditando(null)
+                    setResultado({ texto, advertencia: false })
+                  }}
+                  onCancelar={() => setEditando(null)}
+                />
               ) : abierto === 'lotes' ? (
                 <IdentificarLotes
                   producto={{ id, nombre, variante, unidadMedida }}
@@ -403,11 +441,16 @@ function Stock({
       </Fragment>
     )
   }
-  const filaTotal = (titulo: string, total: string, estilo: string) => (
+  const filaTotal = (
+    titulo: string,
+    { total, reservado, disponible }: StockDetallado,
+    estilo: string,
+  ) => (
     <tr className={`border-t ${estilo}`}>
       <td className="py-3 pr-4 font-medium wrap-anywhere">{titulo}</td>
       <td className="py-3 pr-4 text-right font-medium tabular-nums">
         {formatearCantidad(total, unidadMedida)}
+        <Reservado reservado={reservado} disponible={disponible} unidad={unidadMedida} />
       </td>
       <td colSpan={TODO_EL_ANCHO} />
     </tr>
@@ -448,7 +491,7 @@ function Stock({
                 <th className="hidden py-2 pr-4 text-right font-normal sm:table-cell">Mínimo</th>
                 <th className="hidden py-2 pr-4 text-right font-normal sm:table-cell">Máximo</th>
                 <th className="py-2 font-normal">Estado</th>
-                {operables.length > 0 && (
+                {conAcciones && (
                   <th>
                     <span className="sr-only">Acciones</span>
                   </th>
@@ -457,12 +500,12 @@ function Stock({
             </thead>
             <tbody>
               {stock.map((uno) => {
-                const { id, variante, total, sucursales } = uno
+                const { id, variante, sucursales } = uno
                 if (variante === null) {
                   return (
                     <Fragment key={id}>
                       {sucursales.map((s) => fila(uno, s, s.nombre))}
-                      {variasSucursales && filaTotal('Total', total, '')}
+                      {variasSucursales && filaTotal('Total', uno, '')}
                     </Fragment>
                   )
                 }
@@ -470,7 +513,7 @@ function Stock({
                 if (!variasSucursales) return sucursales.map((s) => fila(uno, s, variante))
                 return (
                   <Fragment key={id}>
-                    {filaTotal(variante, total, 'bg-muted/40')}
+                    {filaTotal(variante, uno, 'bg-muted/40')}
                     {sucursales.map((s) => fila(uno, s, s.nombre, 'pl-5'))}
                   </Fragment>
                 )
@@ -740,6 +783,14 @@ function Detalle({ producto }: { producto: ProductoDetallado }) {
       {stock && (
         <>
           <Stock producto={producto} stock={stock} />
+          {stock.some((s) => Number(s.reservado) > 0) && (
+            <Link
+              to={`/stock/reservas?${new URLSearchParams({ buscar: producto.sku })}`}
+              className="w-fit text-sm underline"
+            >
+              Ver las reservas de este producto
+            </Link>
+          )}
           <PorLlegar stock={stock} unidad={producto.unidadMedida} />
           <Movimientos
             producto={producto}

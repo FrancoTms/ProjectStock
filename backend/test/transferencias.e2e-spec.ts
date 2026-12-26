@@ -231,7 +231,11 @@ describe('Transferencias entre sucursales (e2e)', () => {
       { [yerba]: 4, [queso]: 1.25 },
       { observacion: '  En la camioneta ' },
     ).expect(201);
-    expect(res.body).toEqual({ id: expect.any(String), enNegativo: [] });
+    expect(res.body).toEqual({
+      id: expect.any(String),
+      enNegativo: [],
+      sinReserva: [],
+    });
     const { id } = res.body as { id: string };
     expect(await estadoDe(id)).toBe('EN_TRANSITO');
     expect([await stockDe(yerba), await stockDe(queso)]).toEqual([6, 3.75]);

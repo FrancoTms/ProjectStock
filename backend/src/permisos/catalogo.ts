@@ -92,6 +92,12 @@ export const PERMISOS = [
     requiere: ['stock.ver'],
   },
   {
+    codigo: 'stock.reservar',
+    modulo: 'Stock',
+    descripcion: 'Reservar stock para un cliente y cancelar reservas',
+    requiere: ['stock.ver'],
+  },
+  {
     codigo: 'recuentos.hacer',
     modulo: 'Stock',
     descripcion: 'Hacer recuentos',
@@ -223,6 +229,7 @@ export const ROLES_DE_SISTEMA: RolDeSistema[] = [
       'stock.ver',
       'stock.ajustar',
       'stock.transferir',
+      'stock.reservar',
       'recuentos.hacer',
       'recuentos.aprobar',
       'stock.reportes',

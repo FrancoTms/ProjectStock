@@ -205,6 +205,8 @@ describe('Consulta de stock (e2e)', () => {
         unidadMedida: 'UNIDAD',
         categoria: null,
         cantidad: '12',
+        reservado: '0',
+        disponible: '12',
         minimo: '20',
         maximo: null,
         reponer: null,

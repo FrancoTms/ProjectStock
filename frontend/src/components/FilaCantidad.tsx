@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import type { calcularAjuste } from '@/lib/ajustes'
 import type { Linea } from '@/lib/escaneo'
-import { formatearCantidad, UNIDADES } from '@/lib/productos'
+import { formatearCantidad, loQueQueda, UNIDADES } from '@/lib/productos'
 import { conVariante } from '@/lib/stock'
 
 // Un producto de la lista que se arma escaneando: cuánto hay, cuánto se mueve y cómo
@@ -31,7 +31,9 @@ export function FilaCantidad({
   // Lo que haga falta además, como el lote. Va debajo, a todo el ancho.
   children?: ReactNode
 }) {
-  const { unidadMedida } = producto
+  const { unidadMedida, cantidad, reservado } = producto
+  // Lo que se puede sacar.
+  const hay = String(loQueQueda(cantidad, reservado))
   const fondo = reciente ? 'bg-muted/40' : ''
   return (
     <>
@@ -45,12 +47,17 @@ export function FilaCantidad({
             {producto.sku}
             <span className="sm:hidden">
               {' · Hay '}
-              {formatearCantidad(producto.cantidad, unidadMedida)}
+              {formatearCantidad(hay, unidadMedida)}
             </span>
+            {Number(reservado ?? 0) > 0 && (
+              <span className="block">
+                Sin contar {formatearCantidad(reservado ?? 0, unidadMedida)} en reservas
+              </span>
+            )}
           </span>
         </td>
         <td className="hidden py-3 pr-4 text-right tabular-nums sm:table-cell">
-          {formatearCantidad(producto.cantidad, unidadMedida)}
+          {formatearCantidad(hay, unidadMedida)}
         </td>
         <td className="w-28 py-2 pr-4 sm:w-52">
           <div className="flex items-center gap-2">
