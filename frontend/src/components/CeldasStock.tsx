@@ -1,3 +1,4 @@
+import { MapPin } from 'lucide-react'
 import { formatearCantidad, type UnidadMedida } from '@/lib/productos'
 import { EN_NEGATIVO, type Nivel, NIVELES, type StockDeSucursal } from '@/lib/stock'
 
@@ -12,6 +13,20 @@ export function EstadoStock({ cantidad, nivel }: { cantidad: string; nivel: Nive
   )
 }
 
+// En qué góndola o estante está (HU-02-43). Va debajo del nombre.
+export function Ubicacion({ ubicacion }: { ubicacion: string | null }) {
+  if (!ubicacion) return null
+  return (
+    <span className="mt-0.5 flex items-start gap-1 text-xs">
+      <MapPin className="mt-0.5 size-3 shrink-0 text-muted-foreground" aria-hidden />
+      <span className="wrap-anywhere">
+        <span className="sr-only">Ubicación: </span>
+        {ubicacion}
+      </span>
+    </span>
+  )
+}
+
 // Cantidad, mínimo, máximo y estado. En pantallas chicas los límites van debajo de la
 // cantidad.
 export function CeldasStock({
@@ -20,7 +35,7 @@ export function CeldasStock({
   alto,
   conReponer = true,
 }: {
-  stock: Omit<StockDeSucursal, 'id' | 'nombre'>
+  stock: Omit<StockDeSucursal, 'id' | 'nombre' | 'ubicacion'>
   unidad: UnidadMedida
   alto: string
   // En un total de varias no va: cada una repone lo suyo.

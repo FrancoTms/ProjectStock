@@ -22,6 +22,7 @@ import { type ReactNode, useState } from 'react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { AvisoError } from '@/components/AvisosFormulario'
 import { BajaProducto } from '@/components/BajaProducto'
+import { Ubicacion } from '@/components/CeldasStock'
 import { ImagenProducto } from '@/components/ImagenProducto'
 import { Buscador, FiltroCategoria, FiltroMarca, Paginas } from '@/components/Listado'
 import { Button } from '@/components/ui/button'
@@ -85,6 +86,7 @@ function Filtros({
         onEnter={onEnter}
         // Para escanear apenas se entra. En un celular abriría el teclado.
         autoFocus={window.matchMedia('(pointer: fine)').matches}
+        conUbicacion={verStock}
       />
       <FiltroCategoria
         categoria={filtros.categoria}
@@ -131,30 +133,67 @@ function ColumnaOrdenable({
   onCambiar,
   className = '',
   children,
+  otro,
 }: {
   orden: FiltrosProductos['orden']
   filtros: FiltrosProductos
   onCambiar: Cambiar
   className?: string
   children: ReactNode
+  // Otro orden que va en la misma columna.
+  otro?: { orden: FiltrosProductos['orden']; titulo: string }
+}) {
+  return (
+    <th
+      className={`py-2 font-normal ${className}`}
+      aria-sort={
+        filtros.orden === orden || filtros.orden === otro?.orden
+          ? filtros.direccion === 'desc'
+            ? 'descending'
+            : 'ascending'
+          : undefined
+      }
+    >
+      <BotonOrden orden={orden} filtros={filtros} onCambiar={onCambiar}>
+        {children}
+      </BotonOrden>
+      {otro && (
+        <span className="block whitespace-nowrap sm:ml-1 sm:inline">
+          <span className="hidden sm:inline" aria-hidden>
+            ·{' '}
+          </span>
+          <BotonOrden orden={otro.orden} filtros={filtros} onCambiar={onCambiar}>
+            {otro.titulo}
+          </BotonOrden>
+        </span>
+      )}
+    </th>
+  )
+}
+
+function BotonOrden({
+  orden,
+  filtros,
+  onCambiar,
+  children,
+}: {
+  orden: FiltrosProductos['orden']
+  filtros: FiltrosProductos
+  onCambiar: Cambiar
+  children: ReactNode
 }) {
   const elegida = filtros.orden === orden
   const descendente = filtros.direccion === 'desc'
   const Flecha = descendente ? ArrowDown : ArrowUp
   return (
-    <th
-      className={`py-2 font-normal ${className}`}
-      aria-sort={elegida ? (descendente ? 'descending' : 'ascending') : undefined}
+    <button
+      type="button"
+      className={`inline-flex items-center gap-1 rounded-sm outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 ${elegida ? 'text-foreground' : ''}`}
+      onClick={() => onCambiar({ orden, direccion: elegida && !descendente ? 'desc' : 'asc' })}
     >
-      <button
-        type="button"
-        className={`inline-flex items-center gap-1 rounded-sm outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 ${elegida ? 'text-foreground' : ''}`}
-        onClick={() => onCambiar({ orden, direccion: elegida && !descendente ? 'desc' : 'asc' })}
-      >
-        {children}
-        {elegida && <Flecha className="size-3.5 shrink-0" aria-hidden />}
-      </button>
-    </th>
+      {children}
+      {elegida && <Flecha className="size-3.5 shrink-0" aria-hidden />}
+    </button>
   )
 }
 
@@ -194,6 +233,9 @@ function Fila({
   const [elegida, setElegida] = useState<boolean | null>(null)
   const abierta = elegida ?? variantes.some((v) => v.encontrada)
   const Flecha = abierta ? ChevronDown : ChevronRight
+  const [primera, ...otras] = new Set(variantes.flatMap((v) => v.ubicacion ?? []))
+  const ubicacion =
+    producto.ubicacion ?? (otras.length ? `${otras.length + 1} ubicaciones` : (primera ?? null))
 
   return (
     <>
@@ -227,6 +269,8 @@ function Fila({
                   {producto.marca.nombre}
                 </span>
               )}
+              {/* Con variantes, la de cada una. Más de una no entra: están al abrirlas. */}
+              <Ubicacion ubicacion={ubicacion} />
               {variantes.length > 0 && (
                 <button
                   type="button"
@@ -335,6 +379,7 @@ function Fila({
               <span className="block text-xs wrap-anywhere text-muted-foreground sm:hidden">
                 {variante.sku}
               </span>
+              <Ubicacion ubicacion={variante.ubicacion} />
             </td>
             <td className="hidden py-2 pr-4 wrap-anywhere sm:table-cell">{variante.sku}</td>
             <td className="hidden md:table-cell" />
@@ -500,7 +545,7 @@ export function ProductosPage() {
   const avisarCodigo =
     sinProducto !== null &&
     (/^\d{4,}$/.test(sinProducto) || (lista?.total === 0 && !productos.isPlaceholderData))
-  const variasSucursales = (activa?.disponibles.length ?? 0) > 1
+  const verTodas = !!activa && !activa.sucursal && activa.disponibles.length > 1
 
   return (
     <div className="mx-auto grid max-w-5xl gap-6 p-6">
@@ -630,7 +675,17 @@ export function ProductosPage() {
                 >
                   <thead className="text-left align-bottom text-muted-foreground">
                     <tr>
-                      <ColumnaOrdenable orden="nombre" filtros={filtros} onCambiar={cambiar}>
+                      <ColumnaOrdenable
+                        orden="nombre"
+                        filtros={filtros}
+                        onCambiar={cambiar}
+                        // Con todas, cada sucursal tiene la suya (HU-02-43).
+                        otro={
+                          verStock && !verTodas
+                            ? { orden: 'ubicacion', titulo: 'Ubicación' }
+                            : undefined
+                        }
+                      >
                         Producto
                       </ColumnaOrdenable>
                       <th className="hidden py-2 font-normal sm:table-cell">SKU</th>
@@ -650,7 +705,7 @@ export function ProductosPage() {
                           onCambiar={cambiar}
                           className="text-right sm:pr-4"
                         >
-                          {activa && !activa.sucursal && variasSucursales ? 'Stock total' : 'Stock'}
+                          {verTodas ? 'Stock total' : 'Stock'}
                         </ColumnaOrdenable>
                       )}
                       <th className="hidden py-2 font-normal sm:table-cell">Estado</th>

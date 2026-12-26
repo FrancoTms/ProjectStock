@@ -1,6 +1,7 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { api } from '@/lib/api'
 import { leerFiltrosComunes, type UnidadMedida } from '@/lib/productos'
+import type { OrdenDeStock } from '@/lib/stock'
 
 // Los mismos que el backend (EstadoRecuento).
 export const ESTADOS_RECUENTO = {
@@ -79,6 +80,8 @@ export type ProductoAContar = {
   contadoEn: string | null
   // Quiénes lo contaron.
   contadores: string[]
+  // Góndola o estante en esa sucursal (HU-02-43). null = sin cargar.
+  ubicacion: string | null
   // No estaba en la lista: se sumó al escanearlo.
   agregado: boolean
   // Al revisarlo se pidió volver a contarlo.
@@ -190,7 +193,12 @@ export const useRecuento = (id: string) =>
 
 export type Avance = '' | 'SIN_CONTAR' | 'CONTADOS' | 'CON_DIFERENCIA' | 'AJUSTADOS'
 
-export type FiltrosAContar = { buscar: string; avance: Avance; pagina: number }
+export type FiltrosAContar = {
+  buscar: string
+  avance: Avance
+  orden: OrdenDeStock
+  pagina: number
+}
 
 export const useProductosAContar = (id: string, enCurso: boolean, filtros: FiltrosAContar) =>
   useQuery({

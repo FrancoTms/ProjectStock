@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { isAxiosError } from 'axios'
 import { useRef, useState } from 'react'
 import { MensajeCampo } from '@/components/AvisosFormulario'
+import { Ubicacion } from '@/components/CeldasStock'
 import { Input } from '@/components/ui/input'
 import { api } from '@/lib/api'
 import { mensajeDeError } from '@/lib/permisos'
@@ -142,6 +143,7 @@ export function FilaConteo({
             <span className="sm:hidden"> · Sistema: {formatearCantidad(stock, unidadMedida)}</span>
           )}
         </span>
+        <Ubicacion ubicacion={producto.ubicacion} />
         {contadores.length > 0 && (
           <span className="block text-xs wrap-anywhere text-muted-foreground">
             Contó {contadores.join(', ')}

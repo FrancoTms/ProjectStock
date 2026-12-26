@@ -2,7 +2,8 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { isAxiosError } from 'axios'
 import { useState } from 'react'
 import { AvisoError } from '@/components/AvisosFormulario'
-import { Buscador, FiltroLista, Paginas } from '@/components/Listado'
+import { Ubicacion } from '@/components/CeldasStock'
+import { Buscador, FiltroLista, OrdenarPor, Paginas } from '@/components/Listado'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { api } from '@/lib/api'
@@ -281,6 +282,7 @@ function Fila({
           {producto.agregado && ' · No estaba en la lista'}
           {producto.recontar && contado !== null && ' · Se volvió a contar'}
         </span>
+        <Ubicacion ubicacion={producto.ubicacion} />
         {contadores.length > 0 && (
           <span className="block text-xs wrap-anywhere text-muted-foreground">
             Contó {contadores.join(', ')}
@@ -344,6 +346,7 @@ export function RevisionRecuento({
     buscar: '',
     // Lo que hay que mirar. Si todo coincide, la lista entera.
     avance: conDiferencia ? 'CON_DIFERENCIA' : '',
+    orden: '',
     pagina: 1,
   })
   // Se conservan al cambiar de página o de filtro.
@@ -370,11 +373,15 @@ export function RevisionRecuento({
             diferencias={diferencias}
             elegidos={elegidos}
             onQuitarElegidos={() => setElegidos([])}
-            onVerAjustados={() => setFiltros({ buscar: '', avance: 'AJUSTADOS', pagina: 1 })}
+            onVerAjustados={() => cambiar({ buscar: '', avance: 'AJUSTADOS' })}
           />
         )}
         <div className="flex flex-wrap items-end gap-3">
-          <Buscador buscar={filtros.buscar} onBuscar={(buscar) => cambiar({ buscar })} />
+          <Buscador
+            buscar={filtros.buscar}
+            onBuscar={(buscar) => cambiar({ buscar })}
+            conUbicacion
+          />
           <FiltroLista
             id="avance"
             titulo="Mostrar"
@@ -390,6 +397,7 @@ export function RevisionRecuento({
             ]}
             onElegir={(avance) => cambiar({ avance: avance as Avance })}
           />
+          <OrdenarPor orden={filtros.orden} onElegir={(orden) => cambiar({ orden })} />
         </div>
         {lista.isPending && <p>Cargando…</p>}
         {lista.isError && (

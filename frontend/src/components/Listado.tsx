@@ -7,6 +7,7 @@ import { Label } from '@/components/ui/label'
 import { opcionesDe, useCategorias } from '@/lib/categorias'
 import { ESTILO_SELECT } from '@/lib/estilos'
 import { useMarcas } from '@/lib/marcas'
+import type { OrdenDeStock } from '@/lib/stock'
 
 // Lo que comparten el listado de productos y las pantallas de stock.
 
@@ -16,6 +17,7 @@ export function Buscador({
   onBuscar,
   onEnter,
   autoFocus,
+  conUbicacion = false,
 }: {
   buscar: string
   onBuscar: (texto: string) => void
@@ -23,6 +25,8 @@ export function Buscador({
   // puede escanear con la cámara.
   onEnter?: (texto: string) => void
   autoFocus?: boolean
+  // También busca por la ubicación en el depósito (HU-02-43).
+  conUbicacion?: boolean
 }) {
   const [texto, setTexto] = useState(buscar)
   const enviado = useRef(buscar)
@@ -61,7 +65,9 @@ export function Buscador({
       type="search"
       autoComplete="off"
       maxLength={100}
-      placeholder="Nombre, SKU o código de barras"
+      placeholder={
+        conUbicacion ? 'Nombre, SKU, código o ubicación' : 'Nombre, SKU o código de barras'
+      }
       value={texto}
       onChange={(e) => setTexto(e.target.value)}
     />
@@ -139,6 +145,26 @@ export function FiltroLista({
         ))}
       </select>
     </div>
+  )
+}
+
+// Por ubicación, para recorrer el depósito en orden (HU-02-43).
+export function OrdenarPor({
+  orden,
+  onElegir,
+}: {
+  orden: OrdenDeStock
+  onElegir: (orden: OrdenDeStock) => void
+}) {
+  return (
+    <FiltroLista
+      id="orden"
+      titulo="Ordenar por"
+      todas="Nombre"
+      elegida={orden}
+      opciones={[{ id: 'ubicacion', texto: 'Ubicación' }]}
+      onElegir={(elegido) => onElegir(elegido as OrdenDeStock)}
+    />
   )
 }
 
