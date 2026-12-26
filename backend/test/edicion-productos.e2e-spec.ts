@@ -578,6 +578,30 @@ describe('Edición de productos (e2e)', () => {
       }
     });
 
+    it('vienen los atributos y sus valores en orden, para duplicarlo', async () => {
+      const { body } = await crear({
+        ...YERBA,
+        variantes: {
+          atributos: ['Talle', 'Color'],
+          combinaciones: [
+            { valores: ['M', 'Rojo'] },
+            { valores: ['S', 'Azul'], precioVenta: 120 },
+          ],
+        },
+      }).expect(201);
+      expect(await abrir(body.id)).toMatchObject({
+        atributos: ['Talle', 'Color'],
+        variantes: [
+          { valores: ['M', 'Rojo'], precioPropio: false },
+          { valores: ['S', 'Azul'], precioPropio: true },
+        ],
+      });
+      expect(await abrir((await alta()).id)).toMatchObject({
+        atributos: [],
+        variantes: [],
+      });
+    });
+
     it('cambia lo propio de cada una; pueden pasarse el SKU y el código', async () => {
       const producto = await conVariantes([M, L]);
       const [{ id: m }, { id: l }] = producto.variantes;

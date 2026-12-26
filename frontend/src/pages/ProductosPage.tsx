@@ -6,6 +6,7 @@ import {
   ArrowUp,
   ChevronDown,
   ChevronRight,
+  Copy,
   Download,
   FileSpreadsheet,
   FileText,
@@ -267,15 +268,26 @@ function Fila({
           <td className="py-3 pl-2 text-right">
             <div className="flex flex-wrap justify-end gap-1">
               {puedeEditar && (
-                <Button size="icon-xs" variant="ghost" title="Editar" asChild>
-                  <Link
-                    to={`/productos/${producto.id}/editar`}
-                    state={{ listado: search }}
-                    aria-label={`Editar ${producto.nombre}`}
-                  >
-                    <Pencil aria-hidden />
-                  </Link>
-                </Button>
+                <>
+                  <Button size="icon-xs" variant="ghost" title="Editar" asChild>
+                    <Link
+                      to={`/productos/${producto.id}/editar`}
+                      state={{ listado: search }}
+                      aria-label={`Editar ${producto.nombre}`}
+                    >
+                      <Pencil aria-hidden />
+                    </Link>
+                  </Button>
+                  <Button size="icon-xs" variant="ghost" title="Duplicar" asChild>
+                    <Link
+                      to={`/productos/nuevo?duplicar=${producto.id}`}
+                      state={{ listado: search }}
+                      aria-label={`Duplicar ${producto.nombre}`}
+                    >
+                      <Copy aria-hidden />
+                    </Link>
+                  </Button>
+                </>
               )}
               {cambio && (
                 <Button

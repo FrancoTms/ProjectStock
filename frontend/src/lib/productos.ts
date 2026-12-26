@@ -103,6 +103,8 @@ export type ProductoEditable = {
   codigosBarras: string[]
   // Con variantes, el stock y los códigos de barras son de cada una.
   conVariantes: boolean
+  // Qué distingue a las variantes, en orden: Talle, Color…
+  atributos: string[]
   variantes: VarianteEditable[]
   // Con movimientos, la unidad de medida queda fija (HU-02-08).
   tieneMovimientos: boolean
@@ -113,6 +115,8 @@ export type ProductoEditable = {
 export type VarianteEditable = {
   id: string
   variante: string
+  // Uno por atributo, en el mismo orden.
+  valores: string[]
   sku: string
   precioVenta: string
   // false = sigue el precio del producto.

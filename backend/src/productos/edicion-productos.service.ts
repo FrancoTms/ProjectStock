@@ -60,6 +60,7 @@ const DATOS_EDITABLES = {
   categoria: { select: DATOS_CATEGORIA },
   marca: { select: DATOS_MARCA },
   codigosBarras: CODIGOS,
+  atributos: { orderBy: { posicion: 'asc' }, select: { nombre: true } },
   variantes: {
     orderBy: { ordenVariante: 'asc' },
     select: {
@@ -124,15 +125,18 @@ export class EdicionProductosService {
       where: { productoId: { in: idsDe(producto) } },
       select: { id: true },
     });
-    const { precioCosto, variantes, ...datos } = producto;
+    const { precioCosto, atributos, variantes, ...datos } = producto;
     return {
       ...datos,
       // Sin permiso no viene: es distinto de no tenerlo cargado.
       ...(permisos.includes('costos.ver') && { precioCosto }),
       codigosBarras: codigosDe(producto),
+      // Con los valores de cada variante, para armar un duplicado (HU-02-14).
+      atributos: atributos.map((a) => a.nombre),
       variantes: variantes.map((v) => ({
         id: v.id,
         variante: v.variante,
+        valores: v.valoresVariante.map((x) => x.valor),
         sku: v.sku,
         precioVenta: v.precioVenta,
         precioPropio: v.precioPropio,
