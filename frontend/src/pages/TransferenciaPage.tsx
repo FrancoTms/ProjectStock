@@ -5,6 +5,7 @@ import { Link, useLocation, useParams } from 'react-router-dom'
 import { AvisoError } from '@/components/AvisosFormulario'
 import { EstadoTransferencia } from '@/components/EstadoTransferencia'
 import { FechaEstimada } from '@/components/FechaEstimada'
+import { LotesMovidos } from '@/components/LotesMovidos'
 import { RecibirConDiferencias } from '@/components/RecibirConDiferencias'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
@@ -224,6 +225,7 @@ function Detalle({ transferencia }: { transferencia: TransferenciaDetallada }) {
                     <span className="font-medium">{conVariante(producto)}</span>
                   )}
                   <span className="block text-xs text-muted-foreground">{producto.sku}</span>
+                  <LotesMovidos movido={producto} unidad={producto.unidadMedida} />
                   <Diferencia producto={producto} origen={origen.nombre} />
                 </td>
                 <td className="py-3 text-right tabular-nums">

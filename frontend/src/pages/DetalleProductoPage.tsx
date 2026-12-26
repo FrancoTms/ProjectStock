@@ -4,6 +4,7 @@ import { Fragment, type ReactNode, useState } from 'react'
 import { Link, useLocation, useParams } from 'react-router-dom'
 import { AjusteStock } from '@/components/AjusteStock'
 import { CeldasStock, Ubicacion } from '@/components/CeldasStock'
+import { IdentificarLotes } from '@/components/IdentificarLotes'
 import { ImagenProducto } from '@/components/ImagenProducto'
 import { LlegadaEstimada } from '@/components/PorLlegar'
 import { Presentaciones } from '@/components/Presentaciones'
@@ -19,6 +20,7 @@ import {
   useDetalleProducto,
   useMovimientos,
 } from '@/lib/detalle-producto'
+import type { Lote } from '@/lib/lotes'
 import { mensajeDeError, usePermisos } from '@/lib/permisos'
 import { porcentaje } from '@/lib/precios'
 import { useFormato } from '@/lib/preferencias'
@@ -29,7 +31,7 @@ import {
   UNIDADES,
   useRutaListado,
 } from '@/lib/productos'
-import { conVariante, type StockDeSucursal } from '@/lib/stock'
+import { conVariante } from '@/lib/stock'
 import { useSucursalActiva } from '@/lib/sucursales'
 import { Aviso } from '@/pages/PerfilPage'
 
@@ -60,6 +62,7 @@ function Dato({ nombre, children }: { nombre: string; children: ReactNode }) {
 function Datos({ producto }: { producto: ProductoDetallado }) {
   const { categoria, codigosBarras, conVariantes, descripcion, marca, sku, unidadMedida } =
     producto
+  const { controlaVencimiento } = producto
   return (
     <Card>
       <CardHeader>
@@ -74,6 +77,9 @@ function Datos({ producto }: { producto: ProductoDetallado }) {
           <Dato nombre="Categoría">{categoria ? nombreCompleto(categoria) : '—'}</Dato>
           <Dato nombre="Marca">{marca?.nombre ?? '—'}</Dato>
           <Dato nombre="Unidad de medida">{UNIDADES[unidadMedida].nombre}</Dato>
+          {controlaVencimiento && (
+            <Dato nombre="Lotes y vencimiento">Los controla: sale primero lo que vence antes</Dato>
+          )}
           <div className="sm:col-span-2">
             <Dato nombre="Descripción">
               <span className="whitespace-pre-line">{descripcion ?? '—'}</span>
@@ -194,6 +200,64 @@ function Variantes({ variantes }: { variantes: ProductoDetallado['variantes'] })
   )
 }
 
+// Cuánto hay de cada lote (HU-02-39), primero el que vence antes.
+function Lotes({
+  lotes: { lista, sinLote },
+  unidad,
+  de,
+  onIdentificar,
+}: {
+  lotes: { lista: Lote[]; sinLote: string }
+  unidad: UnidadMedida
+  // De qué producto y dónde, para los lectores de pantalla.
+  de: string
+  // Sin permiso para ajustar, no se puede.
+  onIdentificar?: () => void
+}) {
+  const formato = useFormato()
+  const suelto = Number(sinLote)
+  return (
+    <ul
+      aria-label={`Lotes de ${de}`}
+      className="grid max-w-md gap-1 rounded-lg bg-muted/50 px-3 py-2 text-xs"
+    >
+      {lista.map(({ id, codigo, vencimiento, cantidad, vencido }) => (
+        <li key={id} className="flex items-baseline justify-between gap-3">
+          <span className="min-w-0 wrap-anywhere">
+            <span className="font-medium">{codigo}</span>{' '}
+            <span className={vencido ? 'font-medium text-destructive' : 'text-muted-foreground'}>
+              {vencido ? 'venció' : 'vence'} el {formato.dia(vencimiento)}
+            </span>
+          </span>
+          <span className="whitespace-nowrap tabular-nums">
+            {formatearCantidad(cantidad, unidad)}
+          </span>
+        </li>
+      ))}
+      {suelto !== 0 && (
+        <li className="flex items-baseline justify-between gap-3">
+          <span>
+            {suelto > 0 ? 'Sin lote' : 'Salió de más, sin lote'}
+            {suelto > 0 && onIdentificar && (
+              <>
+                {' · '}
+                <button type="button" className="underline" onClick={onIdentificar}>
+                  Indicar el lote
+                </button>
+              </>
+            )}
+          </span>
+          <span
+            className={`whitespace-nowrap tabular-nums ${suelto < 0 ? 'text-destructive' : ''}`}
+          >
+            {formatearCantidad(sinLote, unidad)}
+          </span>
+        </li>
+      )}
+    </ul>
+  )
+}
+
 // advertencia: se guardó, pero hay algo para revisar.
 type Resultado = { texto: string; advertencia: boolean }
 
@@ -209,7 +273,7 @@ function Stock({
   // El formulario abierto y en qué fila.
   const [editando, setEditando] = useState<{
     clave: string
-    que: 'ajuste' | 'ubicacion'
+    que: 'ajuste' | 'ubicacion' | 'lotes'
   } | null>(null)
   const [resultado, setResultado] = useState<Resultado | null>(null)
   const { activo, nombre, unidadMedida } = producto
@@ -222,7 +286,7 @@ function Stock({
 
   const fila = (
     { id, variante }: StockDetallado,
-    sucursal: StockDeSucursal,
+    sucursal: StockDetallado['sucursales'][number],
     titulo: string,
     sangria = '',
   ) => {
@@ -268,6 +332,25 @@ function Stock({
             </td>
           )}
         </tr>
+        {sucursal.lotes && Number(sucursal.cantidad) !== 0 && (
+          <tr>
+            <td colSpan={TODO_EL_ANCHO} className={`pb-3 ${sangria}`}>
+              <Lotes
+                lotes={sucursal.lotes}
+                unidad={unidadMedida}
+                de={`${deQue} en ${sucursal.nombre}`}
+                onIdentificar={
+                  operables.includes(sucursal.id)
+                    ? () => {
+                        setResultado(null)
+                        setEditando({ clave, que: 'lotes' })
+                      }
+                    : undefined
+                }
+              />
+            </td>
+          </tr>
+        )}
         {abierto && (
           <tr className="bg-muted/40">
             <td colSpan={TODO_EL_ANCHO} className="p-3">
@@ -281,6 +364,20 @@ function Stock({
                     setResultado({
                       texto: `Ajustamos el stock de ${deQue}${enCual}: ahora hay ${formatearCantidad(queda, unidadMedida)}.${enNegativo ? ' Quedó en negativo: revisalo cuando puedas.' : ''}`,
                       advertencia: enNegativo,
+                    })
+                  }}
+                  onCancelar={() => setEditando(null)}
+                />
+              ) : abierto === 'lotes' ? (
+                <IdentificarLotes
+                  producto={{ id, nombre, variante, unidadMedida }}
+                  sucursalId={sucursal.id}
+                  sinLote={sucursal.lotes?.sinLote ?? '0'}
+                  onGuardado={() => {
+                    setEditando(null)
+                    setResultado({
+                      texto: `Guardamos los lotes de ${deQue}${enCual}.`,
+                      advertencia: false,
                     })
                   }}
                   onCancelar={() => setEditando(null)}
@@ -457,7 +554,7 @@ function FilaMovimiento({
         <span className="block text-xs wrap-anywhere text-muted-foreground">{autor}</span>
       </td>
       <td className="py-3 pr-4 wrap-anywhere">
-        <QueMovimiento movimiento={movimiento} />
+        <QueMovimiento movimiento={movimiento} unidad={unidad} />
         {donde && <span className="block text-xs text-muted-foreground">{donde}</span>}
         {observacion && <span className="block text-xs text-muted-foreground">{observacion}</span>}
       </td>

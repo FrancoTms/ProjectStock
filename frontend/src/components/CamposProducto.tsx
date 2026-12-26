@@ -1,5 +1,6 @@
 import { type ComponentProps, type ReactNode, useState } from 'react'
 import { useController, type UseFormReturn, useWatch } from 'react-hook-form'
+import { Link } from 'react-router-dom'
 import { MensajeCampo } from '@/components/AvisosFormulario'
 import { CampoMarca } from '@/components/CampoMarca'
 import { CodigosBarras } from '@/components/CodigosBarras'
@@ -55,11 +56,18 @@ export function CamposProducto({
   children,
 }: Props) {
   const formato = useFormato()
-  const { puede } = usePermisos()
+  const { puede, data: mios } = usePermisos()
   const categorias = useCategorias()
-  const [unidad, precio, textoCosto, alicuota, marca] = useWatch({
+  const [unidad, precio, textoCosto, alicuota, marca, controlaVencimiento] = useWatch({
     control,
-    name: ['unidadMedida', 'precioVenta', 'precioCosto', 'alicuotaIva', 'marca'],
+    name: [
+      'unidadMedida',
+      'precioVenta',
+      'precioCosto',
+      'alicuotaIva',
+      'marca',
+      'controlaVencimiento',
+    ],
   })
   const { field: codigos, fieldState: estadoCodigos } = useController({
     control,
@@ -69,6 +77,7 @@ export function CamposProducto({
   const importe = leerImporte(precio)
   const costo = leerImporte(textoCosto)
   const verCostos = puede('costos.ver')
+  const conControl = mios?.plan?.funciones.includes('CONTROL_INVENTARIO') ?? false
   const conIva = `con IVA incluido${alicuota && ` (${porcentaje(alicuota)})`}`
 
   // Lo último que se escribió manda: al cambiar el costo, se recalcula lo otro.
@@ -96,7 +105,13 @@ export function CamposProducto({
   const campo = (
     nombre: Exclude<
       keyof ProductoForm,
-      'unidadMedida' | 'categoriaId' | 'marca' | 'alicuotaIva' | 'descripcion' | 'codigosBarras'
+      | 'unidadMedida'
+      | 'categoriaId'
+      | 'marca'
+      | 'alicuotaIva'
+      | 'descripcion'
+      | 'codigosBarras'
+      | 'controlaVencimiento'
     >,
     label: string,
     {
@@ -225,6 +240,35 @@ export function CamposProducto({
       </fieldset>
 
       {children}
+
+      {mios && (
+        <div className="grid gap-1 border-t pt-4">
+          <label className="flex w-fit items-center gap-2 font-medium">
+            <input
+              type="checkbox"
+              // Si ya lo lleva, se puede dejar de llevar con cualquier plan.
+              disabled={!conControl && !controlaVencimiento}
+              {...register('controlaVencimiento')}
+            />
+            Controlar lotes y vencimiento
+          </label>
+          <p className="text-sm text-muted-foreground">
+            {conControl ? (
+              'Al ingresar stock te pedimos el lote y la fecha de vencimiento, y al sacar sale primero el que vence antes.'
+            ) : (
+              <>
+                Tu plan{mios.plan ? ` ${mios.plan.nombre}` : ''} no incluye el control de
+                vencimientos.{' '}
+                {mios.rol?.esAdministrador && (
+                  <Link to="/planes" className="underline">
+                    Ver planes
+                  </Link>
+                )}
+              </>
+            )}
+          </p>
+        </div>
+      )}
 
       <fieldset className="grid gap-4 border-t pt-4">
         <legend className="sr-only">Datos opcionales</legend>

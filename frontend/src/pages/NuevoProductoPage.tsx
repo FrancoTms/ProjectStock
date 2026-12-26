@@ -73,10 +73,17 @@ function Formulario({ original }: { original?: Original }) {
   const { state } = useLocation()
   // Viene de escanear uno que no existe (HU-02-20).
   const [params, setParams] = useSearchParams()
+  const { data: mios } = usePermisos()
   const form = useForm<ProductoForm>({
     resolver: zodResolver(productoSchema),
     defaultValues: original
-      ? aDuplicado(original.producto)
+      ? {
+          ...aDuplicado(original.producto),
+          // Si el plan ya no lo incluye, no se podría guardar.
+          controlaVencimiento:
+            original.producto.controlaVencimiento &&
+            !!mios?.plan?.funciones.includes('CONTROL_INVENTARIO'),
+        }
       : {
           ...PRODUCTO_VACIO,
           codigosBarras: { lista: [], texto: params.get('codigo')?.trim() ?? '' },
@@ -87,7 +94,6 @@ function Formulario({ original }: { original?: Original }) {
     leerImporte,
   )
   // null = producto simple.
-  const { data: mios } = usePermisos()
   const [variantes, setVariantes] = useState<Variantes | null>(() =>
     // Si el plan ya no las incluye, no se podrían guardar.
     original && mios?.plan?.funciones.includes('PRODUCTOS_AVANZADOS')
@@ -117,14 +123,15 @@ function Formulario({ original }: { original?: Original }) {
         : null
       return { ...data, errorImagen }
     },
-    onSuccess: (_, { unidadMedida, categoriaId, marca, alicuotaIva }) => {
-      // La unidad, la categoría, la marca y el IVA suelen repetirse de un producto al siguiente.
+    onSuccess: (_, { unidadMedida, categoriaId, marca, alicuotaIva, controlaVencimiento }) => {
+      // La unidad, la categoría, la marca, el IVA y el control de vencimiento suelen repetirse de un producto al siguiente.
       reset({
         ...PRODUCTO_VACIO,
         unidadMedida,
         categoriaId,
         marca,
         alicuotaIva: aAlicuota(alicuotaIva),
+        controlaVencimiento,
       })
       setImagen(null)
       // Los atributos también; los valores se vuelven a elegir.

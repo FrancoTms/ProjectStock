@@ -5,6 +5,7 @@ import { useId, useRef, useState } from 'react'
 import { Link, Navigate } from 'react-router-dom'
 import { AgregarProductos } from '@/components/AgregarProductos'
 import { AvisoError, MensajeCampo } from '@/components/AvisosFormulario'
+import { ElegirLote } from '@/components/ElegirLote'
 import { ElegirSucursal } from '@/components/ElegirSucursal'
 import { Escaner } from '@/components/Escaner'
 import { FilaCantidad } from '@/components/FilaCantidad'
@@ -85,6 +86,7 @@ function Envio({
           productos: filas.map(({ linea, ajuste }) => ({
             productoId: linea.producto.id,
             cantidad: ajuste.cantidad,
+            loteId: linea.loteId,
           })),
         })
       ).data,
@@ -94,6 +96,7 @@ function Envio({
       onEnviada(enviada)
     },
     onError: (error) => {
+      void queryClient.invalidateQueries({ queryKey: ['stock', 'lotes'] })
       if (
         !isAxiosError<{
           codigo?: string
@@ -112,9 +115,9 @@ function Envio({
       void queryClient.invalidateQueries({ queryKey: ['empresa'] })
       const disponible = new Map(faltantes.map((f) => [f.productoId, f.disponible]))
       onLineas((antes) =>
-        antes.map(({ producto, texto }) => ({
+        antes.map(({ producto, ...linea }) => ({
+          ...linea,
           producto: { ...producto, cantidad: disponible.get(producto.id) ?? producto.cantidad },
-          texto,
         })),
       )
     },
@@ -137,6 +140,10 @@ function Envio({
         detalle="Para transferir mercadería hacen falta dos sucursales activas."
       />
     )
+  }
+  const cambiarLinea = (id: string, cambio: Partial<Linea>) => {
+    cambiar()
+    onLineas((antes) => antes.map((l) => (l.producto.id === id ? { ...l, ...cambio } : l)))
   }
   const lineaDelUltimo = lineas.find((l) => l.producto.id === ultimo?.id)
 
@@ -237,21 +244,25 @@ function Envio({
                     ajuste={ajuste}
                     error={ajuste.error}
                     reciente={linea.producto.id === ultimo?.id}
-                    onEscribir={(texto) => {
-                      cambiar()
-                      onLineas((antes) =>
-                        antes.map((l) =>
-                          l.producto.id === linea.producto.id ? { ...l, texto } : l,
-                        ),
-                      )
-                    }}
+                    onEscribir={(texto) => cambiarLinea(linea.producto.id, { texto })}
                     onQuitar={() => {
                       cambiar()
                       onLineas((antes) => antes.filter((l) => l.producto.id !== linea.producto.id))
                       campo.current?.focus()
                     }}
                     onListo={() => campo.current?.focus()}
-                  />
+                  >
+                    {linea.producto.controlaVencimiento && (
+                      <ElegirLote
+                        productoId={linea.producto.id}
+                        sucursalId={origen.id}
+                        unidad={linea.producto.unidadMedida}
+                        sale={ajuste.cantidad}
+                        elegido={linea.loteId ?? ''}
+                        onElegir={(loteId) => cambiarLinea(linea.producto.id, { loteId })}
+                      />
+                    )}
+                  </FilaCantidad>
                 ))}
               </tbody>
             </table>

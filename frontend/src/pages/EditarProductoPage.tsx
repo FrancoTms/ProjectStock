@@ -9,6 +9,7 @@ import { AvisoError } from '@/components/AvisosFormulario'
 import { CamposProducto } from '@/components/CamposProducto'
 import { EdicionVariantes } from '@/components/EditorVariantes'
 import { EditarImagen } from '@/components/ImagenProducto'
+import { PierdeLotes } from '@/components/PierdeLotes'
 import { PrecioBajoCosto } from '@/components/PrecioBajoCosto'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -71,6 +72,7 @@ const enTextos = (p: ProductoEditable, importe: Importe): [string, string][] => 
   ['Códigos de barras', p.codigosBarras.join(', ')],
   ['Costo', p.precioCosto ? importe(p.precioCosto) : ''],
   ['Alícuota de IVA', p.alicuotaIva === null ? '' : `${p.alicuotaIva.replace('.', ',')} %`],
+  ['Lotes y vencimiento', p.controlaVencimiento ? 'Los controla' : 'No los controla'],
   ['Descripción', p.descripcion ?? ''],
   ['Estado', p.activo ? 'Activo' : 'Inactivo'],
   ...p.variantes.flatMap((v): [string, string][] => [
@@ -145,7 +147,7 @@ function Formulario({
     resolver: zodResolver(productoSchema),
     defaultValues: aFormulario(producto),
   })
-  const { control, handleSubmit, setError, setFocus } = form
+  const { control, handleSubmit, setError, setFocus, setValue } = form
   const { puede } = usePermisos()
   const [importe, costo] = useWatch({ control, name: ['precioVenta', 'precioCosto'] }).map(
     leerImporte,
@@ -158,11 +160,13 @@ function Formulario({
   const guardar = useMutation({
     mutationFn: async ({
       datos,
-      aunqueBajoCosto,
+      ...confirmado
     }: {
       datos: ProductoForm
       // Ya se confirmó (HU-02-11).
       aunqueBajoCosto?: boolean
+      // Ya se confirmó (HU-02-39).
+      aunquePierdaLotes?: boolean
     }) =>
       (
         await api.patch<ProductoEditable>(`/productos/${producto.id}`, {
@@ -184,7 +188,7 @@ function Formulario({
               }
             : { codigosBarras: listaDeCodigos(datos.codigosBarras) }),
           actualizadoEn: (actual ?? producto).actualizadoEn,
-          aunqueBajoCosto,
+          ...confirmado,
         })
       ).data,
     onSuccess: ({ nombre }) => {
@@ -237,14 +241,16 @@ function Formulario({
   })
   const codigoError = codigoDe(guardar.error)
   const bajoCosto = precioBajoCosto(guardar.error)
+  const pierdeLotes = codigoError === 'PRODUCTO_CON_LOTES'
   // La confirmación vale para lo que se advirtió: si cambia algo, se controla de nuevo.
   const descartarAviso = () => {
-    if (bajoCosto) guardar.reset()
+    if (bajoCosto || pierdeLotes) guardar.reset()
   }
   // Los que ya se muestran en su campo o con lo que cambió la otra persona.
   const yaSeMuestra =
     campoRechazado(guardar.error) ||
     bajoCosto ||
+    pierdeLotes ||
     codigoError?.startsWith('UNIDAD_') ||
     (codigoError === 'PRODUCTO_CAMBIO' && actual)
 
@@ -315,6 +321,19 @@ function Formulario({
               onRevisar={() => {
                 guardar.reset()
                 setFocus('precioVenta')
+              }}
+            />
+          ) : pierdeLotes ? (
+            <PierdeLotes
+              mensaje={mensajeDeError(guardar.error, 'El producto tiene lotes con stock')}
+              guardando={guardar.isPending}
+              onGuardar={() =>
+                guardar.variables &&
+                guardar.mutate({ ...guardar.variables, aunquePierdaLotes: true })
+              }
+              onVolver={() => {
+                guardar.reset()
+                setValue('controlaVencimiento', true)
               }}
             />
           ) : actual ? (
