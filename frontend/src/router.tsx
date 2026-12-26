@@ -57,6 +57,7 @@ import { TransferenciaPage } from '@/pages/TransferenciaPage'
 import { TransferenciasPage } from '@/pages/TransferenciasPage'
 import { UsuariosPage } from '@/pages/UsuariosPage'
 import { ValorizacionPage } from '@/pages/ValorizacionPage'
+import { VencimientosPage } from '@/pages/VencimientosPage'
 import { VerificarCorreoPage } from '@/pages/VerificarCorreoPage'
 
 // Pantallas del menú ya programadas; las demás muestran "Próximamente".
@@ -185,6 +186,15 @@ export const router = createBrowserRouter([
             element: (
               <RutaConPermiso permisos={['stock.ver']}>
                 <AlertasStockPage />
+              </RutaConPermiso>
+            ),
+          },
+          // Sin función del plan: si la empresa baja de plan, sus lotes siguen venciendo.
+          {
+            path: '/stock/vencimientos',
+            element: (
+              <RutaConPermiso permisos={['stock.ver']}>
+                <VencimientosPage />
               </RutaConPermiso>
             ),
           },

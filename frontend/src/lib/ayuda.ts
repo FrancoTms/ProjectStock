@@ -266,6 +266,13 @@ export const PREGUNTAS: Pregunta[] = [
     permisos: ['productos.ver', 'productos.editar'],
   },
   {
+    pregunta: '¿Cómo me entero de que algo está por vencer?',
+    respuesta:
+      'Si el producto lleva control de vencimiento, te avisamos en la campana 30 días antes y otra vez cuando vence. En Inventario → Vencimientos ves todos los lotes vencidos y por vencer, con su cantidad y, si podés ver los costos, cuánto valen. Desde ahí podés dar de baja un lote vencido como merma. Los días de anticipación se cambian en las preferencias de la empresa.',
+    enlace: { texto: 'Ver los vencimientos', ruta: '/stock/vencimientos' },
+    permisos: ['stock.ver'],
+  },
+  {
     pregunta: '¿Cómo veo cuánto pierdo en mermas?',
     respuesta:
       'Con los planes Intermedio y Completo, desde Mermas. Ves cuántas unidades se perdieron de cada tipo y, si podés ver los costos, cuánto valen. Podés elegir las fechas y el tipo. Si tenés varias sucursales, también ves el total de cada una.',

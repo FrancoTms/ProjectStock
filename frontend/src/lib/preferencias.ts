@@ -47,6 +47,8 @@ export type Preferencias = {
   moneda: Moneda
   zonaHoraria: ZonaHoraria
   stockNegativo: ReglaStock
+  // Con cuánta anticipación se avisa que vence un lote (HU-02-40).
+  diasAvisoVencimiento: number
   // false = ya hay productos con precio u operaciones.
   monedaEditable: boolean
 }
