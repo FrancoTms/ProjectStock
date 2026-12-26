@@ -25,6 +25,7 @@ import { MermasController } from './../src/stock/mermas.controller.js';
 import { RecuentosController } from './../src/stock/recuentos.controller.js';
 import { StockController } from './../src/stock/stock.controller.js';
 import { TransferenciasController } from './../src/stock/transferencias.controller.js';
+import { ValorizacionController } from './../src/stock/valorizacion.controller.js';
 import { borrarEmpresas } from './borrar-empresas.js';
 import { borrarUsuarios } from './borrar-usuarios.js';
 import { verificarCorreo } from './verificar-correo.js';
@@ -39,6 +40,7 @@ const CONTROLADORES: Type[] = [
   MermasController,
   TransferenciasController,
   RecuentosController,
+  ValorizacionController,
 ];
 
 const VER: CodigoPermiso[] = ['productos.ver'];
@@ -50,6 +52,7 @@ const AJUSTAR: CodigoPermiso[] = ['stock.ver', 'stock.ajustar'];
 const TRANSFERIR: CodigoPermiso[] = ['stock.ver', 'stock.transferir'];
 const CONTAR: CodigoPermiso[] = ['recuentos.hacer'];
 const APROBAR: CodigoPermiso[] = ['recuentos.hacer', 'recuentos.aprobar'];
+const VALORIZAR: CodigoPermiso[] = ['stock.reportes', 'costos.ver'];
 
 // Qué permisos pide cada ruta del módulo. Los costos y los precios dependen de lo que
 // se mande o se muestre: se prueban con cada pantalla.
@@ -118,6 +121,9 @@ const RUTAS: Record<string, CodigoPermiso[]> = {
   'POST stock/recuentos/:id/aprobacion': APROBAR,
   'POST stock/recuentos/:id/reconteo': APROBAR,
   'POST stock/recuentos/:id/descarte': APROBAR,
+  'GET stock/valorizacion': VALORIZAR,
+  'GET stock/valorizacion/aparte': VALORIZAR,
+  'GET stock/valorizacion/excel': VALORIZAR,
 };
 
 const DE_STOCK = PERMISOS.filter((p) => p.modulo === 'Stock').map(

@@ -109,6 +109,10 @@ El catálogo y los precios son de la empresa; las cantidades, de cada sucursal (
   - `costo_unitario` guarda el costo de ese momento: el importe sale de ahí y no cambia si después cambia el costo. Se ve solo con `costos.ver`, así que no lo sumes al historial sin controlarlo
   - No se puede registrar más de lo que hay, aunque la empresa permita el stock negativo: van con `exigirDisponible` en `registrarMovimientos()`
   - Las cantidades se suman por unidad de medida: los kilos no se mezclan con las unidades
+- La valorización del inventario (`GET /stock/valorizacion`, `ValorizacionService`, HU-02-44) es el stock de hoy al último costo y al precio de venta. Depende de la función `REPORTE_VALORIZACION` del plan y pide `stock.reportes` y `costos.ver`, porque todo el reporte sale del costo:
+  - Suma solo lo que tiene costo cargado y stock mayor que 0. Lo demás va aparte (`GET /stock/valorizacion/aparte`): sin costo o con stock negativo. Un costo en 0 está cargado
+  - Se redondea a centavos cada producto en cada sucursal, y los totales suman eso: así coinciden con el detalle del Excel
+  - Incluye los productos inactivos que todavía tienen stock
 - La edición (`EdicionProductosService`) no toca el stock. El pedido lleva el `actualizadoEn` que se vio al abrir: si otra persona guardó en el medio, se rechaza con un 409 `PRODUCTO_CAMBIO` y la pantalla muestra qué cambió antes de pisarlo. Todo lo que modifique un producto fuera de ahí tiene que ir dentro de `conCupo()` y cambiar esa fecha
 - La baja (`EstadoProductosService`) es lógica: cambia `activo` y conserva el stock y los movimientos. La hace quien tiene el permiso `productos.desactivar` (el Dueño y los Administradores, salvo que se lo den a otro rol). Si queda stock, se rechaza con un 409 `PRODUCTO_CON_STOCK` hasta que se confirme con `aunqueTengaStock`
 - El detalle (`GET /productos/:id/detalle` y `/movimientos`, `DetalleProductosService`) muestra el stock y los movimientos de todas las sucursales en las que trabaja el usuario, no solo los de la elegida arriba. El margen es sobre el costo y sale de ahí
