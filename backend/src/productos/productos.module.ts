@@ -8,6 +8,8 @@ import { ActualizacionPreciosService } from './actualizacion-precios/actualizaci
 import { DetalleProductosService } from './detalle-productos.service.js';
 import { EdicionProductosService } from './edicion-productos.service.js';
 import { EstadoProductosService } from './estado-productos.service.js';
+import { EtiquetasController } from './etiquetas/etiquetas.controller.js';
+import { EtiquetasService } from './etiquetas/etiquetas.service.js';
 import { ExportacionProductosService } from './exportacion-productos.service.js';
 import { HistorialPreciosService } from './historial-precios.service.js';
 import { ImagenProductosService } from './imagen-productos.service.js';
@@ -22,6 +24,7 @@ import { ProductosService } from './productos.service.js';
   imports: [ArchivosModule, PermisosModule, PlanesModule, SucursalesModule],
   controllers: [
     ActualizacionPreciosController,
+    EtiquetasController,
     ImportacionProductosController,
     ProductosController,
   ],
@@ -30,6 +33,7 @@ import { ProductosService } from './productos.service.js';
     DetalleProductosService,
     EdicionProductosService,
     EstadoProductosService,
+    EtiquetasService,
     ExportacionProductosService,
     HistorialPreciosService,
     ImagenProductosService,
