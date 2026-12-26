@@ -18,6 +18,7 @@ export function Buscador({
   onEnter,
   autoFocus,
   conUbicacion = false,
+  conReferencia = false,
 }: {
   buscar: string
   onBuscar: (texto: string) => void
@@ -27,6 +28,8 @@ export function Buscador({
   autoFocus?: boolean
   // También busca por la ubicación en el depósito (HU-02-43).
   conUbicacion?: boolean
+  // También busca por para quién es la reserva (HU-02-42).
+  conReferencia?: boolean
 }) {
   const [texto, setTexto] = useState(buscar)
   const enviado = useRef(buscar)
@@ -66,7 +69,11 @@ export function Buscador({
       autoComplete="off"
       maxLength={100}
       placeholder={
-        conUbicacion ? 'Nombre, SKU, código o ubicación' : 'Nombre, SKU o código de barras'
+        conUbicacion
+          ? 'Nombre, SKU, código o ubicación'
+          : conReferencia
+            ? 'Cliente, producto, SKU o código'
+            : 'Nombre, SKU o código de barras'
       }
       value={texto}
       onChange={(e) => setTexto(e.target.value)}

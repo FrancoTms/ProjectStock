@@ -24,6 +24,9 @@ export type StockDetallado = {
   id: string
   variante: string | null
   total: string
+  // Del total (HU-02-42).
+  reservado: string
+  disponible: string
   // Primero lo que llega antes (HU-02-41). No suma en el total.
   porLlegar: EntregaPorLlegar[]
   sucursales: (StockDeSucursal & {

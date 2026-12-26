@@ -23,7 +23,7 @@ export const PREGUNTAS: Pregunta[] = [
   {
     pregunta: '¿Cómo elijo qué puede hacer cada rol?',
     respuesta:
-      'En Usuarios y roles, con "Editar permisos". Por separado podés habilitar ver y editar productos, ver costos, cambiar precios, ajustar stock, transferir, hacer y aprobar recuentos y ver reportes. Con el plan Intermedio elegís los de la cuenta de empleado, que al principio solo consulta productos y stock; con el Completo, los de cada rol. Los cambios valen al instante.',
+      'En Usuarios y roles, con "Editar permisos". Por separado podés habilitar ver y editar productos, ver costos, cambiar precios, ajustar stock, transferir, reservar, hacer y aprobar recuentos y ver reportes. Con el plan Intermedio elegís los de la cuenta de empleado, que al principio solo consulta productos y stock; con el Completo, los de cada rol. Los cambios valen al instante.',
     enlace: { texto: 'Ir a Usuarios y roles', ruta: '/usuarios' },
     permisos: ['usuarios.ver', 'roles.gestionar'],
   },
@@ -208,6 +208,13 @@ export const PREGUNTAS: Pregunta[] = [
       'Definí su mínimo en Inventario. Cuando un movimiento lo deja en esa cantidad o menos, te avisamos en la campana y queda en Inventario → Alertas hasta que se recupere. Si se queda sin stock, te avisamos de nuevo. En las preferencias de avisos podés pedirlo también por correo.',
     enlace: { texto: 'Ver las alertas', ruta: '/stock/alertas' },
     permisos: ['stock.ver'],
+  },
+  {
+    pregunta: '¿Cómo reservo mercadería para un cliente?',
+    respuesta:
+      'Con los planes Intermedio y Completo, desde Inventario o desde el detalle del producto, con el botón Reservar. Indicá cuánto, para quién y hasta qué día. El stock no cambia, pero baja lo disponible, y lo reservado no se puede enviar a otra sucursal. Al pasar ese día o si la cancelás, vuelve a estar disponible. En Inventario → Reservas ves todas. La cuenta de empleado necesita el permiso para reservar.',
+    enlace: { texto: 'Ver las reservas', ruta: '/stock/reservas' },
+    permisos: ['stock.ver', 'stock.reservar'],
   },
   {
     pregunta: '¿Cómo corrijo el stock de un producto?',

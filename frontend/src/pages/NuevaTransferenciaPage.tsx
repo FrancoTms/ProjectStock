@@ -21,14 +21,14 @@ import { useEmpresaActual } from '@/lib/empresa'
 import { type Linea, loEscaneado, sumarProducto, useEscaneo } from '@/lib/escaneo'
 import { ESTILO_SELECT } from '@/lib/estilos'
 import { useFormato } from '@/lib/preferencias'
-import { formatearCantidad } from '@/lib/productos'
+import { formatearCantidad, loQueQueda } from '@/lib/productos'
 import { type SucursalPropia, useSucursalParaOperar } from '@/lib/sucursales'
 import { useDestinos, useProductosParaTransferir } from '@/lib/transferencias'
 
 // El mismo que el backend (transferencias.dto.ts).
 const MAXIMO = 200
 
-type Enviada = { id: string; enNegativo: string[] }
+type Enviada = { id: string; enNegativo: string[]; sinReserva: string[] }
 
 function Envio({
   origen,
@@ -66,7 +66,8 @@ function Envio({
     ajuste: calcularAjuste(
       'RESTAR',
       linea.texto,
-      Number(linea.producto.cantidad),
+      // Lo reservado para clientes no se puede enviar (HU-02-42).
+      loQueQueda(linea.producto.cantidad, linea.producto.reservado),
       linea.producto.unidadMedida,
     ),
   }))
@@ -100,7 +101,7 @@ function Envio({
       if (
         !isAxiosError<{
           codigo?: string
-          faltantes?: { productoId: string; disponible: string }[]
+          faltantes?: { productoId: string; disponible: string; reservado?: string }[]
         }>(error)
       ) {
         return
@@ -113,11 +114,16 @@ function Envio({
       }
       // Salió algo mientras tanto o cambiaron la regla: se muestra lo que hay ahora.
       void queryClient.invalidateQueries({ queryKey: ['empresa'] })
-      const disponible = new Map(faltantes.map((f) => [f.productoId, f.disponible]))
+      const hay = new Map(
+        faltantes.map(({ productoId, disponible, reservado = '0' }) => [
+          productoId,
+          { cantidad: String(Number(disponible) + Number(reservado)), reservado },
+        ]),
+      )
       onLineas((antes) =>
         antes.map(({ producto, ...linea }) => ({
           ...linea,
-          producto: { ...producto, cantidad: disponible.get(producto.id) ?? producto.cantidad },
+          producto: { ...producto, ...hay.get(producto.id) },
         })),
       )
     },
@@ -208,8 +214,8 @@ function Envio({
           buscar={buscar}
           onBuscar={setBuscar}
           resultado={encontrados}
-          detalle={({ sku, cantidad, unidadMedida }) =>
-            `${sku} · Hay ${formatearCantidad(cantidad, unidadMedida)}`
+          detalle={({ sku, cantidad, reservado, unidadMedida }) =>
+            `${sku} · Hay ${formatearCantidad(String(loQueQueda(cantidad, reservado)), unidadMedida)}`
           }
           deshabilitado={enviar.isPending}
           onAgregar={(producto) => {
@@ -283,8 +289,8 @@ function Envio({
             {enNegativo && (
               <p className={`text-sm ${seRechaza ? 'text-destructive' : 'text-amber-900'}`}>
                 {seRechaza
-                  ? 'No alcanza en los marcados en rojo: tu empresa no permite que el stock quede en negativo.'
-                  : 'Sale más de lo que hay en los marcados en rojo: van a quedar en negativo.'}
+                  ? 'No alcanza en los marcados en rojo: tu empresa no permite sacar más de lo disponible.'
+                  : 'Sale más de lo disponible en los marcados en rojo: van a quedar en negativo o sin alcanzar para lo reservado.'}
               </p>
             )}
             {lineas.length > MAXIMO && (
@@ -344,7 +350,11 @@ export function NuevaTransferenciaPage() {
       <Navigate
         replace
         to={`/stock/transferencias/${enviada.id}`}
-        state={{ enviada: true, enNegativo: enviada.enNegativo.length }}
+        state={{
+          enviada: true,
+          enNegativo: enviada.enNegativo.length,
+          sinReserva: enviada.sinReserva.length,
+        }}
       />
     )
   }

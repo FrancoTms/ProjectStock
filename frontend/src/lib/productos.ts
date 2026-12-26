@@ -153,6 +153,10 @@ export function precioBajoCosto(error: unknown) {
   return codigo === 'PRECIO_BAJO_COSTO' ? { variantes } : undefined
 }
 
+// El stock menos lo reservado (HU-02-42), sin los errores de redondeo de 0,3 - 0,1.
+export const loQueQueda = (stock: string, reservado: string | null = '0') =>
+  Number((Number(stock) - Number(reservado ?? 0)).toFixed(3))
+
 export type VarianteListada = {
   id: string
   variante: string
@@ -160,6 +164,8 @@ export type VarianteListada = {
   precioVenta: string
   activo: boolean
   stock: string | null
+  // Lo apartado para clientes (HU-02-42), dentro de ese stock.
+  reservado: string | null
   // En esa sucursal (HU-02-43). null = sin cargar, o se ven varias juntas.
   ubicacion: string | null
   // La encontraron los filtros a ella, no al producto entero.
@@ -179,6 +185,8 @@ export type ProductoListado = {
   precio: { desde: string; hasta: string }
   // El de la sucursal elegida, o la suma. null = sin permiso o sin sucursales.
   stock: string | null
+  // Lo apartado para clientes (HU-02-42), dentro de ese stock.
+  reservado: string | null
   // Con variantes, la tiene cada una.
   ubicacion: string | null
   variantes: VarianteListada[]

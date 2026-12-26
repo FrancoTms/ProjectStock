@@ -64,7 +64,12 @@ export type TipoMovimiento = keyof typeof TIPOS_MOVIMIENTO
 export const CODIGOS_NIVEL = Object.keys(NIVELES) as Nivel[]
 
 type Cantidades = {
+  // El stock físico.
   cantidad: string
+  // Lo apartado para clientes (HU-02-42), y lo que queda: el stock menos lo reservado.
+  // Negativo = se perdió algo que estaba reservado.
+  reservado: string
+  disponible: string
   // null = sin definir.
   minimo: string | null
   maximo: string | null
