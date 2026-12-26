@@ -259,6 +259,13 @@ export const PREGUNTAS: Pregunta[] = [
     permisos: ['stock.ver', 'stock.ajustar'],
   },
   {
+    pregunta: '¿Cómo llevo los lotes y las fechas de vencimiento?',
+    respuesta:
+      'Con los planes Intermedio y Completo, al crear o editar el producto marcá "Controlar lotes y vencimiento". Desde ahí, cada vez que ingresa stock te pedimos el lote y cuándo vence. Al sacar se descuenta primero el que vence antes, y en ajustes, mermas y transferencias podés elegir otro. En el producto ves cuánto hay de cada lote. Lo que tenías antes queda sin lote: ahí mismo podés indicar de cuál es.',
+    enlace: { texto: 'Ir a Productos', ruta: '/productos' },
+    permisos: ['productos.ver', 'productos.editar'],
+  },
+  {
     pregunta: '¿Cómo veo cuánto pierdo en mermas?',
     respuesta:
       'Con los planes Intermedio y Completo, desde Mermas. Ves cuántas unidades se perdieron de cada tipo y, si podés ver los costos, cuánto valen. Podés elegir las fechas y el tipo. Si tenés varias sucursales, también ves el total de cada una.',

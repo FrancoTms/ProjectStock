@@ -390,6 +390,7 @@ Table productos {
   variante varchar(160) [note: 'sus valores: "M / Rojo"']
   orden_variante int
   precio_propio boolean [not null, default: false, note: 'false = precio_venta sigue al del producto que la agrupa']
+  controla_vencimiento boolean [not null, default: false, note: 'su stock se lleva por lote (HU-02-39). En las variantes, el del producto que las agrupa']
   creado_en datetime
   actualizado_en datetime
   indexes {
@@ -457,6 +458,22 @@ Table stock {
   Note: 'Stock actual de cada producto en cada sucursal. La fila existe siempre, aunque sea en 0, salvo en los que agrupan variantes'
 }
 
+Table lotes {
+  id varchar [pk]
+  negocio_id varchar [not null]
+  producto_id varchar [not null, ref: > productos.id, note: 'FK compuesta con negocio_id']
+  sucursal_id varchar [not null, ref: > sucursales.id, note: 'FK compuesta con negocio_id']
+  codigo varchar(50) [not null]
+  vencimiento date [not null, note: 'ese día todavía sirve']
+  cantidad decimal(12,3) [not null, default: 0, note: 'nunca negativa']
+  creado_en datetime
+  indexes {
+    (producto_id, sucursal_id, codigo, vencimiento) [unique]
+    (negocio_id, vencimiento)
+  }
+  Note: 'Solo en productos con controla_vencimiento (HU-02-39). Lo que falta para llegar al stock está sin lote'
+}
+
 Enum tipo_movimiento {
   CARGA_INICIAL
   COMPRA
@@ -518,6 +535,17 @@ Table movimientos_stock {
     (anula_id, negocio_id) [unique]
   }
   Note: 'Historial: de acá sale el stock y lo usa la IA para predecir. No se edita ni se borra'
+}
+
+Table movimiento_lotes {
+  movimiento_id varchar [not null, ref: > movimientos_stock.id, note: 'FK compuesta con negocio_id']
+  lote_id varchar [not null, ref: > lotes.id, note: 'FK compuesta con negocio_id']
+  negocio_id varchar [not null]
+  cantidad decimal(12,3) [not null, note: '+ entra / - sale']
+  indexes {
+    (movimiento_id, lote_id) [pk]
+  }
+  Note: 'De qué lotes fue cada movimiento. No se edita ni se borra'
 }
 
 Table historial_precios {

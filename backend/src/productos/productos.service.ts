@@ -71,6 +71,9 @@ export class ProductosService {
     if (typeof datos.precioCosto === 'number') {
       await this.permisos.exigir(actorId, ['costos.ver']);
     }
+    if (datos.controlaVencimiento) {
+      await this.control.exigirFuncion(negocioId, 'CONTROL_INVENTARIO');
+    }
     if (variantes) {
       await this.control.exigirFuncion(negocioId, 'PRODUCTOS_AVANZADOS');
       if (codigosBarras.length) {
@@ -151,6 +154,7 @@ export class ProductosService {
           sku,
           codigoBarras: codigosBarras,
           unidadMedida: producto.unidadMedida,
+          controlaVencimiento: datos.controlaVencimiento || null,
           categoria: categoria && nombreCompletoCategoria(categoria),
           marca: marca?.nombre,
           precioVenta: Number(producto.precioVenta),
@@ -173,7 +177,12 @@ export class ProductosService {
     negocioId: string,
     padre: Pick<
       CrearProductoDto,
-      'nombre' | 'unidadMedida' | 'precioVenta' | 'precioCosto' | 'alicuotaIva'
+      | 'nombre'
+      | 'unidadMedida'
+      | 'precioVenta'
+      | 'precioCosto'
+      | 'alicuotaIva'
+      | 'controlaVencimiento'
     > & { id: string; sku: string },
     { atributos, combinaciones }: VariantesDto,
   ) {
@@ -209,6 +218,7 @@ export class ProductosService {
           unidadMedida: padre.unidadMedida,
           precioCosto: padre.precioCosto,
           alicuotaIva: padre.alicuotaIva,
+          controlaVencimiento: padre.controlaVencimiento,
           sku: v.sku,
           variante: v.variante,
           ordenVariante,

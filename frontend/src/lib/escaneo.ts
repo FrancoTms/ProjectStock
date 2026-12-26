@@ -1,6 +1,7 @@
 import { isAxiosError } from 'axios'
 import { useState } from 'react'
 import { api } from '@/lib/api'
+import type { LoteEscrito } from '@/lib/lotes'
 import { mensajeDeError } from '@/lib/permisos'
 import { aTextoCantidad, leerCantidad } from '@/lib/productos'
 import { conVariante, type ProductoEnStock } from '@/lib/stock'
@@ -29,6 +30,8 @@ export type ProductoEscaneado = Pick<
 > & {
   // Lo que suma: 1 o, con el código de un bulto, lo que trae (HU-02-09). Solo al escanearlo.
   unidades?: string
+  // Se lleva por lote, con fecha de vencimiento (HU-02-39).
+  controlaVencimiento: boolean
   // "Caja x 12". null = es el código del producto suelto.
   presentacion?: string | null
 }
@@ -38,7 +41,13 @@ export const loEscaneado = (producto: ProductoEscaneado) =>
   [conVariante(producto), producto.presentacion].filter(Boolean).join(', ')
 
 // Un producto de la lista, con la cantidad como se escribe.
-export type Linea = { producto: ProductoEscaneado; texto: string }
+export type Linea = {
+  producto: ProductoEscaneado
+  texto: string
+  // Con control de vencimiento (HU-02-39): de qué lotes es lo que entra, o de cuál sale.
+  lotes?: LoteEscrito[]
+  loteId?: string
+}
 
 export type Rechazado = { codigo: string; mensaje: string; noExiste: boolean }
 
@@ -52,7 +61,7 @@ export function sumarProducto(lineas: Linea[], producto: ProductoEscaneado): Lin
     if (linea.producto.id !== producto.id) return linea
     const cantidad = (leerCantidad(linea.texto) ?? 0) + suma
     // Sin los errores de redondeo de 0,1 + 0,2. El stock también se actualiza.
-    return { producto, texto: aTextoCantidad(cantidad.toFixed(3)) }
+    return { ...linea, producto, texto: aTextoCantidad(cantidad.toFixed(3)) }
   })
 }
 

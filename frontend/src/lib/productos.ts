@@ -70,6 +70,8 @@ export type NuevoProducto = {
   marca: string
   precioCosto: number | null
   alicuotaIva: number | null
+  // Su stock se lleva por lote, con fecha de vencimiento (HU-02-39).
+  controlaVencimiento: boolean
   // null = producto simple.
   variantes: NuevasVariantes | null
   // Ya se confirmó que se vende por debajo del costo (HU-02-11).
@@ -95,6 +97,7 @@ export type ProductoEditable = {
   // null = sin cargar. No viene si no tiene permiso para verlo.
   precioCosto?: string | null
   alicuotaIva: string | null
+  controlaVencimiento: boolean
   // Cambia cada vez que se reemplaza; null = sin imagen (HU-02-10).
   imagen: string | null
   activo: boolean

@@ -104,14 +104,23 @@ export class AjusteStockService {
       where: { productoId: producto.id, sucursalId },
       select: { cantidad: true },
     });
-    const { id, sku, nombre, variante, unidadMedida, unidades, presentacion } =
-      producto;
+    const {
+      id,
+      sku,
+      nombre,
+      variante,
+      unidadMedida,
+      controlaVencimiento,
+      unidades,
+      presentacion,
+    } = producto;
     return {
       id,
       sku,
       nombre,
       variante,
       unidadMedida,
+      controlaVencimiento,
       cantidad,
       unidades,
       presentacion,
@@ -140,35 +149,54 @@ export class AjusteStockService {
     const filtro = buscar
       ? Prisma.sql`AND ((${coincide(buscar, 'v')}) OR (${coincide(buscar, 'p')}))`
       : Prisma.empty;
-    return this.prisma.deEmpresa(negocioId).$queryRaw<
+    const productos = await this.prisma.deEmpresa(negocioId).$queryRaw<
       {
         id: string;
         sku: string;
         nombre: string;
         variante: string | null;
         unidadMedida: UnidadMedida;
+        // Llega como 0 o 1.
+        controlaVencimiento: number;
         cantidad: Prisma.Decimal;
       }[]
     >(Prisma.sql`
       SELECT v.id, v.sku, v.nombre, v.variante, v.unidad_medida AS unidadMedida,
-        s.cantidad
+        v.controla_vencimiento AS controlaVencimiento, s.cantidad
       FROM productos v
       JOIN productos p ON p.id = COALESCE(v.producto_padre_id, v.id)
       JOIN stock s ON s.producto_id = v.id AND s.sucursal_id = ${sucursalId}
       WHERE v.negocio_id = ${negocioId} AND v.activo = true ${filtro}
       ORDER BY s.cantidad > 0 DESC, p.nombre, p.id, v.orden_variante, v.id
       LIMIT ${MAXIMO_BUSQUEDA}`);
+    return productos.map((p) => ({
+      ...p,
+      controlaVencimiento: !!p.controlaVencimiento,
+    }));
   }
 
   async ajustar(
     negocioId: string,
     actorId: string,
-    { productoId, cantidad, stockActual, bulto, ...datos }: AjustarStockDto,
+    {
+      productoId,
+      cantidad,
+      stockActual,
+      bulto,
+      lotes,
+      loteId,
+      ...datos
+    }: AjustarStockDto,
   ) {
     const [{ stock, enNegativo }] = await this.ajustarVarios(
       negocioId,
       actorId,
-      { ...datos, productos: [{ productoId, cantidad, stockActual, bulto }] },
+      {
+        ...datos,
+        productos: [
+          { productoId, cantidad, stockActual, bulto, lotes, loteId },
+        ],
+      },
     );
     return { stock, enNegativo };
   }
@@ -221,6 +249,7 @@ export class AjusteStockService {
       exigirSinCambios(lineas);
       const ajustes = lineas.map((linea) => {
         const { productoId, nombre, cantidad, habia, detalleBulto } = linea;
+        const { lotes, loteId } = linea;
         const diferencia = diferenciaDe(operacion, cantidad, habia);
         const queda = habia.plus(diferencia);
         if (diferencia.isZero()) {
@@ -242,6 +271,9 @@ export class AjusteStockService {
           queda,
           // Al fijar, lo que se movió no es lo que se escribió.
           detalleBulto: operacion === 'FIJAR' ? undefined : detalleBulto,
+          // Al fijar puede entrar o salir.
+          lotes: diferencia.gt(0) ? lotes : undefined,
+          loteId: diferencia.gt(0) ? undefined : loteId,
         };
       });
 
@@ -252,10 +284,12 @@ export class AjusteStockService {
         motivo,
         observacion,
         movimientos: ajustes.map(
-          ({ productoId, diferencia, detalleBulto }) => ({
+          ({ productoId, diferencia, detalleBulto, lotes, loteId }) => ({
             productoId,
             cantidad: diferencia,
             detalleBulto,
+            lotes,
+            loteId,
           }),
         ),
       });

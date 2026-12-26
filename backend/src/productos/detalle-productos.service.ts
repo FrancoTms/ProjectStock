@@ -4,6 +4,12 @@ import { Prisma } from '../generated/prisma/client.js';
 import { DATOS_MARCA } from '../marcas/marcas.js';
 import { PermisosService } from '../permisos/permisos.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import {
+  aLotes,
+  buscarLotes,
+  LOTES_DE_MOVIMIENTO,
+  sumarLotes,
+} from '../stock/lotes.js';
 import { A_REPONER, type Nivel, nivelDe } from '../stock/niveles.js';
 import { buscarPorLlegar } from '../stock/por-llegar.js';
 import { AccesoSucursalesService } from '../sucursales/acceso-sucursales.service.js';
@@ -56,6 +62,7 @@ export class DetalleProductosService {
         imagen: true,
         activo: true,
         conVariantes: true,
+        controlaVencimiento: true,
         categoria: { select: DATOS_CATEGORIA },
         marca: { select: DATOS_MARCA },
         codigosBarras: CODIGOS,
@@ -99,6 +106,7 @@ export class DetalleProductosService {
             negocioId,
             usuarioId,
             datos.conVariantes ? variantes : [{ id, variante: null }],
+            datos.controlaVencimiento,
           )
         : null,
     };
@@ -139,6 +147,7 @@ export class DetalleProductosService {
         stockResultante: true,
         bultos: true,
         presentacion: true,
+        lotes: LOTES_DE_MOVIMIENTO,
         motivo: true,
         observacion: true,
         transferenciaId: true,
@@ -152,11 +161,14 @@ export class DetalleProductosService {
       },
     });
     return {
-      movimientos: movimientos.map(({ producto, sucursal, ...datos }) => ({
-        ...datos,
-        variante: producto.variante,
-        sucursal: sucursal.nombre,
-      })),
+      movimientos: movimientos.map(
+        ({ producto, sucursal, lotes, ...datos }) => ({
+          ...datos,
+          lotes: aLotes(lotes),
+          variante: producto.variante,
+          sucursal: sucursal.nombre,
+        }),
+      ),
       total,
       pagina,
       paginas,
@@ -168,6 +180,7 @@ export class DetalleProductosService {
     negocioId: string,
     usuarioId: string,
     productos: { id: string; variante: string | null }[],
+    controlaVencimiento: boolean,
   ) {
     const sucursales = await this.acceso.disponibles(usuarioId);
     const filas =
@@ -190,6 +203,29 @@ export class DetalleProductosService {
       productos.map((p) => p.id),
       sucursales.map((s) => s.id),
     );
+    const lotes = controlaVencimiento
+      ? await buscarLotes(
+          this.prisma.deEmpresa(negocioId),
+          productos.map((p) => p.id),
+          sucursales.map((s) => s.id),
+        )
+      : [];
+    // null = no lleva control de vencimiento (HU-02-39).
+    const lotesEn = (
+      productoId: string,
+      sucursalId: string,
+      cantidad: Prisma.Decimal,
+    ) => {
+      if (!controlaVencimiento) return null;
+      const suyos = lotes.filter(
+        (l) => l.productoId === productoId && l.sucursalId === sucursalId,
+      );
+      return {
+        lista: suyos.map(({ productoId: _, sucursalId: __, ...lote }) => lote),
+        // Con la lista, suma el stock. Negativo = salió más de lo que había.
+        sinLote: cantidad.minus(sumarLotes(suyos)),
+      };
+    };
     return productos.map(({ id, variante }) => {
       const suyas = filas.filter((f) => f.productoId === id);
       const entregas = enCamino.filter((e) => e.productoId === id);
@@ -212,6 +248,7 @@ export class DetalleProductosService {
               reponer,
               nivel,
               ubicacion,
+              lotes: lotesEn(id, sucursal.id, cantidad),
             })),
         ),
       };

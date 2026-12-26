@@ -2,8 +2,10 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { isAxiosError } from 'axios'
 import { useId, useState } from 'react'
 import { MensajeCampo } from '@/components/AvisosFormulario'
+import { ElegirLote } from '@/components/ElegirLote'
 import { ElegirPresentacion } from '@/components/ElegirPresentacion'
 import type { ProductoElegido } from '@/components/LimitesStock'
+import { LotesEntrada } from '@/components/LotesEntrada'
 import { MotivoAjuste } from '@/components/MotivoAjuste'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -11,6 +13,7 @@ import { Label } from '@/components/ui/label'
 import { calcularAjuste, CODIGOS_OPERACION, type Operacion, OPERACIONES } from '@/lib/ajustes'
 import { api } from '@/lib/api'
 import { useEmpresaActual } from '@/lib/empresa'
+import { LOTE_VACIO, leerLotes, redondear, sentidoDe, useLotes } from '@/lib/lotes'
 import { mensajeDeError } from '@/lib/permisos'
 import { aBulto, presentacionCambiada, usePresentaciones } from '@/lib/presentaciones'
 import { formatearCantidad } from '@/lib/productos'
@@ -42,7 +45,13 @@ export function AjusteStock({
   const presentacion = presentaciones.find((p) => p.id === presentacionId) ?? null
   const [motivo, setMotivo] = useState<MotivoDeAjuste | ''>('')
   const [observacion, setObservacion] = useState('')
-  const [errores, setErrores] = useState<{ cantidad?: string; motivo?: string }>({})
+  // Con control de vencimiento (HU-02-39): de qué lotes es lo que entra, o de cuál sale.
+  const { data: actuales } = useLotes(producto.id, sucursal.id)
+  const [lotes, setLotes] = useState([LOTE_VACIO])
+  const [loteId, setLoteId] = useState('')
+  const [errores, setErrores] = useState<{ cantidad?: string; motivo?: string; lotes?: string }>(
+    {},
+  )
   const { unidadMedida } = producto
   const actual = Number(stock)
 
@@ -53,6 +62,8 @@ export function AjusteStock({
     unidadMedida,
     presentacion,
   )
+  const sentido = actuales?.controlaVencimiento ? sentidoDe(operacion, actual, queda) : null
+  const mueve = queda === null ? null : Math.abs(redondear(queda - actual))
   const seRechaza = enNegativo && empresa?.stockNegativo === 'NO_PERMITIR'
 
   const guardar = useMutation({
@@ -64,6 +75,8 @@ export function AjusteStock({
           operacion,
           cantidad: escrita,
           bulto: aBulto(presentacion),
+          lotes: sentido === 'entra' ? leerLotes(lotes, mueve ?? 0, unidadMedida).lotes : undefined,
+          loteId: sentido === 'sale' ? loteId : undefined,
           // Si ya no es el que se ve, el backend lo rechaza y se vuelve a confirmar.
           stockActual: actual,
           motivo,
@@ -84,7 +97,7 @@ export function AjusteStock({
         setPresentacionId(null)
         await queryClient.invalidateQueries({ queryKey: ['stock'] })
       }
-      if (codigo === 'STOCK_CAMBIO') {
+      if (codigo === 'STOCK_CAMBIO' || codigo?.startsWith('LOTE_')) {
         await queryClient.invalidateQueries({ queryKey: ['stock'] })
       }
       // Cambiaron la regla mientras tanto.
@@ -103,6 +116,10 @@ export function AjusteStock({
     const nuevos: typeof errores = {}
     if (error) nuevos.cantidad = error
     if (!motivo) nuevos.motivo = 'Elegí el motivo'
+    if (sentido === 'entra' && mueve) {
+      const { error: enLotes } = leerLotes(lotes, mueve, unidadMedida)
+      if (enLotes) nuevos.lotes = enLotes
+    }
     setErrores(nuevos)
     if (!Object.keys(nuevos).length && !seRechaza) guardar.mutate()
   }
@@ -184,6 +201,31 @@ export function AjusteStock({
           }}
         />
       </div>
+      {sentido === 'entra' && (
+        <LotesEntrada
+          lotes={lotes}
+          unidad={unidadMedida}
+          de={conVariante(producto)}
+          error={errores.lotes}
+          onCambiar={(nuevos) => {
+            setLotes(nuevos)
+            cambiar()
+          }}
+        />
+      )}
+      {sentido === 'sale' && (
+        <ElegirLote
+          productoId={producto.id}
+          sucursalId={sucursal.id}
+          unidad={unidadMedida}
+          sale={mueve}
+          elegido={loteId}
+          onElegir={(nuevo) => {
+            setLoteId(nuevo)
+            cambiar()
+          }}
+        />
+      )}
       <div id={`${id}-resultado`} role="status" className="text-sm">
         <p>
           {presentacion && cantidad !== null && !error && (

@@ -31,6 +31,12 @@ import type {
 } from './dto/transferencias.dto.js';
 import { recortar } from './alertas.js';
 import { MOTIVOS } from './historial-stock.service.js';
+import {
+  aLotes,
+  type CantidadDeLote,
+  LOTES_DE_MOVIMIENTO,
+  separarLotes,
+} from './lotes.js';
 import { aDia, desdeDia, estaAtrasada, hoyDe } from './por-llegar.js';
 import {
   bloquearStock,
@@ -153,6 +159,7 @@ export class TransferenciasService {
         where: { id: transferencia.origen.id },
         select: { soloConsulta: true },
       });
+    const lotes = await lotesEnviados(this.prisma.deEmpresa(negocioId), id);
     const { permisos } = await this.permisos.delUsuario(usuarioId);
     const puedeCerrar = (sucursal: Sucursal) =>
       transferencia.estado === 'EN_TRANSITO' &&
@@ -169,6 +176,8 @@ export class TransferenciasService {
           id: productoPadreId ?? producto.id,
           // El que se envió, para indicar cuánto llegó.
           productoId: producto.id,
+          // De qué lotes salió (HU-02-39). Vacío = no lleva control de vencimiento.
+          lotes: lotes.get(producto.id) ?? [],
           ...cantidades,
         }),
       ),
@@ -260,9 +269,10 @@ export class TransferenciasService {
         usuarioId: actorId,
         observacion,
         transferenciaId: id,
-        movimientos: pedidos.map(({ productoId, cantidad }) => ({
+        movimientos: pedidos.map(({ productoId, cantidad, loteId }) => ({
           productoId,
           cantidad: -cantidad,
+          loteId,
         })),
       });
       await registrarActividad(tx, negocioId, {
@@ -431,16 +441,26 @@ export class TransferenciasService {
         );
       }
 
+      // Entra en los mismos lotes con los que salió.
+      const lotes = await lotesEnviados(tx, id);
+      const lotesDe = (productoId: string) =>
+        separarLotes(
+          lotes.get(productoId) ?? [],
+          llego.get(productoId) ?? new Prisma.Decimal(Infinity),
+        );
+
       // Entran también los que se desactivaron en el camino: si no, se perderían.
       await registrarMovimientos(tx, negocioId, {
         tipo: recibida ? 'TRANSFERENCIA_ENTRADA' : 'TRANSFERENCIA_CANCELADA',
         sucursalId,
         usuarioId: actorId,
         transferenciaId: id,
+        permitirSinLote: true,
         movimientos: items
           .map(({ productoId, cantidad }) => ({
             productoId,
             cantidad: llego.get(productoId) ?? cantidad,
+            lotes: lotesDe(productoId).llegaron,
           }))
           .filter(({ cantidad }) => !cantidad.isZero()),
       });
@@ -450,7 +470,10 @@ export class TransferenciasService {
           actorId,
           origenId: origen.id,
           observacion,
-          diferencias,
+          diferencias: diferencias.map((d) => ({
+            ...d,
+            lotes: lotesDe(d.productoId).faltan,
+          })),
         });
       }
       if (recibida) {
@@ -518,7 +541,7 @@ export class TransferenciasService {
       actorId: string;
       origenId: string;
       observacion?: string | null;
-      diferencias: Diferencia[];
+      diferencias: (Diferencia & { lotes: CantidadDeLote[] })[];
     },
   ) {
     const costos = new Map(
@@ -535,15 +558,17 @@ export class TransferenciasService {
       usuarioId: actorId,
       observacion,
       transferenciaId: id,
+      permitirSinLote: true,
       movimientos: diferencias.flatMap(
-        ({ productoId, falta, motivo, destino }) => [
-          { productoId, cantidad: falta, motivo },
+        ({ productoId, falta, motivo, destino, lotes }) => [
+          { productoId, cantidad: falta, motivo, lotes },
           ...(destino === 'MERMA'
             ? [
                 {
                   productoId,
                   cantidad: falta.negated(),
                   motivo,
+                  lotes,
                   tipo: 'MERMA' as const,
                   costoUnitario: costos.get(productoId),
                 },
@@ -589,6 +614,24 @@ export class TransferenciasService {
     }
     return { origen, destino };
   }
+}
+
+// Los lotes con los que salió cada producto (HU-02-39), primero lo que vence antes. Lo que
+// iba sin lote no está.
+async function lotesEnviados(
+  db: Pick<Prisma.TransactionClient, 'movimientoStock'>,
+  transferenciaId: string,
+): Promise<Map<string, CantidadDeLote[]>> {
+  const movimientos = await db.movimientoStock.findMany({
+    where: { transferenciaId, tipo: 'TRANSFERENCIA_SALIDA' },
+    select: { productoId: true, lotes: LOTES_DE_MOVIMIENTO },
+  });
+  return new Map(
+    movimientos.map(({ productoId, lotes }) => [
+      productoId,
+      aLotes(lotes).map((lote) => ({ ...lote, cantidad: lote.cantidad.abs() })),
+    ]),
+  );
 }
 
 const enAlguna = (sucursalIds: string[]) =>

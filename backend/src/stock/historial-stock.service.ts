@@ -17,14 +17,17 @@ import {
 import { finDelDia, sumarDias } from '../planes/vencimiento.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { coincide, POR_PAGINA } from '../productos/busqueda.js';
-import { ABREVIATURAS } from '../productos/unidades.js';
+import { ABREVIATURAS, textoCantidad } from '../productos/unidades.js';
 import { conVariante } from '../productos/variantes.js';
 import { AccesoSucursalesService } from '../sucursales/acceso-sucursales.service.js';
 import { esManual } from './anulaciones.js';
 import type { FiltrosHistorialDto } from './dto/filtros-historial.dto.js';
+import { aLotes, LOTES_DE_MOVIMIENTO, textoDia } from './lotes.js';
 
 // Más que esto no se arma en un pedido: se pide acotar las fechas.
 const MAXIMO_EXCEL = 20_000;
+
+const TANDA = 2000;
 
 // Los mismos textos que frontend/src/lib/stock.ts.
 export const TIPOS: Record<TipoMovimiento, string> = {
@@ -108,6 +111,10 @@ export class HistorialStockService {
     const filas = total
       ? await this.leer(negocioId, donde, POR_PAGINA, (pagina - 1) * POR_PAGINA)
       : [];
+    const lotes = await this.lotes(
+      negocioId,
+      filas.map((fila) => fila.id),
+    );
     return {
       movimientos: filas.map(
         ({
@@ -124,6 +131,9 @@ export class HistorialStockService {
           ...datos
         }) => ({
           ...datos,
+          // De qué lotes fue (HU-02-39). Vacío = no lleva control de vencimiento, o fue
+          // todo sin lote.
+          lotes: lotes.get(datos.id) ?? [],
           anula: anulaTipo && {
             tipo: anulaTipo,
             motivo: anulaMotivo,
@@ -163,6 +173,10 @@ export class HistorialStockService {
       );
     }
     const filas = await this.leer(negocioId, donde, MAXIMO_EXCEL);
+    const lotes = await this.lotes(
+      negocioId,
+      filas.map((fila) => fila.id),
+    );
     const fechas = new Intl.DateTimeFormat('es-AR', {
       dateStyle: 'short',
       timeStyle: 'short',
@@ -193,6 +207,18 @@ export class HistorialStockService {
           titulo: 'Bultos',
           ancho: 20,
           valor: (m) => m.bultos && `${m.bultos} × ${m.presentacion}`,
+        },
+        {
+          titulo: 'Lotes',
+          ancho: 36,
+          valor: (m) =>
+            lotes
+              .get(m.id)
+              ?.map(
+                ({ codigo, vencimiento, cantidad }) =>
+                  `${codigo} (vence ${textoDia(vencimiento)}): ${textoCantidad(cantidad)}`,
+              )
+              .join('; ') ?? null,
         },
         {
           titulo: 'Motivo',
@@ -301,6 +327,23 @@ export class HistorialStockService {
         Prisma.sql`SELECT COUNT(*) AS cuantos FROM movimientos_stock m WHERE ${donde}`,
       );
     return Number(cuantos);
+  }
+
+  // Los de cada movimiento que los tenga, por tandas: la exportación puede traer miles.
+  private async lotes(negocioId: string, ids: string[]) {
+    const porMovimiento = new Map<string, ReturnType<typeof aLotes>>();
+    for (let i = 0; i < ids.length; i += TANDA) {
+      const movimientos = await this.prisma
+        .deEmpresa(negocioId)
+        .movimientoStock.findMany({
+          where: { id: { in: ids.slice(i, i + TANDA) }, lotes: { some: {} } },
+          select: { id: true, lotes: LOTES_DE_MOVIMIENTO },
+        });
+      for (const { id, lotes } of movimientos) {
+        porMovimiento.set(id, aLotes(lotes));
+      }
+    }
+    return porMovimiento;
   }
 
   private leer(

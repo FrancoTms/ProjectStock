@@ -1,6 +1,7 @@
 import { Type } from 'class-transformer';
 import {
   IsArray,
+  IsBoolean,
   IsISO8601,
   IsOptional,
   IsUUID,
@@ -36,6 +37,12 @@ export class EditarProductoDto extends DatosProductoDto {
   @ValidateNested({ each: true })
   @Type(() => VarianteEditadaDto)
   variantes?: VarianteEditadaDto[] | null;
+
+  // Para dejar de controlar el vencimiento de uno que tiene lotes con stock: ya se
+  // advirtió que se pierden.
+  @IsOptional()
+  @IsBoolean({ message: 'Indicá si se guarda aunque se pierdan los lotes' })
+  aunquePierdaLotes?: boolean;
 
   // La que traía el producto al abrirlo: si otra persona lo cambió en el medio, no se
   // pisa su cambio.

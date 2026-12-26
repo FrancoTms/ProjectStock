@@ -7,12 +7,15 @@ import { AvisoError, MensajeCampo } from '@/components/AvisosFormulario'
 import { ElegirPresentacion } from '@/components/ElegirPresentacion'
 import { ElegirSucursal } from '@/components/ElegirSucursal'
 import { Buscador, FiltroCategoria, Paginas, Vacio } from '@/components/Listado'
+import { LotesEntrada } from '@/components/LotesEntrada'
 import { SinGuardar } from '@/components/SinGuardar'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { nombreCompleto } from '@/lib/categorias'
 import { api } from '@/lib/api'
+import { LOTE_VACIO, leerLotes, type LoteEscrito } from '@/lib/lotes'
+import { useFormato } from '@/lib/preferencias'
 import {
   aBulto,
   enUnidades,
@@ -39,11 +42,13 @@ type Escrita = {
   texto: string
   // En qué se escribió (HU-02-09). null = en la unidad del producto.
   presentacion: Presentacion | null
+  // De qué lotes es (HU-02-39). Solo con control de vencimiento.
+  lotes: LoteEscrito[]
 }
 // Por id de producto.
 type Escritas = Record<string, Escrita>
 
-const SIN_ESCRIBIR = { texto: '', presentacion: null }
+const SIN_ESCRIBIR = { texto: '', presentacion: null, lotes: [LOTE_VACIO] }
 
 function errorDe({ producto, texto, presentacion }: Escrita) {
   const cantidad = leerCantidad(texto)
@@ -59,6 +64,11 @@ function errorDe({ producto, texto, presentacion }: Escrita) {
 const cantidadDe = ({ texto, presentacion }: Escrita) =>
   (presentacion ? enUnidades(texto, presentacion) : leerCantidad(texto)) ?? 0
 
+const lotesDe = (escrita: Escrita) =>
+  escrita.producto.controlaVencimiento
+    ? leerLotes(escrita.lotes, cantidadDe(escrita), escrita.producto.unidadMedida)
+    : undefined
+
 // Con Enter se pasa a la cantidad siguiente, para cargar de corrido.
 function alSiguiente(e: KeyboardEvent<HTMLInputElement>) {
   if (e.key !== 'Enter') return
@@ -69,84 +79,105 @@ function alSiguiente(e: KeyboardEvent<HTMLInputElement>) {
 
 function Fila({
   escrita,
+  marcarLotes,
   onEscribir,
 }: {
   escrita: Escrita
+  // Ya se quiso guardar: se marca lo que falta.
+  marcarLotes: boolean
   onEscribir: (cambio: Partial<Escrita>) => void
 }) {
-  const { producto, texto, presentacion } = escrita
+  const { producto, texto, presentacion, lotes } = escrita
   // Mientras escribe no se corrige: "1," todavía no terminó.
   const [escribiendo, setEscribiendo] = useState(false)
   const { unidadMedida, conMovimientos } = producto
   const error = texto && !escribiendo ? errorDe(escrita) : undefined
+  // Debajo, a todo el ancho: al lado de la cantidad no entran en un celular.
+  const conLotes =
+    !conMovimientos && producto.controlaVencimiento && !!texto.trim() && !errorDe(escrita)
   return (
-    <tr className="border-t align-top">
-      <td className="py-3 pr-4">
-        <span className="font-medium wrap-anywhere">{producto.nombre}</span>
-        {producto.variante && (
-          <span className="wrap-anywhere text-muted-foreground"> ({producto.variante})</span>
-        )}
-        <span className="block text-xs wrap-anywhere text-muted-foreground md:hidden">
-          {producto.sku}
-        </span>
-      </td>
-      <td className="hidden py-3 pr-4 wrap-anywhere md:table-cell">{producto.sku}</td>
-      <td className="hidden py-3 pr-4 wrap-anywhere lg:table-cell">
-        {producto.categoria ? nombreCompleto(producto.categoria) : '—'}
-      </td>
-      <td className="w-52 py-2 sm:w-72">
-        {conMovimientos ? (
-          <div className="py-1">
-            {formatearCantidad(producto.cantidad, unidadMedida)}
-            <span className="block text-xs text-muted-foreground">
-              Ya tiene movimientos: para cambiarlo,{' '}
-              <Link
-                to={`/stock?${new URLSearchParams({ buscar: producto.sku })}`}
-                className="underline"
-              >
-                usá un ajuste
-              </Link>
-              .
-            </span>
-          </div>
-        ) : (
-          <div className="grid gap-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <Input
-                data-cantidad
-                className="w-24"
-                inputMode="decimal"
-                autoComplete="off"
-                aria-label={`Cantidad inicial de ${conVariante(producto)}`}
-                aria-invalid={!!error}
-                value={texto}
-                onChange={(e) => {
-                  setEscribiendo(true)
-                  onEscribir({ texto: e.target.value })
-                }}
-                onBlur={() => setEscribiendo(false)}
-                onKeyDown={alSiguiente}
-              />
-              <ElegirPresentacion
-                presentaciones={producto.presentaciones}
-                elegida={presentacion}
-                unidad={unidadMedida}
-                de={conVariante(producto)}
-                onElegir={(elegida) => onEscribir({ presentacion: elegida })}
+    <>
+      <tr className="border-t align-top">
+        <td className="py-3 pr-4">
+          <span className="font-medium wrap-anywhere">{producto.nombre}</span>
+          {producto.variante && (
+            <span className="wrap-anywhere text-muted-foreground"> ({producto.variante})</span>
+          )}
+          <span className="block text-xs wrap-anywhere text-muted-foreground md:hidden">
+            {producto.sku}
+          </span>
+        </td>
+        <td className="hidden py-3 pr-4 wrap-anywhere md:table-cell">{producto.sku}</td>
+        <td className="hidden py-3 pr-4 wrap-anywhere lg:table-cell">
+          {producto.categoria ? nombreCompleto(producto.categoria) : '—'}
+        </td>
+        <td className="w-52 py-2 sm:w-72">
+          {conMovimientos ? (
+            <div className="py-1">
+              {formatearCantidad(producto.cantidad, unidadMedida)}
+              <span className="block text-xs text-muted-foreground">
+                Ya tiene movimientos: para cambiarlo,{' '}
+                <Link
+                  to={`/stock?${new URLSearchParams({ buscar: producto.sku })}`}
+                  className="underline"
+                >
+                  usá un ajuste
+                </Link>
+                .
+              </span>
+            </div>
+          ) : (
+            <div className="grid gap-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <Input
+                  data-cantidad
+                  className="w-24"
+                  inputMode="decimal"
+                  autoComplete="off"
+                  aria-label={`Cantidad inicial de ${conVariante(producto)}`}
+                  aria-invalid={!!error}
+                  value={texto}
+                  onChange={(e) => {
+                    setEscribiendo(true)
+                    onEscribir({ texto: e.target.value })
+                  }}
+                  onBlur={() => setEscribiendo(false)}
+                  onKeyDown={alSiguiente}
+                />
+                <ElegirPresentacion
+                  presentaciones={producto.presentaciones}
+                  elegida={presentacion}
+                  unidad={unidadMedida}
+                  de={conVariante(producto)}
+                  onElegir={(elegida) => onEscribir({ presentacion: elegida })}
+                />
+              </div>
+              <MensajeCampo
+                error={error}
+                ayuda={
+                  presentacion && texto && !errorDe(escrita)
+                    ? `Son ${formatearCantidad(cantidadDe(escrita), unidadMedida)}`
+                    : undefined
+                }
               />
             </div>
-            <MensajeCampo
-              error={error}
-              ayuda={
-                presentacion && texto && !errorDe(escrita)
-                  ? `Son ${formatearCantidad(cantidadDe(escrita), unidadMedida)}`
-                  : undefined
-              }
+          )}
+        </td>
+      </tr>
+      {conLotes && (
+        <tr>
+          <td colSpan={4} className="pb-4">
+            <LotesEntrada
+              lotes={lotes}
+              unidad={unidadMedida}
+              de={conVariante(producto)}
+              error={marcarLotes ? lotesDe(escrita)?.error : undefined}
+              onCambiar={(nuevos) => onEscribir({ lotes: nuevos })}
             />
-          </div>
-        )}
-      </td>
-    </tr>
+          </td>
+        </tr>
+      )}
+    </>
   )
 }
 
@@ -165,14 +196,16 @@ function Revision({
   onVolver: () => void
 }) {
   const queryClient = useQueryClient()
+  const formato = useFormato()
   const guardar = useMutation({
     mutationFn: () =>
       api.post('/stock/carga-inicial', {
         sucursalId: sucursal.id,
-        productos: escritas.map(({ producto, texto, presentacion }) => ({
-          productoId: producto.id,
-          cantidad: leerCantidad(texto),
-          bulto: aBulto(presentacion),
+        productos: escritas.map((escrita) => ({
+          productoId: escrita.producto.id,
+          cantidad: leerCantidad(escrita.texto),
+          bulto: aBulto(escrita.presentacion),
+          lotes: lotesDe(escrita)?.lotes,
         })),
       }),
     onSuccess: async () => {
@@ -213,7 +246,15 @@ function Revision({
                 const { producto, texto, presentacion } = escrita
                 return (
                   <tr key={producto.id} className="border-t">
-                    <td className="py-2 pr-4 wrap-anywhere">{conVariante(producto)}</td>
+                    <td className="py-2 pr-4 wrap-anywhere">
+                      {conVariante(producto)}
+                      {lotesDe(escrita)?.lotes.map((l) => (
+                        <span key={l.codigo} className="block text-xs text-muted-foreground">
+                          {l.codigo} · vence {formato.dia(l.vencimiento)} ·{' '}
+                          {formatearCantidad(l.cantidad, producto.unidadMedida)}
+                        </span>
+                      ))}
+                    </td>
                     <td className="py-2 text-right whitespace-nowrap tabular-nums">
                       {formatearCantidad(cantidadDe(escrita), producto.unidadMedida)}
                       {presentacion && (
@@ -265,6 +306,8 @@ function Carga({
   const [aviso, setAviso] = useState('')
   const lista = Object.values(escritas).filter((e) => e.texto.trim())
   const conError = lista.filter(errorDe)
+  const sinLotes = lista.filter((e) => !errorDe(e) && lotesDe(e)?.error)
+  const [marcarLotes, setMarcarLotes] = useState(false)
   const hayEscritas = lista.length > 0
   const cambiar = (cambio: Partial<FiltrosCarga>) =>
     setFiltros({ ...filtros, pagina: 1, ...cambio })
@@ -361,12 +404,12 @@ function Carga({
               </thead>
               <tbody>
                 {carga.data.productos.map((producto) => {
-                  const { texto, presentacion } = escritas[producto.id] ?? SIN_ESCRIBIR
-                  const escrita = { producto, texto, presentacion }
+                  const escrita = { ...(escritas[producto.id] ?? SIN_ESCRIBIR), producto }
                   return (
                     <Fila
                       key={producto.id}
                       escrita={escrita}
+                      marcarLotes={marcarLotes}
                       onEscribir={(cambio) => escribir({ ...escrita, ...cambio })}
                     />
                   )
@@ -386,6 +429,8 @@ function Carga({
               disabled={conError.length > 0 || lista.length > MAXIMO}
               onClick={() => {
                 setAviso('')
+                setMarcarLotes(sinLotes.length > 0)
+                if (sinLotes.length) return
                 setRevisando(true)
                 window.scrollTo({ top: 0 })
               }}
@@ -399,6 +444,11 @@ function Carga({
               <p role="alert" className="w-full text-destructive">
                 {/* Pueden estar en otra página. */}
                 Corregí la cantidad de {conError.map((e) => conVariante(e.producto)).join(', ')}.
+              </p>
+            )}
+            {marcarLotes && sinLotes.length > 0 && (
+              <p role="alert" className="w-full text-destructive">
+                Revisá los lotes de {sinLotes.map((e) => conVariante(e.producto)).join(', ')}.
               </p>
             )}
             {lista.length > MAXIMO && (

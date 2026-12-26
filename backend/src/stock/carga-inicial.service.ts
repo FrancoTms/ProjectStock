@@ -204,6 +204,7 @@ export class CargaInicialService {
         nombre: true,
         variante: true,
         unidadMedida: true,
+        controlaVencimiento: true,
         presentaciones: PRESENTACIONES,
         categoria: { select: DATOS_CATEGORIA },
         productoPadre: { select: { categoria: { select: DATOS_CATEGORIA } } },

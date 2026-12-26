@@ -4,9 +4,11 @@ import { ArrowLeft } from 'lucide-react'
 import { useId, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { AvisoError } from '@/components/AvisosFormulario'
+import { ElegirLote } from '@/components/ElegirLote'
 import { ElegirSucursal } from '@/components/ElegirSucursal'
 import { Escaner } from '@/components/Escaner'
 import { FilaCantidad } from '@/components/FilaCantidad'
+import { LotesEntrada } from '@/components/LotesEntrada'
 import { MotivoAjuste } from '@/components/MotivoAjuste'
 import { SinGuardar } from '@/components/SinGuardar'
 import { Button } from '@/components/ui/button'
@@ -15,7 +17,8 @@ import { calcularAjuste, CODIGOS_OPERACION, type Operacion, OPERACIONES } from '
 import { api } from '@/lib/api'
 import { useEmpresaActual } from '@/lib/empresa'
 import { type Linea, loEscaneado, useEscaneo } from '@/lib/escaneo'
-import type { MotivoDeAjuste } from '@/lib/stock'
+import { LOTE_VACIO, leerLotes, redondear, sentidoDe } from '@/lib/lotes'
+import { conVariante, type MotivoDeAjuste } from '@/lib/stock'
 import { type SucursalPropia, useSucursalParaOperar } from '@/lib/sucursales'
 
 // El mismo que el backend (ajustar-stock.dto.ts).
@@ -41,19 +44,31 @@ function Ajuste({
   const [operacion, setOperacion] = useState<Operacion>('SUMAR')
   const [motivo, setMotivo] = useState<MotivoDeAjuste | ''>('')
   const [observacion, setObservacion] = useState('')
-  const [faltaMotivo, setFaltaMotivo] = useState(false)
+  // Ya se quiso confirmar: se marca lo que falta.
+  const [intentado, setIntentado] = useState(false)
   const [guardados, setGuardados] = useState<{ cuantos: number; enNegativo: number } | null>(null)
   const { escanear, buscando, ultimo, rechazados, descartar } = useEscaneo(sucursal.id, onLineas)
 
   const filas = lineas.map((linea) => {
-    const { cantidad, unidadMedida } = linea.producto
+    const { cantidad, unidadMedida, controlaVencimiento } = linea.producto
     const ajuste = calcularAjuste(operacion, linea.texto, Number(cantidad), unidadMedida)
     // Al contar, lo que coincide no se ajusta: no es un error.
     const coincide = operacion === 'FIJAR' && ajuste.sinCambios
-    return { linea, ajuste, error: coincide ? undefined : ajuste.error }
+    // Con control de vencimiento (HU-02-39): de qué lotes es lo que entra, o de cuál sale.
+    const sentido = controlaVencimiento
+      ? sentidoDe(operacion, Number(cantidad), ajuste.queda)
+      : null
+    const mueve =
+      ajuste.queda === null ? null : Math.abs(redondear(ajuste.queda - Number(cantidad)))
+    const entran =
+      sentido === 'entra' && mueve
+        ? leerLotes(linea.lotes ?? [LOTE_VACIO], mueve, unidadMedida)
+        : undefined
+    return { linea, ajuste, error: coincide ? undefined : ajuste.error, sentido, mueve, entran }
   })
   const porAjustar = filas.filter((f) => !f.ajuste.sinCambios)
   const conError = filas.some((f) => f.error)
+  const faltanLotes = filas.some((f) => f.entran?.error)
   const enNegativo = filas.filter((f) => f.ajuste.enNegativo)
   const seRechaza = enNegativo.length > 0 && empresa?.stockNegativo === 'NO_PERMITIR'
 
@@ -65,11 +80,13 @@ function Ajuste({
           operacion,
           motivo,
           observacion,
-          productos: porAjustar.map(({ linea: { producto }, ajuste }) => ({
+          productos: porAjustar.map(({ linea: { producto, loteId }, ajuste, sentido, entran }) => ({
             productoId: producto.id,
             cantidad: ajuste.cantidad,
             // Si ya no es el que se ve, el backend lo rechaza y se vuelve a confirmar.
             stockActual: Number(producto.cantidad),
+            lotes: entran?.lotes,
+            loteId: sentido === 'sale' ? loteId : undefined,
           })),
         })
       ).data,
@@ -79,12 +96,14 @@ function Ajuste({
       onLineas(() => [])
       setMotivo('')
       setObservacion('')
+      setIntentado(false)
       setGuardados({
         cuantos: ajustados.length,
         enNegativo: ajustados.filter((a) => a.enNegativo).length,
       })
     },
     onError: (error) => {
+      void queryClient.invalidateQueries({ queryKey: ['stock', 'lotes'] })
       if (
         !isAxiosError<{
           codigo?: string
@@ -98,9 +117,9 @@ function Ajuste({
       if (codigo === 'STOCK_CAMBIO') {
         const actual = new Map(cambiados.map((c) => [c.productoId, c.stockActual]))
         onLineas((antes) =>
-          antes.map(({ producto, texto }) => ({
+          antes.map(({ producto, ...linea }) => ({
+            ...linea,
             producto: { ...producto, cantidad: actual.get(producto.id) ?? producto.cantidad },
-            texto,
           })),
         )
       }
@@ -113,6 +132,10 @@ function Ajuste({
   const cambiar = () => {
     setGuardados(null)
     guardar.reset()
+  }
+  const cambiarLinea = (id: string, cambio: Partial<Linea>) => {
+    cambiar()
+    onLineas((antes) => antes.map((l) => (l.producto.id === id ? { ...l, ...cambio } : l)))
   }
   const lineaDelUltimo = lineas.find((l) => l.producto.id === ultimo?.id)
 
@@ -169,21 +192,14 @@ function Ajuste({
                 </tr>
               </thead>
               <tbody>
-                {filas.map(({ linea, ajuste, error }) => (
+                {filas.map(({ linea, ajuste, error, sentido, mueve, entran }) => (
                   <FilaCantidad
                     key={linea.producto.id}
                     linea={linea}
                     ajuste={ajuste}
                     error={error}
                     reciente={linea.producto.id === ultimo?.id}
-                    onEscribir={(texto) => {
-                      cambiar()
-                      onLineas((antes) =>
-                        antes.map((l) =>
-                          l.producto.id === linea.producto.id ? { ...l, texto } : l,
-                        ),
-                      )
-                    }}
+                    onEscribir={(texto) => cambiarLinea(linea.producto.id, { texto })}
                     onQuitar={() => {
                       cambiar()
                       onLineas((antes) =>
@@ -192,7 +208,28 @@ function Ajuste({
                       campo.current?.focus()
                     }}
                     onListo={() => campo.current?.focus()}
-                  />
+                  >
+                    {sentido === 'entra' ? (
+                      <LotesEntrada
+                        lotes={linea.lotes ?? [LOTE_VACIO]}
+                        unidad={linea.producto.unidadMedida}
+                        de={conVariante(linea.producto)}
+                        error={intentado ? entran?.error : undefined}
+                        onCambiar={(lotes) => cambiarLinea(linea.producto.id, { lotes })}
+                      />
+                    ) : (
+                      sentido === 'sale' && (
+                        <ElegirLote
+                          productoId={linea.producto.id}
+                          sucursalId={sucursal.id}
+                          unidad={linea.producto.unidadMedida}
+                          sale={mueve}
+                          elegido={linea.loteId ?? ''}
+                          onElegir={(loteId) => cambiarLinea(linea.producto.id, { loteId })}
+                        />
+                      )
+                    )}
+                  </FilaCantidad>
                 ))}
               </tbody>
             </table>
@@ -201,7 +238,7 @@ function Ajuste({
                 id={id}
                 motivo={motivo}
                 observacion={observacion}
-                error={faltaMotivo && !motivo ? 'Elegí el motivo' : undefined}
+                error={intentado && !motivo ? 'Elegí el motivo' : undefined}
                 onMotivo={(nuevo) => {
                   setMotivo(nuevo)
                   cambiar()
@@ -229,6 +266,16 @@ function Ajuste({
                 Todo coincide con el stock: no hay nada que ajustar.
               </p>
             )}
+            {intentado && faltanLotes && (
+              <p role="alert" className="text-sm text-destructive">
+                Revisá los lotes de{' '}
+                {filas
+                  .filter((f) => f.entran?.error)
+                  .map((f) => conVariante(f.linea.producto))
+                  .join(', ')}
+                .
+              </p>
+            )}
             {guardar.isError && (
               <AvisoError
                 error={guardar.error}
@@ -246,8 +293,8 @@ function Ajuste({
                   lineas.length > MAXIMO
                 }
                 onClick={() => {
-                  setFaltaMotivo(!motivo)
-                  if (motivo) guardar.mutate()
+                  setIntentado(true)
+                  if (motivo && !faltanLotes) guardar.mutate()
                 }}
               >
                 {guardar.isPending

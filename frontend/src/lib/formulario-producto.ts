@@ -62,6 +62,8 @@ export const productoSchema = z.object({
     ),
   // "" = sin indicar.
   alicuotaIva: z.enum(['', ...ALICUOTAS_IVA]),
+  // HU-02-39.
+  controlaVencimiento: z.boolean(),
 })
 
 export type ProductoForm = z.infer<typeof productoSchema>
@@ -78,6 +80,7 @@ export const PRODUCTO_VACIO: ProductoForm = {
   precioCosto: '',
   margen: '',
   alicuotaIva: '21',
+  controlaVencimiento: false,
 }
 
 export const aAlicuota = (valor: string | number | null) =>
@@ -93,6 +96,7 @@ export const aDatos = ({
   categoriaId,
   marca,
   alicuotaIva,
+  controlaVencimiento,
 }: ProductoForm) => ({
   nombre,
   unidadMedida,
@@ -102,6 +106,7 @@ export const aDatos = ({
   categoriaId,
   marca,
   alicuotaIva: alicuotaIva ? Number(alicuotaIva) : null,
+  controlaVencimiento,
 })
 
 // Para editar uno que ya está guardado: "1500" o "1500,50". Sin cargar, vacío.
@@ -122,6 +127,7 @@ export const aFormulario = (producto: ProductoEditable): ProductoForm => ({
     margenDe(Number(producto.precioVenta), Number(producto.precioCosto ?? 0)),
   ),
   alicuotaIva: aAlicuota(producto.alicuotaIva),
+  controlaVencimiento: producto.controlaVencimiento,
 })
 
 // Para dar de alta uno parecido (HU-02-14): los mismos datos, sin lo que lo identifica.

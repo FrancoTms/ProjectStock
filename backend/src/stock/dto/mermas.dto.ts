@@ -18,6 +18,7 @@ import { SiTieneValor, vacioANull } from '../../auth/dto/opcionales.js';
 import type { MotivoMovimiento } from '../../generated/prisma/client.js';
 import { Filtro } from '../../productos/dto/filtros-de-listado.dto.js';
 import { STOCK_MAXIMO } from './ajustar-stock.dto.js';
+import { LoteElegido } from './lotes.dto.js';
 
 // Las que se cargan a mano. En el movimiento van como motivo.
 const TIPOS_A_MANO = [
@@ -48,6 +49,10 @@ class CantidadPerdidaDto {
   @IsPositive({ message: 'La cantidad tiene que ser mayor que 0' })
   @Max(STOCK_MAXIMO, { message: 'La cantidad es demasiado alta' })
   cantidad: number;
+
+  // De cuál sale (HU-02-39). Sin indicar, primero lo que vence antes.
+  @LoteElegido()
+  loteId?: string | null;
 }
 
 export class RegistrarMermaDto {

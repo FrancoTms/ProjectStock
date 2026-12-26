@@ -9,6 +9,7 @@ import { CargaInicialService } from './carga-inicial.service.js';
 import { ConsultaStockService } from './consulta-stock.service.js';
 import { HistorialStockService } from './historial-stock.service.js';
 import { LimitesStockService } from './limites-stock.service.js';
+import { LotesService } from './lotes.service.js';
 import { MermasController } from './mermas.controller.js';
 import { MermasService } from './mermas.service.js';
 import { PorLlegarService } from './por-llegar.service.js';
@@ -40,6 +41,7 @@ import { ValorizacionService } from './valorizacion.service.js';
     UbicacionStockService,
     CargaInicialService,
     AjusteStockService,
+    LotesService,
     AnulacionMovimientosService,
     MermasService,
     HistorialStockService,

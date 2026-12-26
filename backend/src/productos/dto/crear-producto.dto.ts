@@ -69,6 +69,11 @@ export class DatosProductoDto {
   @IsIn(ALICUOTAS_IVA, { message: 'Elegí una alícuota de IVA de la lista' })
   alicuotaIva?: number | null;
 
+  // Su stock se lleva por lote, con fecha de vencimiento (HU-02-39).
+  @IsOptional()
+  @IsBoolean({ message: 'Indicá si el producto lleva control de vencimiento' })
+  controlaVencimiento?: boolean;
+
   // Para guardar un precio que queda por debajo del costo: ya se advirtió.
   @IsOptional()
   @IsBoolean({ message: 'Indicá si se guarda aunque quede bajo el costo' })

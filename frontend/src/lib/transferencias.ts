@@ -1,6 +1,7 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { api } from '@/lib/api'
 import type { ProductoEscaneado } from '@/lib/escaneo'
+import type { LoteMovido } from '@/lib/lotes'
 import { leerFiltrosComunes, type UnidadMedida } from '@/lib/productos'
 import { MOTIVOS } from '@/lib/stock'
 
@@ -62,6 +63,8 @@ export type ProductoTransferido = {
   variante: string | null
   unidadMedida: UnidadMedida
   cantidad: string
+  // De qué lotes salió (HU-02-39). Vacío = no lleva control de vencimiento.
+  lotes: LoteMovido[]
   // null = no se recibió.
   recibida: string | null
   // Solo si llegó menos.

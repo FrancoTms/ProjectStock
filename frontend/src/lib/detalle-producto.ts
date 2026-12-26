@@ -1,6 +1,7 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { api } from '@/lib/api'
 import type { CategoriaDeProducto } from '@/lib/categorias'
+import type { Lote, LoteMovido } from '@/lib/lotes'
 import type { MarcaDeProducto } from '@/lib/marcas'
 import type { Presentacion } from '@/lib/presentaciones'
 import type { UnidadMedida } from '@/lib/productos'
@@ -25,7 +26,10 @@ export type StockDetallado = {
   total: string
   // Primero lo que llega antes (HU-02-41). No suma en el total.
   porLlegar: EntregaPorLlegar[]
-  sucursales: StockDeSucursal[]
+  sucursales: (StockDeSucursal & {
+    // null = no lleva control de vencimiento (HU-02-39). Con sinLote, suman el stock.
+    lotes: { lista: Lote[]; sinLote: string } | null
+  })[]
 }
 
 export type ProductoDetallado = Margen & {
@@ -40,6 +44,7 @@ export type ProductoDetallado = Margen & {
   imagen: string | null
   activo: boolean
   conVariantes: boolean
+  controlaVencimiento: boolean
   categoria: CategoriaDeProducto | null
   marca: MarcaDeProducto | null
   codigosBarras: string[]
@@ -59,6 +64,8 @@ export type Movimiento = {
   // Si se cargó por bulto (HU-02-09): 3 y "Caja x 12", como era en ese momento.
   bultos: number | null
   presentacion: string | null
+  // De qué lotes fue (HU-02-39). Lo que falte para la cantidad fue sin lote.
+  lotes: LoteMovido[]
   motivo: Motivo | null
   observacion: string | null
   // La operación original. null = no es de una transferencia.

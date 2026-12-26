@@ -505,6 +505,7 @@ describe('Ajuste manual de stock (e2e)', () => {
         nombre: 'Yerba',
         variante: null,
         unidadMedida: 'UNIDAD',
+        controlaVencimiento: false,
         cantidad: '3',
         unidades: '1',
         presentacion: null,

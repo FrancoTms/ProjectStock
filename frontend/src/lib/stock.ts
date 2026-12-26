@@ -221,6 +221,8 @@ export type ProductoPorCargar = Pick<
   ProductoEnStock,
   'id' | 'sku' | 'nombre' | 'variante' | 'unidadMedida' | 'categoria' | 'cantidad'
 > & {
+  // Se carga por lote, con fecha de vencimiento (HU-02-39).
+  controlaVencimiento: boolean
   // true = ya no lleva carga inicial en esa sucursal: se corrige con un ajuste.
   conMovimientos: boolean
   // Los bultos en los que se puede cargar (HU-02-09).

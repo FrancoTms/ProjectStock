@@ -141,13 +141,13 @@ function Fila({
           {conSucursal && ` · ${sucursal}`}
         </span>
         <span className="block text-xs text-muted-foreground md:hidden">
-          <QueMovimiento movimiento={movimiento} />
+          <QueMovimiento movimiento={movimiento} unidad={producto.unidadMedida} />
           {observacion && <span className="block">{observacion}</span>}
           {anular && <span className="block">{anular}</span>}
         </span>
       </td>
       <td className="hidden py-3 pr-4 wrap-anywhere md:table-cell">
-        <QueMovimiento movimiento={movimiento} />
+        <QueMovimiento movimiento={movimiento} unidad={producto.unidadMedida} />
         {observacion && <span className="block text-xs text-muted-foreground">{observacion}</span>}
         {anular && <span className="block">{anular}</span>}
       </td>

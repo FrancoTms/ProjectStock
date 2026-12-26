@@ -25,6 +25,7 @@ import {
   PaginaDto,
 } from '../../productos/dto/filtros-de-listado.dto.js';
 import { Cantidad, STOCK_MAXIMO } from './ajustar-stock.dto.js';
+import { LoteElegido } from './lotes.dto.js';
 
 class CantidadEnviadaDto {
   @IsUUID(undefined, { message: 'El producto elegido no es válido' })
@@ -38,6 +39,10 @@ class CantidadEnviadaDto {
   @IsPositive({ message: 'La cantidad tiene que ser mayor que 0' })
   @Max(STOCK_MAXIMO, { message: 'La cantidad es demasiado alta' })
   cantidad: number;
+
+  // De cuál sale (HU-02-39). Sin indicar, primero lo que vence antes.
+  @LoteElegido()
+  loteId?: string | null;
 }
 
 export class EnviarTransferenciaDto {
