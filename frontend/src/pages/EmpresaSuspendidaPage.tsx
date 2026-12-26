@@ -2,11 +2,19 @@ import { useQueryClient } from '@tanstack/react-query'
 import { EnlacesSoporte } from '@/components/EnlacesSoporte'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { crearFormato } from '@/lib/formato'
 import { useCerrarSesion } from '@/lib/usuario'
 
 // Lo que ve el personal de una empresa suspendida o dada de baja (HU-01-36).
 // Los datos siguen guardados: al reactivarla, todo vuelve a estar disponible.
-export function EmpresaSuspendidaPage({ baja = false }: { baja?: boolean }) {
+// Una baja se puede revertir hasta ese día (HU-01-33).
+export function EmpresaSuspendidaPage({
+  baja = false,
+  reversibleHasta,
+}: {
+  baja?: boolean
+  reversibleHasta?: string | null
+}) {
   const queryClient = useQueryClient()
   const logout = useCerrarSesion()
 
@@ -25,6 +33,9 @@ export function EmpresaSuspendidaPage({ baja = false }: { baja?: boolean }) {
           <p className="wrap-anywhere">
             Para {baja ? 'volver a usar el servicio' : 'reactivarla'}, comunicate con StockAI{' '}
             <EnlacesSoporte />.
+            {baja &&
+              reversibleHasta &&
+              ` La baja se puede revertir hasta el ${crearFormato().dia(reversibleHasta)}.`}
           </p>
           <div className="flex flex-wrap gap-2">
             <Button onClick={() => void queryClient.invalidateQueries({ queryKey: ['usuario'] })}>

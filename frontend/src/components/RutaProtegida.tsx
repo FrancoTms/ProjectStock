@@ -17,7 +17,12 @@ function ConSesion() {
   if (usuario.isPending) return <p className="p-6">Cargando…</p>
   const estado = usuario.data?.estadoEmpresa
   if (estado === 'SUSPENDIDO' || estado === 'BAJA') {
-    return <EmpresaSuspendidaPage baja={estado === 'BAJA'} />
+    return (
+      <EmpresaSuspendidaPage
+        baja={estado === 'BAJA'}
+        reversibleHasta={usuario.data?.bajaReversibleHasta}
+      />
+    )
   }
   if (usuario.data?.passwordInicial && pathname !== CAMBIO_PASSWORD) {
     return <Navigate to={CAMBIO_PASSWORD} replace />

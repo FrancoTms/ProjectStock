@@ -16,6 +16,8 @@ export type Usuario = {
   emailVerificado: boolean
   // Si StockAI la suspende, el personal no puede operar (HU-01-36).
   estadoEmpresa: 'ACTIVO' | 'SUSPENDIDO' | 'BAJA' | null
+  // Último día para pedir que se revierta la baja, sin hora: "2027-01-31" (HU-01-33).
+  bajaReversibleHasta: string | null
 }
 
 const oyentes = new Set<() => void>()

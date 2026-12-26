@@ -98,6 +98,8 @@ export type EventoEmpresa = {
     | 'ALTA'
     | 'INVITACION'
     | 'ACTIVACION'
+    | 'BAJA'
+    | 'BAJA_REVERTIDA'
   motivo: string | null
   creadoEn: string
   responsable: string
@@ -110,6 +112,8 @@ export type EventoEmpresa = {
 export type DetalleEmpresa = EmpresaCliente & {
   email: string | null
   telefono: string | null
+  // La dio de baja el Dueño (HU-01-33). reversibleHasta va sin hora: "2027-01-31".
+  baja: { desde: string; reversibleHasta: string; sePuedeRevertir: boolean } | null
   dueno: { nombre: string; email: string } | null
   // A quién se invitó como Dueño, mientras no haya aceptado.
   invitacionDueno: { email: string; enviadaEn: string; expiraEn: string } | null

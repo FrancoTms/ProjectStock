@@ -6,6 +6,7 @@ import { useForm } from 'react-hook-form'
 import { Link, Navigate, useLocation } from 'react-router-dom'
 import { z } from 'zod'
 import { CodigoIngreso } from '@/components/CodigoIngreso'
+import { EnlacesSoporte } from '@/components/EnlacesSoporte'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
@@ -152,6 +153,11 @@ export function LoginPage() {
             {login.isError && (
               <p role="alert" className="text-destructive">
                 {mensajeError}
+                {codigoDe(login.error) === 'EMPRESA_DE_BAJA' && (
+                  <span className="block wrap-anywhere">
+                    Escribinos <EnlacesSoporte />.
+                  </span>
+                )}
               </p>
             )}
             <Button type="submit" size="lg" disabled={login.isPending}>

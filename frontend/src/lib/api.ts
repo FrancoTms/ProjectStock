@@ -24,11 +24,11 @@ api.interceptors.response.use(undefined, (error) => {
   ) {
     borrarSesion({ porVencimiento: true })
   }
-  // StockAI suspendió la empresa mientras se usaba: se vuelve a pedir el
-  // usuario y la app muestra el aviso (HU-01-36).
+  // StockAI suspendió la empresa mientras se usaba, o el Dueño la dio de baja: se
+  // vuelve a pedir el usuario y la app muestra el aviso (HU-01-36, HU-01-33).
   if (
     isAxiosError<{ codigo?: string }>(error) &&
-    error.response?.data?.codigo === 'EMPRESA_SUSPENDIDA'
+    ['EMPRESA_SUSPENDIDA', 'EMPRESA_DE_BAJA'].includes(error.response?.data?.codigo ?? '')
   ) {
     void queryClient.invalidateQueries({ queryKey: ['usuario'] })
   }

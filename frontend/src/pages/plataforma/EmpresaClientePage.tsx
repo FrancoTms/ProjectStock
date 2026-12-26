@@ -65,6 +65,10 @@ function textoEvento(evento: EventoEmpresa, zonaHoraria: string) {
       return `Suspendida: ${evento.motivo}`
     case 'REACTIVACION':
       return 'Reactivada'
+    case 'BAJA':
+      return 'Dada de baja por el dueño'
+    case 'BAJA_REVERTIDA':
+      return 'Baja revertida'
     case 'CAMBIO_PLAN':
       return `Plan: ${evento.planAnterior?.nombre ?? '—'} → ${evento.planNuevo?.nombre ?? '—'}`
     case 'PAGO': {
@@ -380,6 +384,50 @@ function Suspension({ empresa, onAviso }: { empresa: DetalleEmpresa; onAviso: (a
   )
 }
 
+// La pidió el Dueño; StockAI la puede volver atrás por unos días (HU-01-33).
+function Baja({
+  empresa,
+  baja,
+  onAviso,
+}: {
+  empresa: DetalleEmpresa
+  baja: NonNullable<DetalleEmpresa['baja']>
+  onAviso: (a: Aviso) => void
+}) {
+  const revertir = useAccion(
+    empresa.id,
+    () => apiPlataforma.delete(`/empresas/${empresa.id}/baja`),
+    {
+      ok: 'Baja revertida. Su personal ya puede volver a ingresar.',
+      error: 'No pudimos revertir la baja. Probá de nuevo en unos minutos.',
+    },
+    onAviso,
+  )
+  const formato = crearFormato({ zonaHoraria: empresa.zonaHoraria })
+  const hasta = formato.dia(baja.reversibleHasta)
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Empresa dada de baja</CardTitle>
+        <CardDescription>
+          El dueño la dio de baja el {formato.fecha(baja.desde)}.{' '}
+          {baja.sePuedeRevertir
+            ? `Si lo pide, se puede revertir hasta el ${hasta}: su personal recupera el acceso con todos sus datos.`
+            : `El plazo para revertirla terminó el ${hasta}.`}
+        </CardDescription>
+      </CardHeader>
+      {baja.sePuedeRevertir && (
+        <CardContent>
+          <Button disabled={revertir.isPending} onClick={() => revertir.mutate(undefined)}>
+            Revertir baja
+          </Button>
+        </CardContent>
+      )}
+    </Card>
+  )
+}
+
 // Detalle de una empresa cliente con las acciones del equipo de StockAI (HU-01-36).
 export function EmpresaClientePage() {
   const { id = '' } = useParams()
@@ -458,6 +506,9 @@ export function EmpresaClientePage() {
               {empresa.data.estado === 'PENDIENTE' && (
                 <InvitacionAlDueno empresa={empresa.data} onAviso={setAviso} />
               )}
+              {empresa.data.baja && (
+                <Baja empresa={empresa.data} baja={empresa.data.baja} onAviso={setAviso} />
+              )}
               <CambioDePlan key={empresa.data.plan?.codigo} empresa={empresa.data} onAviso={setAviso} />
               {/* Al registrar un pago cambia la fecha sugerida y se limpia el detalle. */}
               <Pago
@@ -472,7 +523,7 @@ export function EmpresaClientePage() {
             <CardHeader>
               <CardTitle>Historial</CardTitle>
               <CardDescription>
-                Alta, pagos, cambios de plan, suspensiones y reactivaciones.
+                Alta, pagos, cambios de plan, suspensiones, reactivaciones y bajas.
               </CardDescription>
             </CardHeader>
             <CardContent>
