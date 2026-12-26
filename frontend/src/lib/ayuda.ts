@@ -49,6 +49,13 @@ export const PREGUNTAS: Pregunta[] = [
     permisos: ['productos.ver', 'productos.editar'],
   },
   {
+    pregunta: '¿Cómo encuentro rápido un producto?',
+    respuesta:
+      'Con el buscador de la barra superior o con Ctrl + K, desde cualquier pantalla. Escribí parte del nombre, el SKU o el código de barras, o escanealo con un lector. Elegí con las flechas y Enter, o con un clic, y se abre el producto. Los inactivos no aparecen: buscalos en Productos.',
+    enlace: { texto: 'Ir a Productos', ruta: '/productos' },
+    permisos: ['productos.ver'],
+  },
+  {
     pregunta: '¿Cómo cargo un producto parecido a otro?',
     respuesta:
       'Desde Productos, con el botón Duplicar de cada uno, o desde su detalle. Se abre el alta con sus datos, su imagen y sus variantes, sin el SKU, los códigos de barras ni el stock. Cambiá lo que haga falta: el producto nuevo se crea cuando guardás.',
