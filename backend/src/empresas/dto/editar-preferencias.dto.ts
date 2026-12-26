@@ -1,4 +1,4 @@
-import { IsIn, ValidateIf } from 'class-validator';
+import { IsIn, IsInt, Max, Min, ValidateIf } from 'class-validator';
 import { ReglaStockNegativo } from '../../generated/prisma/enums.js';
 
 // Las mismas opciones que ofrece la pantalla (frontend/src/lib/preferencias.ts).
@@ -31,6 +31,9 @@ export const ZONAS_HORARIAS = [
   'America/Montevideo',
 ] as const;
 
+const DIAS_DE_AVISO =
+  'Los días de anticipación tienen que ser un número entero entre 1 y 365';
+
 // Se puede mandar solo la que cambia, pero ninguna puede quedar vacía.
 const SiViene = () => ValidateIf((_, valor) => valor !== undefined);
 
@@ -48,4 +51,11 @@ export class EditarPreferenciasDto {
     message: 'Elegí qué hacer cuando no hay stock suficiente',
   })
   stockNegativo?: ReglaStockNegativo;
+
+  // Con cuánta anticipación se avisa que un lote está por vencer (HU-02-40).
+  @SiViene()
+  @IsInt({ message: DIAS_DE_AVISO })
+  @Min(1, { message: DIAS_DE_AVISO })
+  @Max(365, { message: DIAS_DE_AVISO })
+  diasAvisoVencimiento?: number;
 }

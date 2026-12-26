@@ -30,6 +30,15 @@ export const TIPOS_DE_AVISO = {
     canales: SOLO_SISTEMA,
     obligatorio: false,
   },
+  VENCIMIENTO_LOTES: {
+    nombre: 'Vencimiento de mercadería',
+    descripcion:
+      'Cuando un lote está por vencer o vence en una de tus sucursales.',
+    permiso: 'stock.ver',
+    ruta: '/stock/vencimientos',
+    canales: SOLO_SISTEMA,
+    obligatorio: false,
+  },
   TRANSFERENCIA: {
     nombre: 'Transferencias',
     descripcion:

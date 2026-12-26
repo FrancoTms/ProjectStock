@@ -160,6 +160,7 @@ describe('Preferencias de notificaciones (e2e)', () => {
     const inicial = { obligatorio: false, sistema: true, correo: false };
     expect(canales).toEqual([
       { tipo: 'STOCK_MINIMO', ...inicial },
+      { tipo: 'VENCIMIENTO_LOTES', ...inicial },
       { tipo: 'TRANSFERENCIA', ...inicial },
       { tipo: 'INVITACION_ACEPTADA', ...inicial },
       { tipo: 'PLAN_CAMBIADO', ...inicial },
@@ -220,6 +221,7 @@ describe('Preferencias de notificaciones (e2e)', () => {
     const empleado = await crearEmpleado('empleado');
     expect((await preferencias(empleado.token)).map((p) => p.tipo)).toEqual([
       'STOCK_MINIMO',
+      'VENCIMIENTO_LOTES',
       'SEGURIDAD_CUENTA',
     ]);
     await elegir(empleado.token, true, true).expect(404);

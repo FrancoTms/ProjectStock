@@ -95,6 +95,7 @@ Table negocios {
   moneda char(3) [not null, default: 'ARS', note: 'ISO 4217. No cambia si ya hay precios u operaciones (HU-01-19)']
   zona_horaria varchar(40) [not null, default: 'America/Argentina/Buenos_Aires', note: 'IANA. Las fechas se guardan en UTC']
   stock_negativo regla_stock_negativo [not null, default: 'NO_PERMITIR', note: 'La aplican las salidas de stock (HU-02-28)']
+  dias_aviso_vencimiento int [not null, default: 30, note: 'anticipación con la que se avisa que vence un lote (HU-02-40)']
   estado estado_negocio [default: 'ACTIVO']
   creado_en datetime
 }
@@ -466,6 +467,7 @@ Table lotes {
   codigo varchar(50) [not null]
   vencimiento date [not null, note: 'ese día todavía sirve']
   cantidad decimal(12,3) [not null, default: 0, note: 'nunca negativa']
+  aviso_vencimiento varchar(20) [note: 'último aviso enviado: POR_VENCER o VENCIDO (HU-02-40)']
   creado_en datetime
   indexes {
     (producto_id, sucursal_id, codigo, vencimiento) [unique]

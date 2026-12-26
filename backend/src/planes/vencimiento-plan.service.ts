@@ -14,13 +14,12 @@ import {
   DIAS_DE_GRACIA,
   finDelDia,
   fechaLocal,
+  HORA_DE_AVISO,
+  horaLocal,
   sumarDias,
 } from './vencimiento.js';
 
 const INTERVALO = 15 * 60_000;
-// Hora local de la empresa desde la que se avisa: nadie recibe un correo de
-// madrugada.
-const HORA_DE_AVISO = 9;
 
 // Cada etapa se avisa una sola vez por período.
 type Etapa = 'SEMANA' | 'DIA' | 'GRACIA' | 'CONSULTA';
@@ -34,15 +33,6 @@ const POR_REVISAR = {
 } satisfies Prisma.SuscripcionSelect;
 
 type PorRevisar = Prisma.SuscripcionGetPayload<{ select: typeof POR_REVISAR }>;
-
-const horaLocal = (momento: Date, zonaHoraria: string) =>
-  Number(
-    new Intl.DateTimeFormat('en-US', {
-      timeZone: zonaHoraria,
-      hour: 'numeric',
-      hourCycle: 'h23',
-    }).format(momento),
-  );
 
 function etapaDe(dias: number): Etapa | null {
   if (dias > DIAS_DE_AVISO) return null;

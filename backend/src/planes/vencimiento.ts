@@ -5,6 +5,10 @@ import { desfase } from './inicio-de-mes.js';
 export const DIAS_DE_AVISO = 7;
 export const DIAS_DE_GRACIA = 5;
 
+// Hora local de la empresa desde la que se avisa: nadie recibe un correo de
+// madrugada.
+export const HORA_DE_AVISO = 9;
+
 const DIA = 86_400_000;
 
 // AL_DIA: falta más de una semana, o no tiene vencimiento.
@@ -21,10 +25,23 @@ export const fechaLocal = (momento: Date, zonaHoraria: string) =>
     day: '2-digit',
   }).format(momento);
 
+export const horaLocal = (momento: Date, zonaHoraria: string) =>
+  Number(
+    new Intl.DateTimeFormat('en-US', {
+      timeZone: zonaHoraria,
+      hour: 'numeric',
+      hourCycle: 'h23',
+    }).format(momento),
+  );
+
 const enUtc = (fecha: string) => Date.parse(`${fecha}T00:00:00Z`);
 
 export const sumarDias = (fecha: string, dias: number) =>
   new Date(enUtc(fecha) + dias * DIA).toISOString().slice(0, 10);
+
+// Cuántos días van de una fecha a otra; negativo = la segunda es anterior.
+export const diasEntre = (desde: string, hasta: string) =>
+  Math.round((enUtc(hasta) - enUtc(desde)) / DIA);
 
 // Mismo día del mes siguiente, o el último si ese mes es más corto.
 export function sumarUnMes(fecha: string) {
@@ -47,11 +64,7 @@ export const diasParaVencer = (
   zonaHoraria: string,
   ahora = new Date(),
 ) =>
-  Math.round(
-    (enUtc(fechaLocal(venceEn, zonaHoraria)) -
-      enUtc(fechaLocal(ahora, zonaHoraria))) /
-      DIA,
-  );
+  diasEntre(fechaLocal(ahora, zonaHoraria), fechaLocal(venceEn, zonaHoraria));
 
 // Se calcula con la fecha en cada pedido: el modo consulta empieza y termina en
 // el momento, sin esperar a ninguna tarea programada.

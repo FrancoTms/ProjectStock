@@ -100,6 +100,7 @@ const RUTAS: Record<string, CodigoPermiso[]> = {
   'GET stock/alertas': VER_STOCK,
   'GET stock/por-llegar': VER_STOCK,
   'GET stock/lotes': VER_STOCK,
+  'GET stock/vencimientos': VER_STOCK,
   'POST stock/lotes': AJUSTAR,
   'GET stock/movimientos': VER_STOCK,
   'GET stock/movimientos/usuarios': VER_STOCK,

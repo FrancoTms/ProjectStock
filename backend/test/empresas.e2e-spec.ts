@@ -99,6 +99,7 @@ describe('Creación de empresa (e2e)', () => {
       moneda: 'ARS',
       zonaHoraria: 'America/Argentina/Buenos_Aires',
       stockNegativo: 'NO_PERMITIR',
+      diasAvisoVencimiento: 30,
       suscripcion: {
         plan: { codigo: 'BASICO', nombre: 'Básico' },
         planSolicitado: null,

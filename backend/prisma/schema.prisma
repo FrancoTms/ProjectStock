@@ -25,23 +25,25 @@ enum ReglaStockNegativo {
 }
 
 model Negocio {
-  id            String             @id @default(uuid())
-  nombre        String
-  razonSocial   String?            @map("razon_social")
-  cuit          String?            @db.VarChar(13)
-  condicionIva  String?            @map("condicion_iva")
-  email         String?
-  telefono      String?
+  id                   String             @id @default(uuid())
+  nombre               String
+  razonSocial          String?            @map("razon_social")
+  cuit                 String?            @db.VarChar(13)
+  condicionIva         String?            @map("condicion_iva")
+  email                String?
+  telefono             String?
   // Logo de la empresa (HU-01-18): imagen chica, se guarda en la base.
-  logo          Bytes?             @db.MediumBlob
-  logoTipo      String?            @map("logo_tipo")
+  logo                 Bytes?             @db.MediumBlob
+  logoTipo             String?            @map("logo_tipo")
   // Preferencias (HU-01-19). La moneda es un código ISO 4217 y la zona, uno de IANA.
-  moneda        String             @default("ARS") @db.Char(3)
-  zonaHoraria   String             @default("America/Argentina/Buenos_Aires") @map("zona_horaria") @db.VarChar(40)
-  stockNegativo ReglaStockNegativo @default(NO_PERMITIR) @map("stock_negativo")
-  estado        EstadoNegocio      @default(ACTIVO)
-  creadoEn      DateTime           @default(now()) @map("creado_en")
-  actualizadoEn DateTime           @updatedAt @map("actualizado_en")
+  moneda               String             @default("ARS") @db.Char(3)
+  zonaHoraria          String             @default("America/Argentina/Buenos_Aires") @map("zona_horaria") @db.VarChar(40)
+  stockNegativo        ReglaStockNegativo @default(NO_PERMITIR) @map("stock_negativo")
+  // Con cuántos días de anticipación se avisa que un lote está por vencer (HU-02-40).
+  diasAvisoVencimiento Int                @default(30) @map("dias_aviso_vencimiento")
+  estado               EstadoNegocio      @default(ACTIVO)
+  creadoEn             DateTime           @default(now()) @map("creado_en")
+  actualizadoEn        DateTime           @updatedAt @map("actualizado_en")
 
   sucursales     Sucursal[]
   usuarios       Usuario[]
@@ -664,16 +666,19 @@ model Stock {
 // registrarMovimientos(), salvo al identificar lo que no tenía lote. Lo que falta para
 // llegar a stock.cantidad es lo que está sin lote.
 model Lote {
-  id          String   @id @default(uuid())
-  negocioId   String   @map("negocio_id")
-  productoId  String   @map("producto_id")
-  sucursalId  String   @map("sucursal_id")
-  codigo      String   @db.VarChar(50)
+  id               String   @id @default(uuid())
+  negocioId        String   @map("negocio_id")
+  productoId       String   @map("producto_id")
+  sucursalId       String   @map("sucursal_id")
+  codigo           String   @db.VarChar(50)
   // Un día sin hora: ese día todavía sirve.
-  vencimiento DateTime @db.Date
+  vencimiento      DateTime @db.Date
   // Nunca negativa. En 0 queda por los movimientos que lo nombran.
-  cantidad    Decimal  @default(0) @db.Decimal(12, 3)
-  creadoEn    DateTime @default(now()) @map("creado_en")
+  cantidad         Decimal  @default(0) @db.Decimal(12, 3)
+  // Último aviso que se mandó (HU-02-40): POR_VENCER o VENCIDO. null = ninguno. Lo escribe
+  // solo AvisosVencimientoService.
+  avisoVencimiento String?  @map("aviso_vencimiento") @db.VarChar(20)
+  creadoEn         DateTime @default(now()) @map("creado_en")
 
   // Las FK incluyen negocioId: producto y sucursal tienen que ser del mismo negocio.
   producto    Producto         @relation(fields: [productoId, negocioId], references: [id, negocioId], onDelete: Cascade)

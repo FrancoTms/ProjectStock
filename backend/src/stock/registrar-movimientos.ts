@@ -6,6 +6,7 @@ import {
   Prisma,
   type TipoMovimiento,
 } from '../generated/prisma/client.js';
+import { fechaLocal } from '../planes/vencimiento.js';
 import { textoCantidad } from '../productos/unidades.js';
 import { conVariante } from '../productos/variantes.js';
 import { revisarAlertas } from './alertas.js';
@@ -30,6 +31,8 @@ type NuevosMovimientos = {
   // true = lo que entra sin decir de qué lote es queda sin lote (HU-02-39). Solo donde no
   // se puede preguntar: si no, un producto con control de vencimiento lo exige.
   permitirSinLote?: boolean;
+  // true = lo vencido no puede salir (HU-02-40): lo tienen que mandar las ventas.
+  sinVencidos?: boolean;
   // + entra, - sale. costoUnitario: el de ese momento, solo en las mermas. tipo y motivo:
   // si son distintos de los de la operación.
   movimientos: {
@@ -118,6 +121,15 @@ async function exigirAlcance(
   });
 }
 
+// Qué día es para la empresa. Con el tx común, que no filtra solo por empresa.
+async function hoyEn(tx: Prisma.TransactionClient, negocioId: string) {
+  const { zonaHoraria } = await tx.negocio.findUniqueOrThrow({
+    where: { id: negocioId },
+    select: { zonaHoraria: true },
+  });
+  return fechaLocal(new Date(), zonaHoraria);
+}
+
 // Única forma de cambiar el stock (HU-02-24): guarda los movimientos y la cantidad
 // que dejan. Va con el `tx` de la operación (venta, ajuste…): si esa se deshace, el
 // stock también. No controla permisos ni unidades de medida.
@@ -139,6 +151,7 @@ export async function registrarMovimientos(
     anulaId,
     exigirDisponible = false,
     permitirSinLote = false,
+    sinVencidos = false,
     movimientos,
   }: NuevosMovimientos,
 ): Promise<{ enNegativo: string[] }> {
@@ -197,10 +210,16 @@ export async function registrarMovimientos(
     );
   }
   const libro = await abrirLotes(tx, negocioId, sucursalId, habia);
+  const sinVencidosAl = sinVencidos ? await hoyEn(tx, negocioId) : null;
   const porLote = movimientos.flatMap(
     ({ productoId, cantidad, lotes, loteId }, i) =>
       libro
-        .mover(productoId, cantidad, { lotes, loteId, permitirSinLote })
+        .mover(productoId, cantidad, {
+          lotes,
+          loteId,
+          permitirSinLote,
+          sinVencidosAl,
+        })
         .map((lote) => ({ ...lote, movimientoId: filas[i].id, negocioId })),
   );
   await tx.movimientoStock.createMany({ data: filas });

@@ -192,6 +192,7 @@ export const CAMPOS = {
   moneda: 'Moneda',
   zonaHoraria: 'Zona horaria',
   stockNegativo: 'Si no hay stock suficiente',
+  diasAvisoVencimiento: 'Días de aviso antes de un vencimiento',
   sku: 'SKU',
   codigoBarras: 'Códigos de barras',
   presentaciones: 'Presentaciones',
