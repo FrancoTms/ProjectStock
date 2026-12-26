@@ -6,12 +6,16 @@ import {
   ArrowUp,
   ChevronDown,
   ChevronRight,
+  Download,
+  FileSpreadsheet,
+  FileText,
   Lock,
   Pencil,
   Percent,
   Plus,
   Upload,
 } from 'lucide-react'
+import { DropdownMenu } from 'radix-ui'
 import { type ReactNode, useState } from 'react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { AvisoError } from '@/components/AvisosFormulario'
@@ -37,11 +41,13 @@ import {
   type EstadoCambiado,
   type EstadoListado,
   type FiltrosProductos,
+  type FormatoExportacion,
   formatearCantidad,
   leerFiltros,
   type ProductoListado,
   type UnidadMedida,
   useCambiarEstado,
+  useExportarProductos,
   useProductos,
 } from '@/lib/productos'
 import { useSucursalActiva } from '@/lib/sucursales'
@@ -359,6 +365,46 @@ function BotonImportar() {
   )
 }
 
+const OPCION =
+  'flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-sm outline-none select-none data-highlighted:bg-muted'
+
+// HU-02-16.
+function BotonExportar({
+  exportando,
+  disabled,
+  onExportar,
+}: {
+  exportando: boolean
+  disabled: boolean
+  onExportar: (formato: FormatoExportacion) => void
+}) {
+  return (
+    <DropdownMenu.Root>
+      <DropdownMenu.Trigger asChild>
+        <Button variant="outline" disabled={disabled}>
+          <Download aria-hidden /> {exportando ? 'Exportando…' : 'Exportar'}
+          <ChevronDown aria-hidden />
+        </Button>
+      </DropdownMenu.Trigger>
+      <DropdownMenu.Portal>
+        <DropdownMenu.Content
+          align="start"
+          sideOffset={6}
+          collisionPadding={8}
+          className="z-50 grid min-w-44 gap-1 rounded-lg border bg-popover p-1 text-popover-foreground shadow-md"
+        >
+          <DropdownMenu.Item className={OPCION} onSelect={() => onExportar('xlsx')}>
+            <FileSpreadsheet className="size-4" aria-hidden /> Excel (.xlsx)
+          </DropdownMenu.Item>
+          <DropdownMenu.Item className={OPCION} onSelect={() => onExportar('csv')}>
+            <FileText className="size-4" aria-hidden /> CSV (.csv)
+          </DropdownMenu.Item>
+        </DropdownMenu.Content>
+      </DropdownMenu.Portal>
+    </DropdownMenu.Root>
+  )
+}
+
 // HU-02-12. Lleva la categoría y la marca que se están viendo. Si el plan no lo incluye,
 // lo ve con candado quien puede cambiar de plan.
 function BotonPrecios({ categoria, marca }: Pick<FiltrosProductos, 'categoria' | 'marca'>) {
@@ -396,7 +442,9 @@ export function ProductosPage() {
   const filtros = leerFiltros(params, verStock)
   const productos = useProductos(filtros, permisos.isSuccess)
   const { data: activa } = useSucursalActiva(verStock)
+  const exportar = useExportarProductos()
   const cambiar: Cambiar = (nuevos) => {
+    exportar.reset()
     setPorDesactivar(null)
     setCambiado(null)
     setSinProducto(null)
@@ -431,11 +479,20 @@ export function ProductosPage() {
     <div className="mx-auto grid max-w-5xl gap-6 p-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-xl font-medium">Productos</h1>
-        {puedeEditar && lista?.hayProductos !== false && (
+        {lista?.hayProductos !== false && (
           <div className="flex flex-wrap gap-2">
-            <BotonPrecios categoria={filtros.categoria} marca={filtros.marca} />
-            <BotonImportar />
-            <BotonNuevo />
+            {puedeEditar && (
+              <>
+                <BotonPrecios categoria={filtros.categoria} marca={filtros.marca} />
+                <BotonImportar />
+              </>
+            )}
+            <BotonExportar
+              exportando={exportar.isPending}
+              disabled={exportar.isPending || productos.isPlaceholderData || !lista?.total}
+              onExportar={(formato) => exportar.mutate({ formato, filtros })}
+            />
+            {puedeEditar && <BotonNuevo />}
           </div>
         )}
       </div>
@@ -454,6 +511,12 @@ export function ProductosPage() {
         <AvisoError
           error={cambio.error}
           generico="No pudimos cambiar el estado. Probá de nuevo en unos minutos."
+        />
+      )}
+      {exportar.isError && (
+        <AvisoError
+          error={exportar.error}
+          generico="No pudimos exportar los productos. Probá de nuevo en unos minutos."
         />
       )}
       {productos.isPending && <p>Cargando…</p>}
