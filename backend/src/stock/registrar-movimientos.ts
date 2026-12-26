@@ -24,11 +24,14 @@ type NuevosMovimientos = {
   anulaId?: string;
   // true = no puede salir más de lo que hay, aunque la empresa permita el stock negativo.
   exigirDisponible?: boolean;
-  // + entra, - sale. costoUnitario: el de ese momento, solo en las mermas.
+  // + entra, - sale. costoUnitario: el de ese momento, solo en las mermas. tipo y motivo:
+  // si son distintos de los de la operación.
   movimientos: {
     productoId: string;
     cantidad: Prisma.Decimal | number;
     costoUnitario?: Prisma.Decimal | null;
+    tipo?: TipoMovimiento;
+    motivo?: MotivoMovimiento;
   }[];
 };
 
@@ -134,8 +137,14 @@ export async function registrarMovimientos(
   const habia = new Map(stock);
   const autor = await autorDe(tx, negocioId, usuarioId);
 
-  const filas = movimientos.map(({ productoId, cantidad, costoUnitario }) => {
-    // Un producto puede venir más de una vez: cada una parte de la anterior.
+  const ahora = Date.now();
+  const veces = new Map<string, number>();
+  const filas = movimientos.map((movimiento) => {
+    const { productoId, cantidad, costoUnitario } = movimiento;
+    // Un producto puede venir más de una vez: cada una parte de la anterior, y en el
+    // historial va después.
+    const vez = veces.get(productoId) ?? 0;
+    veces.set(productoId, vez + 1);
     const stockResultante = stock.get(productoId)!.plus(cantidad);
     stock.set(productoId, stockResultante);
     return {
@@ -144,15 +153,16 @@ export async function registrarMovimientos(
       sucursalId,
       usuarioId,
       autor,
-      tipo,
+      tipo: movimiento.tipo ?? tipo,
       cantidad,
       stockResultante,
-      motivo,
+      motivo: movimiento.motivo ?? motivo,
       observacion,
       costoUnitario,
       transferenciaId,
       recuentoId,
       anulaId,
+      creadoEn: new Date(ahora + vez),
     };
   });
   // Una entrada siempre se acepta, aunque no alcance a salir del negativo.

@@ -809,6 +809,7 @@ const costoDe = ({ estado }: RecuentoBuscado) =>
 
 // Si después de contarlo se corrigió con un ajuste o una merma, puede haber sido por esta
 // misma diferencia: al aprobarlo se ajustaría dos veces. Una devolución es mercadería que entró.
+// Lo que no llegó en una transferencia tampoco corrige nada: no estaba en la sucursal.
 // Si esa corrección se anuló, es como si no se hubiera hecho; pero anular una anterior al
 // conteo también corrige el stock.
 export const ajustadoDespues = (
@@ -823,6 +824,7 @@ export const ajustadoDespues = (
           AND m.creado_en > i.contado_en
           AND (
             (m.tipo IN ('AJUSTE', 'MERMA') AND m.motivo <> 'DEVOLUCION'
+              AND m.transferencia_id IS NULL
               AND NOT ${ESTA_ANULADO})
             OR EXISTS (
               SELECT 1 FROM movimientos_stock o

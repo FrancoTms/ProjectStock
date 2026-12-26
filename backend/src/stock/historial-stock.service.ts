@@ -33,6 +33,7 @@ export const TIPOS: Record<TipoMovimiento, string> = {
   TRANSFERENCIA_SALIDA: 'Transferencia enviada',
   TRANSFERENCIA_ENTRADA: 'Transferencia recibida',
   TRANSFERENCIA_CANCELADA: 'Transferencia cancelada',
+  TRANSFERENCIA_DIFERENCIA: 'Diferencia de transferencia',
   MERMA: 'Merma',
   ANULACION: 'Anulación',
 };
@@ -45,6 +46,7 @@ export const MOTIVOS: Record<MotivoMovimiento, string> = {
   VENCIDO: 'Vencido',
   ROBO: 'Robo',
   CONSUMO_INTERNO: 'Consumo interno',
+  FALTANTE: 'Faltante',
 };
 
 type Fila = {
@@ -172,7 +174,7 @@ export class HistorialStockService {
         { titulo: 'Producto', ancho: 36, valor: conVariante },
         { titulo: 'SKU', ancho: 18, valor: (m) => m.sku },
         { titulo: 'Sucursal', ancho: 20, valor: (m) => m.sucursal },
-        { titulo: 'Tipo', ancho: 23, valor: (m) => TIPOS[m.tipo] },
+        { titulo: 'Tipo', ancho: 27, valor: (m) => TIPOS[m.tipo] },
         { titulo: 'Cantidad', ancho: 11, valor: (m) => Number(m.cantidad) },
         {
           titulo: 'Stock resultante',

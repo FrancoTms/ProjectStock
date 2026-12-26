@@ -104,6 +104,7 @@ El catálogo y los precios son de la empresa; las cantidades, de cada sucursal (
 - La carga inicial (`CargaInicialService`) es una sola por producto y sucursal: con movimientos ahí, se rechaza
 - El ajuste manual (`AjusteStockService`) lleva siempre un motivo (`MotivoMovimiento`). El pedido incluye el stock que se veía al confirmar: si cambió mientras tanto, se rechaza con `STOCK_CAMBIO` y se vuelve a mostrar el resultado. Se pueden ajustar varios con el mismo motivo (`POST /stock/ajustes/varios`): todos o ninguno
 - Las mermas y el consumo interno (`MermasService`, HU-02-26) son movimientos `MERMA`. Dependen de la función `CONTROL_INVENTARIO` del plan. Registrarlas pide `stock.ajustar`, y ver los totales (`GET /stock/mermas`), `stock.reportes`:
+  - `FALTANTE` es solo de lo que no llegó en una transferencia: suma en los totales, pero no se carga a mano
   - El tipo va en el `motivo` del movimiento. Los que valen para cada uno están en `TIPOS_MERMA` y `MOTIVOS_AJUSTE`: si sumás un motivo, ponelo en una de las dos listas, también en `frontend/src/lib/stock.ts`
   - `costo_unitario` guarda el costo de ese momento: el importe sale de ahí y no cambia si después cambia el costo. Se ve solo con `costos.ver`, así que no lo sumes al historial sin controlarlo
   - No se puede registrar más de lo que hay, aunque la empresa permita el stock negativo: van con `exigirDisponible` en `registrarMovimientos()`
@@ -162,9 +163,13 @@ Desde Productos → Importar, con un .xlsx o un .csv (HU-02-15). El código est�
 Mercadería que va de una sucursal a otra (HU-02-31). Dependen de la función `TRANSFERENCIAS` del plan y del permiso `stock.transferir`:
 - Al enviarla se descuenta del origen y queda `EN_TRANSITO`: no está en el stock de ninguna de las dos. Al recibirla se suma en el destino (`RECIBIDA`) y, si se cancela, vuelve al origen (`CANCELADA`). Cada paso es un movimiento con su `transferenciaId`
 - La envía y la cancela quien trabaja en el origen, y la recibe quien trabaja en el destino. Se le puede enviar a cualquier sucursal activa, aunque no se la tenga asignada
-- Se recibe completa. La recepción con diferencias es la HU-02-32: lo enviado de cada producto está en `transferencia_items`
+- Si llegó menos (HU-02-32), `POST /stock/transferencias/:id/recepcion` lleva en `diferencias` solo esos productos, con lo que llegó, el motivo (`MOTIVOS_DIFERENCIA`) y qué hacer con lo que falta. Sin `diferencias`, llegó todo. Nunca se recibe más de lo enviado:
+  - En el destino entra solo lo que llegó. Lo que falta vuelve al origen con un movimiento `TRANSFERENCIA_DIFERENCIA` y, si se eligió `MERMA`, sale enseguida como merma del origen, con su costo: el stock del origen no cambia
+  - Lo enviado, lo recibido, el motivo y el destino de la diferencia quedan en `transferencia_items`. Al origen le llega un aviso
+  - Alcanza con `stock.transferir`, aunque quede como merma. Esas mermas no se anulan desde Movimientos y no cuentan como corrección en un recuento
+  - A un origen en solo consulta no puede volver nada: tiene que ser merma
 - Verla, recibirla y cancelarla no dependen del plan: si la empresa baja de plan con mercadería en camino, la puede cerrar en las sucursales que siguen operando
-- `TransferenciasService` bloquea siempre en el mismo orden: el stock, la sucursal y la transferencia. Si sumás otro paso, respetalo
+- `TransferenciasService` bloquea siempre en el mismo orden: el stock (por producto y sucursal), las sucursales y la transferencia. Si sumás otro paso, respetalo
 - No se borran: `deEmpresa()` lo rechaza, porque se irían sus movimientos
 
 ## Recuentos de inventario

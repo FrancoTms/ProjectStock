@@ -77,6 +77,23 @@ describe('Transferencias entre sucursales (e2e)', () => {
     (await enviar(productos).expect(201)).body.id as string;
   const recibir = (id: string, token = dueno) =>
     como(token).post(`${RUTA}/${id}/recepcion`);
+  // Cada diferencia: [producto, cuánto llegó, motivo, qué se hace con lo que falta].
+  const recibirCon = (
+    id: string,
+    diferencias: [string, number, string?, string?][],
+    { token = dueno, ...datos }: { token?: string; observacion?: string } = {},
+  ) =>
+    como(token).post(`${RUTA}/${id}/recepcion`, {
+      diferencias: diferencias.map(
+        ([productoId, recibida, motivo = 'ROTURA', destino = 'MERMA']) => ({
+          productoId,
+          recibida,
+          motivo,
+          destino,
+        }),
+      ),
+      ...datos,
+    });
   const cancelar = (id: string, token = dueno) =>
     como(token).post(`${RUTA}/${id}/cancelacion`);
   const estadoDe = async (id: string) =>
@@ -535,6 +552,7 @@ describe('Transferencias entre sucursales (e2e)', () => {
           origen: { id: central, nombre: 'Centro' },
           destino: { id: norte, nombre: 'Norte' },
           productos: 1,
+          conDiferencias: false,
         },
       ],
       total: 1,
@@ -605,6 +623,284 @@ describe('Transferencias entre sucursales (e2e)', () => {
       { campo: 'destino', antes: null, despues: 'Norte' },
       { campo: 'productos', antes: null, despues: ['Yerba: 4'] },
     ]);
+  });
+
+  describe('recepción con diferencias (HU-02-32)', () => {
+    it('suma lo que llegó y lo que falta queda como merma del origen', async () => {
+      const yerba = await conStock('Yerba', 10, { precioCosto: 60 });
+      const queso = await conStock('Queso', 5, { unidadMedida: 'KG' });
+      const id = await enviada({ [yerba]: 4, [queso]: 1.25 });
+      await recibirCon(id, [[yerba, 3]], {
+        observacion: ' Caja golpeada ',
+      }).expect(204);
+
+      expect(await estadoDe(id)).toBe('RECIBIDA');
+      expect([await stockDe(yerba), await stockDe(yerba, norte)]).toEqual([
+        6, 3,
+      ]);
+      expect(await stockDe(queso, norte)).toBe(1.25);
+      const deYerba = (await movimientos()).filter(
+        (m) => m.productoId === yerba && m.transferenciaId === id,
+      );
+      const enOrigen = {
+        sucursalId: central,
+        motivo: 'ROTURA',
+        observacion: 'Caja golpeada',
+      };
+      expect(
+        deYerba.filter((m) => m.tipo !== 'TRANSFERENCIA_SALIDA'),
+      ).toMatchObject([
+        {
+          tipo: 'TRANSFERENCIA_ENTRADA',
+          sucursalId: norte,
+          cantidad: 3,
+          stockResultante: 3,
+          motivo: null,
+        },
+        {
+          ...enOrigen,
+          tipo: 'TRANSFERENCIA_DIFERENCIA',
+          cantidad: 1,
+          stockResultante: 7,
+        },
+        { ...enOrigen, tipo: 'MERMA', cantidad: -1, stockResultante: 6 },
+      ]);
+      const totales = await como(dueno).get('/stock/mermas').expect(200);
+      expect(totales.body).toMatchObject({
+        total: { importe: '60' },
+        porTipo: [{ tipo: 'ROTURA' }],
+        porSucursal: [{ id: central }],
+      });
+    });
+
+    it('o vuelve al stock del origen, según lo que se elija en cada producto', async () => {
+      const yerba = await conStock('Yerba', 10);
+      const azucar = await conStock('Azúcar', 10);
+      const id = await enviada({ [yerba]: 4, [azucar]: 5 });
+      await recibirCon(id, [
+        [yerba, 0, 'FALTANTE', 'ORIGEN'],
+        [azucar, 2, 'FALTANTE', 'MERMA'],
+      ]).expect(204);
+      expect([await stockDe(yerba), await stockDe(yerba, norte)]).toEqual([
+        10, 0,
+      ]);
+      expect([await stockDe(azucar), await stockDe(azucar, norte)]).toEqual([
+        5, 2,
+      ]);
+      const { body } = await como(dueno).get('/stock/mermas').expect(200);
+      expect(body.porTipo).toMatchObject([
+        { tipo: 'FALTANTE', cantidades: [{ cantidad: '3' }] },
+      ]);
+      // El faltante es solo de las transferencias.
+      await como(dueno)
+        .post('/stock/mermas', {
+          sucursalId: central,
+          tipo: 'FALTANTE',
+          productos: [{ productoId: yerba, cantidad: 1 }],
+        })
+        .expect(400);
+    });
+
+    it('no se puede recibir más de lo enviado, y cada diferencia lleva motivo y destino', async () => {
+      const yerba = await conStock('Yerba', 10);
+      const otro = await conStock('Otro', 10);
+      const id = await enviada({ [yerba]: 4 });
+      const casos: [[string, number, string?, string?][], RegExp][] = [
+        [[[yerba, 5]], /^Yerba: no se puede recibir más .*\(4 unidades\)$/],
+        [[[yerba, 4]], /llegó todo/],
+        [[[yerba, 1.5]], /entera/],
+        [[[yerba, -1]], /desde 0/],
+        [[[yerba, 3, '']], /por qué llegó menos/],
+        [[[yerba, 3, 'OTRO']], /por qué llegó menos/],
+        [[[yerba, 3, 'ROBO', '']], /qué hacer/],
+        [[[otro, 1]], /no es de esta transferencia/],
+        [
+          [
+            [yerba, 3],
+            [yerba, 2],
+          ],
+          /repetido/,
+        ],
+      ];
+      for (const [diferencias, mensaje] of casos) {
+        const res = await recibirCon(id, diferencias).expect(400);
+        expect(String(res.body.message)).toMatch(mensaje);
+      }
+      expect(await estadoDe(id)).toBe('EN_TRANSITO');
+      expect(await stockDe(yerba, norte)).toBe(0);
+    });
+
+    it('el origen ve la diferencia y recibe el aviso', async () => {
+      const yerba = await conStock('Yerba', 10);
+      const deCentro = await conRol('ENCARGADO', [central]);
+      const id = await enviada({ [yerba]: 4 });
+      const completa = await enviada({ [yerba]: 1 });
+      await recibir(completa).expect(204);
+      await recibirCon(id, [[yerba, 3]], { observacion: 'Golpeada' }).expect(
+        204,
+      );
+
+      const { body } = await como(deCentro).get(`${RUTA}/${id}`).expect(200);
+      expect(body).toMatchObject({
+        observacionRecepcion: 'Golpeada',
+        productos: [
+          {
+            productoId: yerba,
+            cantidad: '4',
+            recibida: '3',
+            motivoDiferencia: 'ROTURA',
+            destinoDiferencia: 'MERMA',
+          },
+        ],
+      });
+      const lista = await como(deCentro).get(RUTA).expect(200);
+      expect(
+        (lista.body.transferencias as { conDiferencias: boolean }[]).map(
+          (t) => t.conDiferencias,
+        ),
+      ).toEqual([false, true]);
+      const entera = await como(deCentro)
+        .get(`${RUTA}/${completa}`)
+        .expect(200);
+      expect(entera.body.productos).toMatchObject([
+        { recibida: '1', motivoDiferencia: null, destinoDiferencia: null },
+      ]);
+      const avisos = await como(deCentro).get('/avisos').expect(200);
+      expect(avisos.body.avisos[0]).toMatchObject({
+        titulo: 'Norte recibió menos de lo enviado',
+        mensaje:
+          'Yerba: llegaron 3 de 4 unidades. Motivo: rotura. Lo que falta se registró como merma.',
+      });
+      const registro = await prisma.auditoria.findFirstOrThrow({
+        where: { negocioId, accion: 'transferencia.recibir', entidadId: id },
+      });
+      expect(registro.cambios).toEqual([
+        { campo: 'observacion', antes: null, despues: 'Golpeada' },
+        {
+          campo: 'diferencias',
+          antes: null,
+          despues: ['Yerba: llegaron 3 de 4 unidades (rotura, merma)'],
+        },
+      ]);
+    });
+
+    it('la merma no toca la alerta del origen ni depende de que tenga stock', async () => {
+      await permitirNegativo();
+      const yerba = await conStock('Yerba', 3);
+      await prisma.stock.update({
+        where: {
+          productoId_sucursalId: { productoId: yerba, sucursalId: central },
+        },
+        data: { minimo: 5 },
+      });
+      const id = await enviada({ [yerba]: 4 });
+      await prisma.negocio.update({
+        where: { id: negocioId },
+        data: { stockNegativo: 'NO_PERMITIR' },
+      });
+      const alerta = () =>
+        prisma.stock.findUniqueOrThrow({
+          where: {
+            productoId_sucursalId: { productoId: yerba, sucursalId: central },
+          },
+          select: { alertaDesde: true, cantidad: true },
+        });
+      const antes = await alerta();
+      expect(antes.alertaDesde).not.toBeNull();
+      const avisos = await prisma.aviso.count({
+        where: { negocioId, tipo: 'STOCK_MINIMO' },
+      });
+      await recibirCon(id, [[yerba, 0]]).expect(204);
+      expect(await alerta()).toEqual(antes);
+      expect(
+        await prisma.aviso.count({
+          where: { negocioId, tipo: 'STOCK_MINIMO' },
+        }),
+      ).toBe(avisos);
+    });
+
+    it('sus movimientos no se anulan desde el historial', async () => {
+      const yerba = await conStock('Yerba', 10);
+      const id = await enviada({ [yerba]: 4 });
+      await recibirCon(id, [[yerba, 3]]).expect(204);
+      const { body } = await como(dueno)
+        .get('/stock/movimientos?tipo=MERMA')
+        .expect(200);
+      expect(body.movimientos).toMatchObject([
+        { transferenciaId: id, sePuedeAnular: false },
+      ]);
+      const res = await como(dueno)
+        .post(`/stock/movimientos/${body.movimientos[0].id}/anulacion`, {
+          motivo: 'Me equivoqué',
+        })
+        .expect(409);
+      expect(res.body.message).toMatch(/corregí el stock con un ajuste$/);
+      // En el historial, la merma va después de lo que vuelve.
+      const todos = await como(dueno).get('/stock/movimientos').expect(200);
+      const tipos = (todos.body.movimientos as { tipo: string }[]).map(
+        (m) => m.tipo,
+      );
+      expect(tipos.indexOf('MERMA')).toBe(
+        tipos.indexOf('TRANSFERENCIA_DIFERENCIA') - 1,
+      );
+    });
+
+    it('a un origen en solo consulta no vuelve nada: solo puede ser merma', async () => {
+      const yerba = await conStock('Yerba', 10);
+      const id = await enviada({ [yerba]: 4 });
+      await prisma.sucursal.update({
+        where: { id: central },
+        data: { soloConsulta: true },
+      });
+      const { body } = await como(dueno).get(`${RUTA}/${id}`).expect(200);
+      expect(body).toMatchObject({ puedeRecibir: true, puedeVolver: false });
+      const res = await recibirCon(id, [[yerba, 3, 'ROBO', 'ORIGEN']]).expect(
+        409,
+      );
+      expect(res.body.message).toMatch(/solo consulta.*merma$/);
+      await recibirCon(id, [[yerba, 3, 'ROBO', 'MERMA']]).expect(204);
+      expect([await stockDe(yerba), await stockDe(yerba, norte)]).toEqual([
+        6, 3,
+      ]);
+    });
+
+    it('solo la recibe el destino, y dos a la vez cuentan una sola', async () => {
+      const yerba = await conStock('Yerba', 10);
+      const deCentro = await conRol('ENCARGADO', [central]);
+      const id = await enviada({ [yerba]: 4 });
+      await recibirCon(id, [[yerba, 3]], { token: deCentro }).expect(403);
+      const respuestas = await Promise.all([
+        recibirCon(id, [[yerba, 3]]),
+        recibirCon(id, [[yerba, 2, 'FALTANTE', 'ORIGEN']]),
+        cancelar(id),
+      ]);
+      expect(respuestas.map((r) => r.status).toSorted((a, b) => a - b)).toEqual(
+        [204, 409, 409],
+      );
+    });
+
+    it('dos que se cruzan entre las mismas sucursales no se traban', async () => {
+      const yerba = await conStock('Yerba', 20);
+      const azucar = await conStock('Azúcar', 20);
+      const ida = await enviada({ [yerba]: 10, [azucar]: 10 });
+      await recibir(ida).expect(204);
+      const nueva = await enviada({ [yerba]: 4, [azucar]: 4 });
+      const { body } = await enviar(
+        { [yerba]: 4, [azucar]: 4 },
+        { origenId: norte, destinoId: central },
+      ).expect(201);
+      const respuestas = await Promise.all(
+        [nueva, body.id as string].map((id) =>
+          recibirCon(id, [
+            [yerba, 3, 'FALTANTE', 'ORIGEN'],
+            [azucar, 1],
+          ]),
+        ),
+      );
+      expect(respuestas.map((r) => r.status)).toEqual([204, 204]);
+      expect((await stockDe(yerba)) + (await stockDe(yerba, norte))).toBe(20);
+      expect((await stockDe(azucar)) + (await stockDe(azucar, norte))).toBe(14);
+    });
   });
 
   it('las de otra empresa no existen, y ninguna se borra', async () => {

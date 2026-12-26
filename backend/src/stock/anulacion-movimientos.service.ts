@@ -38,6 +38,7 @@ export class AnulacionMovimientosService {
         productoId: true,
         sucursalId: true,
         recuentoId: true,
+        transferenciaId: true,
       },
     });
     if (!movimiento) throw new NotFoundException('No encontrado');
@@ -130,6 +131,9 @@ function porQueNo({
   }
   if (recuentoId) {
     return 'Este ajuste es de un recuento aprobado: corregí el stock con un ajuste';
+  }
+  if (tipo === 'MERMA') {
+    return 'Esta merma es de una transferencia que llegó con diferencias: corregí el stock con un ajuste';
   }
   if (tipo === 'CARGA_INICIAL') {
     return 'La carga inicial no se anula: corregí el stock con un ajuste';

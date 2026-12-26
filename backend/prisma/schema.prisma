@@ -634,6 +634,9 @@ enum TipoMovimiento {
   TRANSFERENCIA_SALIDA
   TRANSFERENCIA_ENTRADA
   TRANSFERENCIA_CANCELADA
+  // Lo que se envió y no llegó (HU-02-32): vuelve al origen. Si se eligió darlo por
+  // perdido, sale enseguida como MERMA.
+  TRANSFERENCIA_DIFERENCIA
   // Roturas, vencidos, robos y consumo propio (HU-02-26).
   MERMA
   // Lo inverso de un ajuste o una merma cargados por error (HU-02-30).
@@ -653,6 +656,8 @@ enum MotivoMovimiento {
   VENCIDO
   ROBO
   CONSUMO_INTERNO
+  // Solo de lo que no llegó en una transferencia (HU-02-32).
+  FALTANTE
 }
 
 // Cada entrada o salida de stock de un producto en una sucursal. Se crea con
@@ -758,20 +763,22 @@ enum EstadoTransferencia {
 // Mercadería que va de una sucursal a otra (HU-02-31). Al enviarla sale del origen, y
 // entra en el destino recién cuando confirman que llegó.
 model Transferencia {
-  id           String              @id @default(uuid())
-  negocioId    String              @map("negocio_id")
-  origenId     String              @map("origen_id")
-  destinoId    String              @map("destino_id")
-  estado       EstadoTransferencia @default(EN_TRANSITO)
-  observacion  String?             @db.VarChar(300)
+  id                   String              @id @default(uuid())
+  negocioId            String              @map("negocio_id")
+  origenId             String              @map("origen_id")
+  destinoId            String              @map("destino_id")
+  estado               EstadoTransferencia @default(EN_TRANSITO)
+  observacion          String?             @db.VarChar(300)
   // null = la cuenta ya no existe. El nombre queda como en los movimientos.
-  enviadaPorId String?             @map("enviada_por_id")
-  enviadaPor   String              @map("enviada_por") @db.VarChar(255)
-  creadoEn     DateTime            @default(now()) @map("creado_en")
+  enviadaPorId         String?             @map("enviada_por_id")
+  enviadaPor           String              @map("enviada_por") @db.VarChar(255)
+  creadoEn             DateTime            @default(now()) @map("creado_en")
   // Quién la recibió o la canceló, y cuándo. null = sigue en tránsito.
-  cerradaPorId String?             @map("cerrada_por_id")
-  cerradaPor   String?             @map("cerrada_por") @db.VarChar(255)
-  cerradaEn    DateTime?           @map("cerrada_en")
+  cerradaPorId         String?             @map("cerrada_por_id")
+  cerradaPor           String?             @map("cerrada_por") @db.VarChar(255)
+  cerradaEn            DateTime?           @map("cerrada_en")
+  // La que se dejó al recibirla con diferencias (HU-02-32).
+  observacionRecepcion String?             @map("observacion_recepcion") @db.VarChar(300)
 
   // Las FK incluyen negocioId: las dos sucursales tienen que ser del mismo negocio.
   negocio       Negocio             @relation(fields: [negocioId], references: [id], onDelete: Cascade)
@@ -789,12 +796,25 @@ model Transferencia {
   @@map("transferencias")
 }
 
+// Qué se hace con lo que no llegó (HU-02-32).
+enum DestinoDiferencia {
+  // Se perdió: queda como merma del origen.
+  MERMA
+  // Vuelve al stock del origen.
+  ORIGEN
+}
+
 model TransferenciaItem {
-  transferenciaId String  @map("transferencia_id")
-  productoId      String  @map("producto_id")
-  negocioId       String  @map("negocio_id")
+  transferenciaId   String             @map("transferencia_id")
+  productoId        String             @map("producto_id")
+  negocioId         String             @map("negocio_id")
   // La que se envió, en la unidad de medida del producto.
-  cantidad        Decimal @db.Decimal(12, 3)
+  cantidad          Decimal            @db.Decimal(12, 3)
+  // La que llegó (HU-02-32): nunca más que la enviada. null = no se recibió.
+  recibida          Decimal?           @db.Decimal(12, 3)
+  // Solo si llegó menos: por qué y qué se hizo con la diferencia.
+  motivoDiferencia  MotivoMovimiento?  @map("motivo_diferencia")
+  destinoDiferencia DestinoDiferencia? @map("destino_diferencia")
 
   transferencia Transferencia @relation(fields: [transferenciaId, negocioId], references: [id, negocioId], onDelete: Cascade)
   producto      Producto      @relation(fields: [productoId, negocioId], references: [id, negocioId], onDelete: Cascade)

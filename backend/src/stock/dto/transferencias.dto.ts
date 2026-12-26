@@ -14,12 +14,16 @@ import {
   ValidateNested,
 } from 'class-validator';
 import { SiTieneValor, vacioANull } from '../../auth/dto/opcionales.js';
-import { EstadoTransferencia } from '../../generated/prisma/client.js';
+import {
+  DestinoDiferencia,
+  EstadoTransferencia,
+  type MotivoMovimiento,
+} from '../../generated/prisma/client.js';
 import {
   Filtro,
   PaginaDto,
 } from '../../productos/dto/filtros-de-listado.dto.js';
-import { STOCK_MAXIMO } from './ajustar-stock.dto.js';
+import { Cantidad, STOCK_MAXIMO } from './ajustar-stock.dto.js';
 
 class CantidadEnviadaDto {
   @IsUUID(undefined, { message: 'El producto elegido no es válido' })
@@ -61,6 +65,53 @@ export class EnviarTransferenciaDto {
   @ValidateNested({ each: true })
   @Type(() => CantidadEnviadaDto)
   productos: CantidadEnviadaDto[];
+}
+
+// Por qué llegó menos (HU-02-32). Son también tipos de merma, para que sumen en sus
+// totales si se da por perdido.
+export const MOTIVOS_DIFERENCIA = [
+  'FALTANTE',
+  'ROTURA',
+  'VENCIDO',
+  'ROBO',
+] as const satisfies MotivoMovimiento[];
+
+class DiferenciaDto {
+  @IsUUID(undefined, { message: 'El producto elegido no es válido' })
+  productoId: string;
+
+  // Lo que llegó: puede ser 0.
+  @Cantidad()
+  recibida: number;
+
+  @IsIn(MOTIVOS_DIFERENCIA, { message: 'Elegí por qué llegó menos' })
+  motivo: (typeof MOTIVOS_DIFERENCIA)[number];
+
+  @IsIn(Object.values(DestinoDiferencia), {
+    message: 'Elegí qué hacer con lo que no llegó',
+  })
+  destino: DestinoDiferencia;
+}
+
+export class RecibirTransferenciaDto {
+  // Solo los productos de los que llegó menos. Los demás llegaron completos.
+  @SiTieneValor()
+  @IsArray({ message: 'Las diferencias no son válidas' })
+  @ArrayMaxSize(200, { message: 'Hay demasiados productos' })
+  @ArrayUnique((d?: DiferenciaDto) => d?.productoId, {
+    message: 'Hay un producto repetido',
+  })
+  @ValidateNested({ each: true })
+  @Type(() => DiferenciaDto)
+  diferencias?: DiferenciaDto[] | null;
+
+  @Transform(vacioANull)
+  @SiTieneValor()
+  @IsString({ message: 'La observación no es válida' })
+  @MaxLength(300, {
+    message: 'La observación puede tener hasta 300 caracteres',
+  })
+  observacion?: string | null;
 }
 
 export class ListarTransferenciasDto extends PaginaDto {
