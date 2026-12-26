@@ -42,6 +42,8 @@ model Negocio {
   // Con cuántos días de anticipación se avisa que un lote está por vencer (HU-02-40).
   diasAvisoVencimiento Int                @default(30) @map("dias_aviso_vencimiento")
   estado               EstadoNegocio      @default(ACTIVO)
+  // Cuándo la dio de baja el Dueño (HU-01-33). null = no está de baja.
+  bajaEn               DateTime?          @map("baja_en")
   creadoEn             DateTime           @default(now()) @map("creado_en")
   actualizadoEn        DateTime           @updatedAt @map("actualizado_en")
 
@@ -1179,6 +1181,9 @@ enum TipoEventoEmpresa {
   ALTA
   INVITACION
   ACTIVACION
+  // La pidió el Dueño (HU-01-33); revertirla, StockAI.
+  BAJA
+  BAJA_REVERTIDA
 }
 
 // Lo que hace el equipo de StockAI sobre cada empresa (HU-01-36): queda quién

@@ -35,19 +35,21 @@ Enum tipo_evento_empresa {
   ALTA
   INVITACION
   ACTIVACION
+  BAJA
+  BAJA_REVERTIDA
 }
 
 Table eventos_empresa {
   id varchar [pk]
   negocio_id varchar [not null, ref: > negocios.id]
-  admin_id varchar [ref: > admins_plataforma.id, note: 'null = lo aplicó el sistema (baja de plan, HU-01-42)']
+  admin_id varchar [ref: > admins_plataforma.id, note: 'null = lo hizo la empresa (baja de plan, HU-01-42, o de la empresa, HU-01-33)']
   tipo tipo_evento_empresa [not null]
   motivo varchar(300)
   plan_anterior_id varchar [ref: > planes.id]
   plan_nuevo_id varchar [ref: > planes.id]
   vence_en datetime [note: 'hasta cuándo quedó pago el plan, en un PAGO (HU-01-43)']
   creado_en datetime
-  Note: 'Altas asistidas (HU-01-37), suspensiones, reactivaciones, cambios de plan y pagos registrados desde el panel de StockAI (HU-01-36)'
+  Note: 'Altas asistidas (HU-01-37), suspensiones, reactivaciones, cambios de plan y pagos registrados desde el panel de StockAI (HU-01-36). También las bajas de empresa, que pide el Dueño, y su reversión (HU-01-33)'
 }
 
 Enum tipo_evento_plan {
@@ -97,6 +99,7 @@ Table negocios {
   stock_negativo regla_stock_negativo [not null, default: 'NO_PERMITIR', note: 'La aplican las salidas de stock (HU-02-28)']
   dias_aviso_vencimiento int [not null, default: 30, note: 'anticipación con la que se avisa que vence un lote (HU-02-40)']
   estado estado_negocio [default: 'ACTIVO']
+  baja_en datetime [note: 'cuándo la dio de baja el Dueño; se puede revertir por 30 días (HU-01-33)']
   creado_en datetime
 }
 

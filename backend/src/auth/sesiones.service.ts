@@ -1,6 +1,7 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
+import { reversibleHasta } from '../empresas/baja/plazo.js';
 import { enModoConsulta } from '../planes/vencimiento.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { describirDispositivo } from './dispositivo.js';
@@ -80,6 +81,7 @@ export class SesionesService {
             negocio: {
               select: {
                 estado: true,
+                bajaEn: true,
                 zonaHoraria: true,
                 suscripcion: { select: { venceEn: true } },
               },
@@ -130,6 +132,10 @@ export class SesionesService {
         emailVerificado,
         // Se lee en cada pedido: una suspensión rige de inmediato (HU-01-36).
         estadoEmpresa: negocio?.estado ?? null,
+        // Hasta qué día se puede revertir la baja (HU-01-33). null = no está de baja.
+        bajaReversibleHasta:
+          negocio?.bajaEn &&
+          reversibleHasta(negocio.bajaEn, negocio.zonaHoraria),
         // Igual con el plan vencido: al registrar el pago vuelve a operar en el
         // siguiente pedido (HU-01-43).
         soloConsulta:

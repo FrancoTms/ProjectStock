@@ -94,6 +94,18 @@ export class ExportacionProductosService {
     filtros: ListarProductosDto,
     formato: FormatoExportacion,
   ) {
+    const { columnas, filas } = await this.tabla(negocioId, usuarioId, filtros);
+    return formato === 'csv'
+      ? crearCsv(ZONA, columnas, filas)
+      : crearExcel('Productos', ZONA, columnas, filas);
+  }
+
+  // Lo mismo sin armar el archivo, para incluirlo en otro (HU-01-33).
+  async tabla(
+    negocioId: string,
+    usuarioId: string,
+    filtros: ListarProductosDto,
+  ) {
     const { permisos } = await this.permisos.delUsuario(usuarioId);
     const sucursales = permisos.includes('stock.ver')
       ? await this.acceso.disponibles(usuarioId)
@@ -117,9 +129,7 @@ export class ExportacionProductosService {
         ? [COLUMNA_ESTADO]
         : []),
     ];
-    return formato === 'csv'
-      ? crearCsv(columnas, filas)
-      : crearExcel('Productos', ZONA, columnas, filas);
+    return { columnas, filas };
   }
 
   private async leer(negocioId: string, ids: string[], sucursalIds: string[]) {

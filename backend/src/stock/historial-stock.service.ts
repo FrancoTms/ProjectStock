@@ -3,7 +3,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { crearExcel } from '../archivos/excel.js';
+import { type Columna, crearExcel } from '../archivos/excel.js';
 import {
   AUTOR_COMPARTIDO,
   nombreCompleto,
@@ -173,6 +173,31 @@ export class HistorialStockService {
       );
     }
     const filas = await this.leer(negocioId, donde, MAXIMO_EXCEL);
+    return crearExcel(
+      'Movimientos',
+      zonaHoraria,
+      await this.columnas(negocioId, zonaHoraria, filas),
+      filas,
+    );
+  }
+
+  // Todos los de la empresa, también los de sucursales desactivadas, para que el Dueño
+  // se los lleve al darla de baja (HU-01-33). null = son más que el máximo.
+  async todos(negocioId: string, zonaHoraria: string, maximo: number) {
+    const donde = Prisma.sql`m.negocio_id = ${negocioId}`;
+    if ((await this.contar(negocioId, donde)) > maximo) return null;
+    const filas = await this.leer(negocioId, donde, maximo);
+    return {
+      columnas: await this.columnas(negocioId, zonaHoraria, filas),
+      filas,
+    };
+  }
+
+  private async columnas(
+    negocioId: string,
+    zonaHoraria: string,
+    filas: Fila[],
+  ): Promise<Columna<Fila>[]> {
     const lotes = await this.lotes(
       negocioId,
       filas.map((fila) => fila.id),
@@ -183,64 +208,59 @@ export class HistorialStockService {
       hourCycle: 'h23',
       timeZone: zonaHoraria,
     });
-    return crearExcel(
-      'Movimientos',
-      zonaHoraria,
-      [
-        { titulo: 'Fecha', ancho: 17, valor: (m) => m.creadoEn },
-        { titulo: 'Producto', ancho: 36, valor: conVariante },
-        { titulo: 'SKU', ancho: 18, valor: (m) => m.sku },
-        { titulo: 'Sucursal', ancho: 20, valor: (m) => m.sucursal },
-        { titulo: 'Tipo', ancho: 27, valor: (m) => TIPOS[m.tipo] },
-        { titulo: 'Cantidad', ancho: 11, valor: (m) => Number(m.cantidad) },
-        {
-          titulo: 'Stock resultante',
-          ancho: 16,
-          valor: (m) => Number(m.stockResultante),
+    return [
+      { titulo: 'Fecha', ancho: 17, valor: (m) => m.creadoEn },
+      { titulo: 'Producto', ancho: 36, valor: conVariante },
+      { titulo: 'SKU', ancho: 18, valor: (m) => m.sku },
+      { titulo: 'Sucursal', ancho: 20, valor: (m) => m.sucursal },
+      { titulo: 'Tipo', ancho: 27, valor: (m) => TIPOS[m.tipo] },
+      { titulo: 'Cantidad', ancho: 11, valor: (m) => Number(m.cantidad) },
+      {
+        titulo: 'Stock resultante',
+        ancho: 16,
+        valor: (m) => Number(m.stockResultante),
+      },
+      {
+        titulo: 'Unidad',
+        ancho: 9,
+        valor: (m) => ABREVIATURAS[m.unidadMedida],
+      },
+      {
+        titulo: 'Bultos',
+        ancho: 20,
+        valor: (m) => m.bultos && `${m.bultos} × ${m.presentacion}`,
+      },
+      {
+        titulo: 'Lotes',
+        ancho: 36,
+        valor: (m) =>
+          lotes
+            .get(m.id)
+            ?.map(
+              ({ codigo, vencimiento, cantidad }) =>
+                `${codigo} (vence ${textoDia(vencimiento)}): ${textoCantidad(cantidad)}`,
+            )
+            .join('; ') ?? null,
+      },
+      {
+        titulo: 'Motivo',
+        ancho: 23,
+        valor: (m) => m.motivo && MOTIVOS[m.motivo],
+      },
+      { titulo: 'Observación', ancho: 40, valor: (m) => m.observacion },
+      {
+        titulo: 'Anulación',
+        ancho: 34,
+        valor: (m) => {
+          if (m.anulacionCreadoEn) {
+            return `Anulado el ${fechas.format(m.anulacionCreadoEn)}`;
+          }
+          if (!m.anulaTipo || !m.anulaCreadoEn) return null;
+          return `Anula: ${TIPOS[m.anulaTipo].toLowerCase()} del ${fechas.format(m.anulaCreadoEn)}`;
         },
-        {
-          titulo: 'Unidad',
-          ancho: 9,
-          valor: (m) => ABREVIATURAS[m.unidadMedida],
-        },
-        {
-          titulo: 'Bultos',
-          ancho: 20,
-          valor: (m) => m.bultos && `${m.bultos} × ${m.presentacion}`,
-        },
-        {
-          titulo: 'Lotes',
-          ancho: 36,
-          valor: (m) =>
-            lotes
-              .get(m.id)
-              ?.map(
-                ({ codigo, vencimiento, cantidad }) =>
-                  `${codigo} (vence ${textoDia(vencimiento)}): ${textoCantidad(cantidad)}`,
-              )
-              .join('; ') ?? null,
-        },
-        {
-          titulo: 'Motivo',
-          ancho: 23,
-          valor: (m) => m.motivo && MOTIVOS[m.motivo],
-        },
-        { titulo: 'Observación', ancho: 40, valor: (m) => m.observacion },
-        {
-          titulo: 'Anulación',
-          ancho: 34,
-          valor: (m) => {
-            if (m.anulacionCreadoEn) {
-              return `Anulado el ${fechas.format(m.anulacionCreadoEn)}`;
-            }
-            if (!m.anulaTipo || !m.anulaCreadoEn) return null;
-            return `Anula: ${TIPOS[m.anulaTipo].toLowerCase()} del ${fechas.format(m.anulaCreadoEn)}`;
-          },
-        },
-        { titulo: 'Usuario', ancho: 24, valor: (m) => m.autor },
-      ],
-      filas,
-    );
+      },
+      { titulo: 'Usuario', ancho: 24, valor: (m) => m.autor },
+    ];
   }
 
   // Solo quienes tienen algún movimiento en sus sucursales: puede no tener permiso

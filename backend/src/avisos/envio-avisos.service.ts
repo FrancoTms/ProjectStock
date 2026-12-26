@@ -31,7 +31,7 @@ const PENDIENTE = {
       tipo: true,
       titulo: true,
       mensaje: true,
-      negocio: { select: { nombre: true } },
+      negocio: { select: { nombre: true, estado: true } },
       sucursal: { select: { nombre: true } },
     },
   },
@@ -136,7 +136,10 @@ export class EnvioAvisosService implements OnModuleInit, OnModuleDestroy {
       asunto: aviso.titulo,
       texto: [
         aviso.mensaje,
-        `Para verlo en StockAI, entrá a:\n${web}${ruta}`,
+        // Con la empresa de baja no se puede ingresar (HU-01-33).
+        ...(aviso.negocio.estado === 'BAJA'
+          ? []
+          : [`Para verlo en StockAI, entrá a:\n${web}${ruta}`]),
         `Empresa: ${origen}`,
         obligatorio
           ? 'Es un aviso de seguridad de tu cuenta: se envía siempre.'

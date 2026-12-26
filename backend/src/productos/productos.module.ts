@@ -42,5 +42,6 @@ import { ProductosService } from './productos.service.js';
     ProductosService,
     ListadoProductosService,
   ],
+  exports: [ExportacionProductosService],
 })
 export class ProductosModule {}

@@ -5,7 +5,12 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { registrarActividad } from '../../auditoria/registrar-actividad.js';
-import { publicarAviso } from '../../avisos/publicar-aviso.js';
+import { avisarSeguridad, publicarAviso } from '../../avisos/publicar-aviso.js';
+import {
+  DIAS_PARA_REVERTIR,
+  reversibleHasta,
+  sePuedeRevertir,
+} from '../../empresas/baja/plazo.js';
 import { Prisma } from '../../generated/prisma/client.js';
 import { BajaPlanService } from '../../planes/baja-plan.service.js';
 import {
@@ -91,6 +96,7 @@ export class EmpresasPlataformaService {
         ...DATOS_LISTADO,
         email: true,
         telefono: true,
+        bajaEn: true,
         _count: {
           select: {
             usuarios: { where: { activo: true } },
@@ -126,8 +132,15 @@ export class EmpresasPlataformaService {
     });
     if (!empresa) throw noEncontrada();
     const accesos = await this.ultimosAccesos([id]);
-    const { usuarios, invitaciones, eventos, email, telefono, ...datos } =
-      empresa;
+    const {
+      usuarios,
+      invitaciones,
+      eventos,
+      email,
+      telefono,
+      bajaEn,
+      ...datos
+    } = empresa;
     const fila = this.aFila(datos, accesos.get(id) ?? null);
     return {
       ...fila,
@@ -137,6 +150,12 @@ export class EmpresasPlataformaService {
       ),
       email,
       telefono,
+      // null = no está de baja (HU-01-33).
+      baja: bajaEn && {
+        desde: bajaEn,
+        reversibleHasta: reversibleHasta(bajaEn, empresa.zonaHoraria),
+        sePuedeRevertir: sePuedeRevertir(bajaEn, empresa.zonaHoraria),
+      },
       dueno: usuarios[0] ?? null,
       invitacionDueno: invitaciones[0] ?? null,
       sucursales: datos._count.sucursales,
@@ -173,6 +192,60 @@ export class EmpresasPlataformaService {
       await tx.eventoEmpresa.create({
         data: { negocioId: id, adminId, tipo: 'REACTIVACION' },
       });
+    });
+    return this.detalle(id);
+  }
+
+  // La baja la pide el Dueño desde su cuenta y se puede volver atrás por unos días
+  // (HU-01-33). Los datos no se tocaron: la empresa vuelve como estaba.
+  async revertirBaja(id: string, adminId: string) {
+    await this.prisma.$transaction(async (tx) => {
+      const empresa = await tx.negocio.findUnique({
+        where: { id },
+        select: {
+          nombre: true,
+          bajaEn: true,
+          zonaHoraria: true,
+          usuarios: {
+            where: { rol: { clave: 'DUENO' } },
+            select: { id: true },
+          },
+        },
+      });
+      if (!empresa) throw noEncontrada();
+      const { nombre, bajaEn, zonaHoraria, usuarios } = empresa;
+      if (!bajaEn) {
+        throw new ConflictException('La empresa no está dada de baja');
+      }
+      if (!sePuedeRevertir(bajaEn, zonaHoraria)) {
+        throw new ConflictException(
+          `Ya pasaron los ${DIAS_PARA_REVERTIR} días para revertir la baja`,
+        );
+      }
+      // La condición evita revertirla dos veces en paralelo.
+      const { count } = await tx.negocio.updateMany({
+        where: { id, estado: 'BAJA', bajaEn },
+        data: { estado: 'ACTIVO', bajaEn: null },
+      });
+      if (!count) {
+        throw new ConflictException('La empresa no está dada de baja');
+      }
+      await tx.eventoEmpresa.create({
+        data: { negocioId: id, adminId, tipo: 'BAJA_REVERTIDA' },
+      });
+      await registrarActividad(tx, id, {
+        accion: 'empresa.revertir_baja',
+        usuarioId: null,
+        entidadId: id,
+        entidad: nombre,
+      });
+      for (const dueno of usuarios) {
+        await avisarSeguridad(tx, dueno.id, {
+          titulo: `${nombre} volvió a estar activa`,
+          mensaje:
+            'StockAI revirtió la baja de tu empresa. Todas las cuentas pueden volver a ingresar y los datos están como los dejaste.',
+        });
+      }
     });
     return this.detalle(id);
   }

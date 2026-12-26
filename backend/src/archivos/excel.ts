@@ -4,7 +4,7 @@ import { desfase } from '../planes/inicio-de-mes.js';
 export const TIPO_EXCEL =
   'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 
-type Valor = string | number | Date | null;
+export type Valor = string | number | Date | null;
 
 export type Columna<F, V extends Valor = Valor> = {
   titulo: string;
