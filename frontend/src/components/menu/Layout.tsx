@@ -4,6 +4,7 @@ import { Link, Outlet } from 'react-router-dom'
 import { AvisoVencimiento } from '@/components/AvisoVencimiento'
 import { AvisoVerificacion } from '@/components/AvisoVerificacion'
 import { Ayuda } from '@/components/menu/Ayuda'
+import { BuscadorGlobal } from '@/components/menu/BuscadorGlobal'
 import { CentroAvisos } from '@/components/menu/CentroAvisos'
 import { MenuLateral } from '@/components/menu/MenuLateral'
 import { MenuUsuario } from '@/components/menu/MenuUsuario'
@@ -125,6 +126,7 @@ export function Layout() {
               </span>
             )}
           </div>
+          {usuario.data?.negocioId && <BuscadorGlobal />}
           {usuario.data?.negocioId && <SelectorSucursal />}
           {usuario.data?.negocioId && <CentroAvisos />}
           <Ayuda />

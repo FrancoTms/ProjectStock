@@ -349,6 +349,13 @@ El Dueño la transfiere desde Empresa → Transferir titularidad (plan Completo)
 - Es la única forma de cambiar al Dueño: cada empresa tiene siempre exactamente uno, y no se puede desactivar ni cambiarle el rol
 - Un proceso que desactive cuentas o cambie roles tiene que dejar afuera al Dueño y controlarlo con la fila bloqueada, como `UsuariosService.bloquear()`
 
+## Buscador global
+Está en la barra superior y se abre con Ctrl + K desde cualquier pantalla (HU-01-28). `GET /buscador` (`BuscadorService`) devuelve lo que encontró de cada tipo, hasta 6, y si hay más:
+- La ruta no pide un permiso: el servicio busca solo en lo que el usuario puede ver, y lo demás no viene en la respuesta. Sin ninguno de `PERMISOS_BUSCADOR` (`frontend/src/lib/buscador.ts`), el buscador no se muestra
+- Hoy busca los productos activos, con `coincide()`, por nombre, SKU o código de barras. La ubicación en el depósito se busca desde Productos e Inventario
+- Faltan las ventas (MOD-03) y los clientes (MOD-04). Para sumar un tipo: su consulta en `BuscadorService.buscar()`, con su permiso; el permiso en `PERMISOS_BUSCADOR`, y su grupo en `agrupar()` (`frontend/src/components/menu/BuscadorGlobal.tsx`)
+- Con Enter antes de ver los resultados, como hace un lector de códigos, abre el que se encontró si es uno solo
+
 ## Ayuda y soporte
 El ícono de ayuda de la barra superior muestra los primeros pasos, las preguntas frecuentes y el contacto de soporte:
 - El contacto se configura en `frontend/.env` (copiá `frontend/.env.example`) con `VITE_CONTACTO_STOCKAI` (correo) y `VITE_WHATSAPP_STOCKAI`: uno, el otro o los dos. Vale también para los avisos de plan vencido y de empresa suspendida. Vite lo lee al arrancar o al compilar: si lo cambiás, reiniciá `npm run dev` o volvé a hacer el build
