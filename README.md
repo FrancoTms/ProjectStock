@@ -300,6 +300,16 @@ El ícono de ayuda de la barra superior muestra los primeros pasos, las pregunta
 - Las preguntas están en `frontend/src/lib/ayuda.ts`. Al terminar un módulo, sumá las suyas, con el permiso que hace falta para verlas
 - Los primeros pasos se completan solos, según lo que la empresa ya hizo (`EmpresasService.primerosPasos()`)
 
+## Escaneo con la cámara
+Los navegadores solo dan acceso a la cámara con HTTPS o en `localhost`, así que en producción la app tiene que publicarse con HTTPS. Entrar desde el celular a la IP de la PC (`http://192.168...`) no alcanza.
+
+Para probarlo en desarrollo con un Android:
+1. En el celular, activá la depuración por USB (Opciones para desarrolladores) y conectalo a la PC
+2. En el Chrome de la PC, abrí `chrome://inspect/#devices` → **Port forwarding**, cargá el puerto `5173` con la dirección `localhost:5173` y marcá **Enable port forwarding**
+3. Con `npm run dev` corriendo, abrí `http://localhost:5173` en el Chrome del celular
+
+En iPhone hace falta una dirección con HTTPS.
+
 ## Problemas comunes
 - **No aparecen planes para elegir**: las migraciones crean las tablas vacías. Corré `npx prisma db seed` desde `backend/`.
 - **`npm --version` da 12.x**: bajá a 11 con `npm install -g npm@11`. npm 12 puede reescribir el `package-lock.json` con otro formato.

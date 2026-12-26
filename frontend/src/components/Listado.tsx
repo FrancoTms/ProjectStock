@@ -1,4 +1,5 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
+import { Camara } from '@/components/Camara'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
@@ -18,7 +19,8 @@ export function Buscador({
 }: {
   buscar: string
   onBuscar: (texto: string) => void
-  // Si con Enter se hace otra cosa, como abrir el producto que se escaneó.
+  // Si con Enter se hace otra cosa, como abrir el producto que se escaneó. También se
+  // puede escanear con la cámara.
   onEnter?: (texto: string) => void
   autoFocus?: boolean
 }) {
@@ -30,6 +32,13 @@ export function Buscador({
     if (limpio === enviado.current) return
     enviado.current = limpio
     onBuscar(limpio)
+  }
+  const [conCamara, setConCamara] = useState(false)
+  // Lo que se escaneó, o se escribió y se terminó con Enter.
+  const buscarYa = (codigo: string) => {
+    // Ya no se busca al dejar de escribir.
+    enviado.current = codigo
+    onEnter?.(codigo)
   }
   const enviarUltimo = useEffectEvent(enviar)
 
@@ -44,33 +53,49 @@ export function Buscador({
     setTexto(buscar)
   }, [buscar])
 
+  const entrada = (
+    <Input
+      id="buscar"
+      ref={campo}
+      autoFocus={autoFocus}
+      type="search"
+      autoComplete="off"
+      maxLength={100}
+      placeholder="Nombre, SKU o código de barras"
+      value={texto}
+      onChange={(e) => setTexto(e.target.value)}
+    />
+  )
+
   return (
     <form
       role="search"
-      className="grid min-w-56 flex-1 gap-2"
+      // Con la cámara, en el celular ocupa todo el ancho.
+      className={`grid min-w-56 flex-1 gap-2 ${onEnter ? 'max-sm:basis-full' : ''}`}
       onSubmit={(e) => {
         e.preventDefault()
         // Lo que se escanee ahora lo reemplaza.
         campo.current?.select()
         const limpio = texto.trim()
         if (!limpio || !onEnter) return enviar()
-        // Ya no se busca al dejar de escribir.
-        enviado.current = limpio
-        onEnter(limpio)
+        buscarYa(limpio)
       }}
     >
       <Label htmlFor="buscar">Buscar</Label>
-      <Input
-        id="buscar"
-        ref={campo}
-        autoFocus={autoFocus}
-        type="search"
-        autoComplete="off"
-        maxLength={100}
-        placeholder="Nombre, SKU o código de barras"
-        value={texto}
-        onChange={(e) => setTexto(e.target.value)}
-      />
+      {onEnter ? (
+        <Camara
+          abierta={conCamara}
+          onAbrir={setConCamara}
+          onLeido={(codigo) => {
+            setTexto(codigo)
+            buscarYa(codigo)
+          }}
+        >
+          {entrada}
+        </Camara>
+      ) : (
+        entrada
+      )}
     </form>
   )
 }
