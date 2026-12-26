@@ -163,6 +163,15 @@ Desde Productos → Importar, con un .xlsx o un .csv (HU-02-15). El código est�
 - En el registro de actividad queda una sola entrada por importación y, de cada producto que ya estaba, qué cambió
 - Para leer otra planilla está `leerPlanilla()` (`backend/src/archivos/planillas.ts`)
 
+## Exportación de productos
+Desde Productos → Exportar, en .xlsx o .csv (HU-02-16). `GET /productos/exportacion` (`ExportacionProductosService`) recibe los mismos filtros que el listado y pide `productos.ver`:
+- Trae los mismos productos y en el mismo orden que el listado, sin páginas: los dos salen de `ListadoProductosService.filtrar()`. Si sumás un filtro, vale para los dos
+- Lleva las columnas de la plantilla de importación (`importacion/columnas.ts`): sin cambios, volver a subir el archivo no modifica nada. Si sumás una columna ahí, TypeScript pide también su valor en la exportación
+- El stock va en una columna por cada sucursal en la que trabaja el usuario, aunque arriba haya una elegida, y solo con `stock.ver`. No se llama "Stock inicial" para que al volver a importarlo no se cargue: la importación avisa que esas columnas son solo de consulta. El costo va solo con `costos.ver`
+- De un producto con variantes va una fila por cada una. La importación las rechaza, porque se editan desde Productos
+- Hasta 20.000 filas
+- Para otro .csv está `crearCsv()` (`backend/src/archivos/csv.ts`), con las mismas columnas que `crearExcel()`. A un texto que Excel tomaría como fórmula le pone una tabulación adelante
+
 ## Transferencias entre sucursales
 Mercadería que va de una sucursal a otra (HU-02-31). Dependen de la función `TRANSFERENCIAS` del plan y del permiso `stock.transferir`:
 - Al enviarla se descuenta del origen y queda `EN_TRANSITO`: no está en el stock de ninguna de las dos. Al recibirla se suma en el destino (`RECIBIDA`) y, si se cancela, vuelve al origen (`CANCELADA`). Cada paso es un movimiento con su `transferenciaId`

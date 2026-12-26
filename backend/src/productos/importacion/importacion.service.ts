@@ -21,7 +21,7 @@ import { skuNumero, ultimoNumeroSku } from '../identificadores.js';
 import { registrarPrecios } from '../registrar-precios.js';
 import { abrirStockDeProductos } from '../stock-inicial.js';
 import { clave } from '../variantes.js';
-import { COLUMNAS } from './columnas.js';
+import { COLUMNAS, esSoloDeConsulta } from './columnas.js';
 import type {
   ImportarProductosDto,
   RevisarImportacionDto,
@@ -180,7 +180,14 @@ export class ImportacionProductosService {
       ...(sucursal ? [] : (['stockInicial'] as const)),
     ]);
     const avisos: string[] = [];
-    const otras = desconocidas(leido);
+    const sinUso = desconocidas(leido);
+    const deConsulta = sinUso.filter(esSoloDeConsulta);
+    if (deConsulta.length) {
+      avisos.push(
+        `Son solo para consultar y no se importan: ${deConsulta.join(', ')}. El stock de un producto nuevo va en la columna "${COLUMNAS.stockInicial.titulo}"; el de uno que ya se movió se cambia con un ajuste.`,
+      );
+    }
+    const otras = sinUso.filter((titulo) => !esSoloDeConsulta(titulo));
     if (otras.length) {
       avisos.push(
         otras.length === 1

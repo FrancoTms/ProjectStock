@@ -229,6 +229,7 @@ function alicuota(celda: Celda): Lectura {
       };
 }
 
+// El primero es el de la plantilla.
 const NOMBRES_UNIDAD: Record<UnidadMedida, string[]> = {
   UNIDAD: ['unidad', 'unidades', 'un', 'uni', 'u'],
   KG: ['kg', 'kgs', 'kilo', 'kilos', 'kilogramo', 'kilogramos', 'kilogramokg'],
@@ -237,6 +238,10 @@ const NOMBRES_UNIDAD: Record<UnidadMedida, string[]> = {
   ML: ['ml', 'mililitro', 'mililitros', 'mililitroml'],
   METRO: ['metro', 'metros', 'm', 'mt', 'mts', 'metrom'],
 };
+
+// Como se escribe en la plantilla.
+export const nombreDeUnidad = (unidad: UnidadMedida) =>
+  NOMBRES_UNIDAD[unidad][0];
 
 const POR_NOMBRE = new Map(
   (Object.keys(NOMBRES_UNIDAD) as UnidadMedida[]).flatMap((unidad) =>

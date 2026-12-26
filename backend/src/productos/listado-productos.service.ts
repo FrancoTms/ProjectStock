@@ -51,6 +51,59 @@ export class ListadoProductosService {
   async listar(
     negocioId: string,
     usuarioId: string,
+    filtros: ListarProductosDto,
+  ) {
+    const db = this.prisma.deEmpresa(negocioId);
+    const { desdeProductos, enOrden, sucursales, condiciones } =
+      await this.filtrar(negocioId, usuarioId, filtros);
+
+    const [{ cuantos }] = await db.$queryRaw<{ cuantos: bigint }[]>(
+      Prisma.sql`SELECT COUNT(*) AS cuantos ${desdeProductos}`,
+    );
+    const total = Number(cuantos);
+    const paginas = Math.max(1, Math.ceil(total / POR_PAGINA));
+    // Si quedaron menos páginas que la pedida, se muestra la última.
+    const pagina = Math.min(filtros.pagina ?? 1, paginas);
+    const filas = total
+      ? await db.$queryRaw<FilaDeLista[]>(Prisma.sql`
+          SELECT p.id, t.desde, t.hasta, t.cantidad ${desdeProductos}
+          ${enOrden}
+          LIMIT ${POR_PAGINA} OFFSET ${(pagina - 1) * POR_PAGINA}`)
+      : [];
+
+    return {
+      productos: await this.conDatos(negocioId, filas, sucursales, condiciones),
+      total,
+      pagina,
+      paginas,
+      // Para distinguir "no hay resultados" de "todavía no cargaste ninguno".
+      hayProductos: total > 0 || (await db.producto.count()) > 0,
+    };
+  }
+
+  // Los que muestra el listado con esos filtros, en el mismo orden y sin páginas: para
+  // exportarlos (HU-02-16).
+  async idsFiltrados(
+    negocioId: string,
+    usuarioId: string,
+    filtros: ListarProductosDto,
+    maximo: number,
+  ) {
+    const { desdeProductos, enOrden } = await this.filtrar(
+      negocioId,
+      usuarioId,
+      filtros,
+    );
+    const filas = await this.prisma.deEmpresa(negocioId).$queryRaw<
+      { id: string }[]
+    >(Prisma.sql`
+      SELECT p.id ${desdeProductos} ${enOrden} LIMIT ${maximo}`);
+    return filas.map((fila) => fila.id);
+  }
+
+  private async filtrar(
+    negocioId: string,
+    usuarioId: string,
     {
       buscar,
       categoria,
@@ -59,14 +112,12 @@ export class ListadoProductosService {
       stock,
       orden,
       direccion,
-      pagina: pedida,
     }: ListarProductosDto,
   ) {
     // Filtrar u ordenar por stock también lo muestra.
     if (stock || orden === 'stock') {
       await this.permisos.exigir(usuarioId, ['stock.ver']);
     }
-    const db = this.prisma.deEmpresa(negocioId);
     const sucursales = await this.sucursalesVisibles(usuarioId);
 
     const filtros = [
@@ -114,34 +165,16 @@ export class ListadoProductosService {
         GROUP BY COALESCE(v.producto_padre_id, v.id)
       ) t ON t.id = p.id
       WHERE ${Prisma.join(filtros, ' AND ')}`;
-
-    const [{ cuantos }] = await db.$queryRaw<{ cuantos: bigint }[]>(
-      Prisma.sql`SELECT COUNT(*) AS cuantos ${desdeProductos}`,
-    );
-    const total = Number(cuantos);
-    const paginas = Math.max(1, Math.ceil(total / POR_PAGINA));
-    // Si quedaron menos páginas que la pedida, se muestra la última.
-    const pagina = Math.min(pedida ?? 1, paginas);
     const sentido = direccion === 'desc' ? Prisma.sql`DESC` : Prisma.sql`ASC`;
-    const filas = total
-      ? await db.$queryRaw<FilaDeLista[]>(Prisma.sql`
-          SELECT p.id, t.desde, t.hasta, t.cantidad ${desdeProductos}
-          ORDER BY ${COLUMNAS[orden ?? 'nombre']} ${sentido}, p.nombre, p.id
-          LIMIT ${POR_PAGINA} OFFSET ${(pagina - 1) * POR_PAGINA}`)
-      : [];
-
     return {
-      productos: await this.conDatos(
-        negocioId,
-        filas,
-        sucursales,
-        [buscar && coincide(buscar, 'b'), enNivel].filter((c) => !!c),
+      desdeProductos,
+      enOrden: Prisma.sql`
+        ORDER BY ${COLUMNAS[orden ?? 'nombre']} ${sentido}, p.nombre, p.id`,
+      sucursales,
+      // Lo que puede cumplir una variante sola.
+      condiciones: [buscar && coincide(buscar, 'b'), enNivel].filter(
+        (c) => !!c,
       ),
-      total,
-      pagina,
-      paginas,
-      // Para distinguir "no hay resultados" de "todavía no cargaste ninguno".
-      hayProductos: total > 0 || (await db.producto.count()) > 0,
     };
   }
 

@@ -56,6 +56,13 @@ export const PREGUNTAS: Pregunta[] = [
     permisos: ['productos.ver', 'productos.editar'],
   },
   {
+    pregunta: '¿Cómo descargo mis productos y el stock?',
+    respuesta:
+      'Desde Productos → Exportar, en Excel o CSV. Se descargan todos los que coinciden con los filtros que elegiste, con el stock de cada sucursal en la que trabajás. Tiene las mismas columnas que la plantilla: podés corregir los datos y volver a subirlo desde Importar. El stock y los productos con variantes no se cambian desde el archivo.',
+    enlace: { texto: 'Ir a Productos', ruta: '/productos' },
+    permisos: ['productos.ver'],
+  },
+  {
     pregunta: '¿Cómo calculo el precio con mi margen?',
     respuesta:
       'Al cargar o editar un producto, escribí el costo y el margen, y calculamos el precio de venta. Si escribís el precio, calculamos el margen. El margen es sobre el costo: con un costo de $ 100 y un margen de 50 %, el precio es $ 150. Los dos importes van con IVA incluido. Si el precio queda por debajo del costo, te avisamos antes de guardar.',

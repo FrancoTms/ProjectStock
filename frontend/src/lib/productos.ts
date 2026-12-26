@@ -3,6 +3,7 @@ import { isAxiosError } from 'axios'
 import { useLocation } from 'react-router-dom'
 import { api } from '@/lib/api'
 import type { CategoriaDeProducto } from '@/lib/categorias'
+import { descargar } from '@/lib/descargas'
 import type { MarcaDeProducto } from '@/lib/marcas'
 import type { NuevasVariantes } from '@/lib/variantes'
 
@@ -256,6 +257,15 @@ export const useProductos = (filtros: FiltrosProductos, habilitado: boolean) =>
     enabled: habilitado,
     // Mientras llega lo nuevo queda lo anterior, sin parpadeos.
     placeholderData: keepPreviousData,
+  })
+
+export type FormatoExportacion = 'xlsx' | 'csv'
+
+// Todos los que coinciden con los filtros, no solo la página que se ve (HU-02-16).
+export const useExportarProductos = () =>
+  useMutation({
+    mutationFn: ({ formato, filtros }: { formato: FormatoExportacion; filtros: FiltrosProductos }) =>
+      descargar('/productos/exportacion', `productos.${formato}`, { ...filtros, formato }),
   })
 
 // Lo que queda de un producto, para advertirlo antes de desactivarlo (HU-02-05).

@@ -18,6 +18,8 @@ import {
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { ArchivoMuyGrandeFilter } from '../archivos/archivo-muy-grande.filter.js';
+import { TIPO_CSV } from '../archivos/csv.js';
+import { TIPO_EXCEL } from '../archivos/excel.js';
 import { EmpresaActual } from '../auth/empresa-actual.decorator.js';
 import { SesionActual } from '../auth/sesion-actual.decorator.js';
 import type { SesionActiva } from '../auth/sesiones.service.js';
@@ -28,12 +30,14 @@ import { BuscarCodigoDto } from './dto/buscar-codigo.dto.js';
 import { CambiarEstadoProductoDto } from './dto/cambiar-estado-producto.dto.js';
 import { CrearProductoDto } from './dto/crear-producto.dto.js';
 import { EditarProductoDto } from './dto/editar-producto.dto.js';
+import { ExportarProductosDto } from './dto/exportar-productos.dto.js';
 import { PaginaDto } from './dto/filtros-de-listado.dto.js';
 import { FiltrosPreciosDto } from './dto/filtros-precios.dto.js';
 import { ListarProductosDto } from './dto/listar-productos.dto.js';
 import { VerImagenDto } from './dto/ver-imagen.dto.js';
 import { EdicionProductosService } from './edicion-productos.service.js';
 import { EstadoProductosService } from './estado-productos.service.js';
+import { ExportacionProductosService } from './exportacion-productos.service.js';
 import { HistorialPreciosService } from './historial-precios.service.js';
 import {
   IMAGEN_MAXIMA,
@@ -60,6 +64,7 @@ export class ProductosController {
     private readonly edicion: EdicionProductosService,
     private readonly estado: EstadoProductosService,
     private readonly imagenes: ImagenProductosService,
+    private readonly exportacion: ExportacionProductosService,
     private readonly precios: HistorialPreciosService,
   ) {}
 
@@ -71,6 +76,25 @@ export class ProductosController {
     @Query() filtros: ListarProductosDto,
   ) {
     return this.listado.listar(negocioId, sesion.usuario.id, filtros);
+  }
+
+  // Lo que se está viendo en el listado, sin páginas (HU-02-16). Va antes de ':id'.
+  @Get('exportacion')
+  async exportar(
+    @EmpresaActual() negocioId: string,
+    @SesionActual() sesion: SesionActiva,
+    @Query() { formato, ...filtros }: ExportarProductosDto,
+  ) {
+    const archivo = await this.exportacion.exportar(
+      negocioId,
+      sesion.usuario.id,
+      filtros,
+      formato,
+    );
+    return new StreamableFile(archivo, {
+      type: formato === 'csv' ? TIPO_CSV : TIPO_EXCEL,
+      disposition: `attachment; filename="productos.${formato}"`,
+    });
   }
 
   // El que coincide exactamente con lo que se escaneó, también si está inactivo
