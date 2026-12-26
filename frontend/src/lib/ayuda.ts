@@ -154,6 +154,13 @@ export const PREGUNTAS: Pregunta[] = [
     permisos: ['productos.ver'],
   },
   {
+    pregunta: '¿Puedo escanear con la cámara del celular?',
+    respuesta:
+      'Sí. Entrá a StockAI desde el navegador del celular y tocá "Cámara", al lado del buscador de Productos o del campo para escanear en ajustes, transferencias, recuentos, mermas y etiquetas. La primera vez, el navegador te pide permiso. Poné el código dentro del recuadro: suena cuando lo lee. Para sumar otra unidad del mismo producto, alejá la cámara un momento y volvé a apuntar. Si no se puede usar la cámara, escribí el código a mano.',
+    enlace: { texto: 'Ir a Productos', ruta: '/productos' },
+    permisos: ['productos.ver'],
+  },
+  {
     pregunta: '¿Cómo ajusto el stock de varios productos a la vez?',
     respuesta:
       'Desde Inventario → Ajustar varios. Escaneá cada producto: si lo volvés a escanear, suma 1; también podés escribir la cantidad. Elegí si sumás, restás o fijás lo que contaste, indicá el motivo y confirmá todo junto.',
