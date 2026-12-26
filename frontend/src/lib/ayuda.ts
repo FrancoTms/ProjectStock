@@ -98,6 +98,13 @@ export const PREGUNTAS: Pregunta[] = [
     permisos: ['productos.ver', 'productos.editar'],
   },
   {
+    pregunta: '¿Cómo ingreso mercadería por caja o bulto?',
+    respuesta:
+      'Con los planes Intermedio y Completo, abrí el producto y agregale una presentación, por ejemplo Caja de 12. Después, al ajustar el stock o al cargar el inicial, elegí la caja al lado de la cantidad: se convierte sola a unidades, que es como se guarda y se vende. Si la caja tiene su propio código de barras, al escanearlo se suma lo que trae. Cambiar cuánto trae no modifica lo que ya ingresaste.',
+    enlace: { texto: 'Ir a Productos', ruta: '/productos' },
+    permisos: ['productos.ver', 'productos.editar'],
+  },
+  {
     pregunta: '¿Cómo cargo los códigos de barras?',
     respuesta:
       'Al crear o editar el producto, escribí el código o escanealo con un lector. Puede tener más de uno: apretá Enter después de cada uno. Un código no puede estar en dos productos activos. Si es de fábrica (EAN o UPC), controlamos que esté bien escrito; también podés usar códigos propios.',

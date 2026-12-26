@@ -14,8 +14,8 @@ import { Card, CardContent } from '@/components/ui/card'
 import { calcularAjuste, CODIGOS_OPERACION, type Operacion, OPERACIONES } from '@/lib/ajustes'
 import { api } from '@/lib/api'
 import { useEmpresaActual } from '@/lib/empresa'
-import { type Linea, useEscaneo } from '@/lib/escaneo'
-import { conVariante, type MotivoDeAjuste } from '@/lib/stock'
+import { type Linea, loEscaneado, useEscaneo } from '@/lib/escaneo'
+import type { MotivoDeAjuste } from '@/lib/stock'
 import { type SucursalPropia, useSucursalParaOperar } from '@/lib/sucursales'
 
 // El mismo que el backend (ajustar-stock.dto.ts).
@@ -151,7 +151,7 @@ function Ajuste({
           {guardados
             ? `Ajustamos el stock de ${guardados.cuantos} ${guardados.cuantos === 1 ? 'producto' : 'productos'}.${guardados.enNegativo ? ` ${guardados.enNegativo} en negativo: revisalos cuando puedas.` : ''}`
             : lineaDelUltimo
-              ? `Último: ${conVariante(lineaDelUltimo.producto)}, van ${lineaDelUltimo.texto || '0'}.`
+              ? `Último: ${loEscaneado(ultimo ?? lineaDelUltimo.producto)}, van ${lineaDelUltimo.texto || '0'}.`
               : 'Cada vez que escaneás un producto suma 1. También podés escribir la cantidad.'}
         </p>
         {lineas.length > 0 && (

@@ -1,3 +1,4 @@
+import { enUnidades, type Presentacion } from '@/lib/presentaciones'
 import { leerCantidad, type UnidadMedida } from '@/lib/productos'
 
 // Las cuentas del ajuste de stock, de un producto (HU-02-25) o de varios (HU-02-20).
@@ -22,24 +23,33 @@ function resultadoDe(operacion: Operacion, actual: number, cantidad: number) {
   return Number(queda.toFixed(3))
 }
 
-// Cómo quedaría el stock con lo que se escribió.
+// Cómo quedaría el stock con lo que se escribió: en la unidad del producto o, si se eligió
+// una presentación, en bultos (HU-02-09).
 export function calcularAjuste(
   operacion: Operacion,
   texto: string,
   actual: number,
   unidad: UnidadMedida,
+  presentacion: Presentacion | null = null,
 ) {
-  const cantidad = leerCantidad(texto)
-  const noEntera = unidad === 'UNIDAD' && cantidad !== null && !Number.isInteger(cantidad)
+  const escrita = leerCantidad(texto)
+  const noEntera =
+    (unidad === 'UNIDAD' || !!presentacion) && escrita !== null && !Number.isInteger(escrita)
+  const cantidad = presentacion && !noEntera ? enUnidades(texto, presentacion) : escrita
   const queda = cantidad === null || noEntera ? null : resultadoDe(operacion, actual, cantidad)
   const sinCambios = queda === actual
   let error: string | undefined
   if (cantidad === null) error = 'Ingresá un número, con hasta 3 decimales'
-  else if (noEntera) error = 'Va por unidad: tiene que ser un número entero'
+  else if (noEntera) {
+    error = `Va por ${presentacion ? 'bulto' : 'unidad'}: tiene que ser un número entero`
+  }
   else if (sinCambios) {
     error = operacion === 'FIJAR' ? 'El stock ya es esa cantidad' : 'Tiene que ser mayor que 0'
   }
   return {
+    // Tal como se escribió: en bultos, si se eligió una presentación.
+    escrita,
+    // En la unidad del producto.
     cantidad,
     // null = lo que se escribió no es válido.
     queda,

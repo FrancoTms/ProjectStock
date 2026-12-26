@@ -4,6 +4,7 @@ import { ArrowLeft } from 'lucide-react'
 import { type KeyboardEvent, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { AvisoError, MensajeCampo } from '@/components/AvisosFormulario'
+import { ElegirPresentacion } from '@/components/ElegirPresentacion'
 import { ElegirSucursal } from '@/components/ElegirSucursal'
 import { Buscador, FiltroCategoria, Paginas, Vacio } from '@/components/Listado'
 import { SinGuardar } from '@/components/SinGuardar'
@@ -12,7 +13,14 @@ import { Card, CardContent } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { nombreCompleto } from '@/lib/categorias'
 import { api } from '@/lib/api'
-import { formatearCantidad, leerCantidad, UNIDADES, type UnidadMedida } from '@/lib/productos'
+import {
+  aBulto,
+  enUnidades,
+  nombrePresentacion,
+  type Presentacion,
+  presentacionCambiada,
+} from '@/lib/presentaciones'
+import { formatearCantidad, leerCantidad } from '@/lib/productos'
 import {
   conVariante,
   type FiltrosCarga,
@@ -26,17 +34,30 @@ const SIN_FILTROS: FiltrosCarga = { buscar: '', categoria: '', pagina: 1 }
 // El mismo que el backend (carga-inicial.dto.ts).
 const MAXIMO = 200
 
-type Escrita = { producto: ProductoPorCargar; texto: string }
+type Escrita = {
+  producto: ProductoPorCargar
+  texto: string
+  // En qué se escribió (HU-02-09). null = en la unidad del producto.
+  presentacion: Presentacion | null
+}
 // Por id de producto.
 type Escritas = Record<string, Escrita>
 
-function errorDe(texto: string, unidad: UnidadMedida) {
+const SIN_ESCRIBIR = { texto: '', presentacion: null }
+
+function errorDe({ producto, texto, presentacion }: Escrita) {
   const cantidad = leerCantidad(texto)
   if (cantidad === null) return 'Ingresá un número, con hasta 3 decimales'
   if (cantidad === 0) return 'Si no tenés, dejalo vacío'
-  if (unidad === 'UNIDAD' && !Number.isInteger(cantidad)) return 'Tiene que ser un número entero'
+  if ((presentacion || producto.unidadMedida === 'UNIDAD') && !Number.isInteger(cantidad)) {
+    return 'Tiene que ser un número entero'
+  }
   return undefined
 }
+
+// En la unidad del producto.
+const cantidadDe = ({ texto, presentacion }: Escrita) =>
+  (presentacion ? enUnidades(texto, presentacion) : leerCantidad(texto)) ?? 0
 
 // Con Enter se pasa a la cantidad siguiente, para cargar de corrido.
 function alSiguiente(e: KeyboardEvent<HTMLInputElement>) {
@@ -47,18 +68,17 @@ function alSiguiente(e: KeyboardEvent<HTMLInputElement>) {
 }
 
 function Fila({
-  producto,
-  texto,
+  escrita,
   onEscribir,
 }: {
-  producto: ProductoPorCargar
-  texto: string
-  onEscribir: (texto: string) => void
+  escrita: Escrita
+  onEscribir: (cambio: Partial<Escrita>) => void
 }) {
+  const { producto, texto, presentacion } = escrita
   // Mientras escribe no se corrige: "1," todavía no terminó.
   const [escribiendo, setEscribiendo] = useState(false)
   const { unidadMedida, conMovimientos } = producto
-  const error = texto && !escribiendo ? errorDe(texto, unidadMedida) : undefined
+  const error = texto && !escribiendo ? errorDe(escrita) : undefined
   return (
     <tr className="border-t align-top">
       <td className="py-3 pr-4">
@@ -74,7 +94,7 @@ function Fila({
       <td className="hidden py-3 pr-4 wrap-anywhere lg:table-cell">
         {producto.categoria ? nombreCompleto(producto.categoria) : '—'}
       </td>
-      <td className="w-44 py-2 sm:w-64">
+      <td className="w-52 py-2 sm:w-72">
         {conMovimientos ? (
           <div className="py-1">
             {formatearCantidad(producto.cantidad, unidadMedida)}
@@ -91,7 +111,7 @@ function Fila({
           </div>
         ) : (
           <div className="grid gap-1">
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <Input
                 data-cantidad
                 className="w-24"
@@ -102,14 +122,27 @@ function Fila({
                 value={texto}
                 onChange={(e) => {
                   setEscribiendo(true)
-                  onEscribir(e.target.value)
+                  onEscribir({ texto: e.target.value })
                 }}
                 onBlur={() => setEscribiendo(false)}
                 onKeyDown={alSiguiente}
               />
-              <span className="text-muted-foreground">{UNIDADES[unidadMedida].por}</span>
+              <ElegirPresentacion
+                presentaciones={producto.presentaciones}
+                elegida={presentacion}
+                unidad={unidadMedida}
+                de={conVariante(producto)}
+                onElegir={(elegida) => onEscribir({ presentacion: elegida })}
+              />
             </div>
-            <MensajeCampo error={error} />
+            <MensajeCampo
+              error={error}
+              ayuda={
+                presentacion && texto && !errorDe(escrita)
+                  ? `Son ${formatearCantidad(cantidadDe(escrita), unidadMedida)}`
+                  : undefined
+              }
+            />
           </div>
         )}
       </td>
@@ -136,9 +169,10 @@ function Revision({
     mutationFn: () =>
       api.post('/stock/carga-inicial', {
         sucursalId: sucursal.id,
-        productos: escritas.map(({ producto, texto }) => ({
+        productos: escritas.map(({ producto, texto, presentacion }) => ({
           productoId: producto.id,
           cantidad: leerCantidad(texto),
+          bulto: aBulto(presentacion),
         })),
       }),
     onSuccess: async () => {
@@ -147,6 +181,13 @@ function Revision({
       onGuardado()
     },
     onError: (error) => {
+      // Con otra equivalencia, lo que se escribió sería otra cantidad: se vuelve a cargar.
+      const cambiada = presentacionCambiada(error)
+      if (cambiada) {
+        void queryClient.invalidateQueries({ queryKey: ['stock'] })
+        onRechazados([cambiada])
+        return
+      }
       // Otra persona los cargó mientras tanto: se sacan y se puede guardar el resto.
       if (!isAxiosError<{ codigo?: string; productoIds?: string[] }>(error)) return
       const { codigo, productoIds } = error.response?.data ?? {}
@@ -168,14 +209,22 @@ function Revision({
         {escritas.length > 0 && (
           <table className="w-full text-sm">
             <tbody>
-              {escritas.map(({ producto, texto }) => (
-                <tr key={producto.id} className="border-t">
-                  <td className="py-2 pr-4 wrap-anywhere">{conVariante(producto)}</td>
-                  <td className="py-2 text-right whitespace-nowrap tabular-nums">
-                    {formatearCantidad(leerCantidad(texto) ?? 0, producto.unidadMedida)}
-                  </td>
-                </tr>
-              ))}
+              {escritas.map((escrita) => {
+                const { producto, texto, presentacion } = escrita
+                return (
+                  <tr key={producto.id} className="border-t">
+                    <td className="py-2 pr-4 wrap-anywhere">{conVariante(producto)}</td>
+                    <td className="py-2 text-right whitespace-nowrap tabular-nums">
+                      {formatearCantidad(cantidadDe(escrita), producto.unidadMedida)}
+                      {presentacion && (
+                        <span className="block text-xs text-muted-foreground">
+                          {texto.trim()} × {nombrePresentacion(presentacion, producto.unidadMedida)}
+                        </span>
+                      )}
+                    </td>
+                  </tr>
+                )
+              })}
             </tbody>
           </table>
         )}
@@ -214,8 +263,8 @@ function Carga({
   const carga = useCargaInicial(sucursal.id, filtros)
   const [revisando, setRevisando] = useState(false)
   const [aviso, setAviso] = useState('')
-  const lista = Object.values(escritas)
-  const conError = lista.filter((e) => errorDe(e.texto, e.producto.unidadMedida))
+  const lista = Object.values(escritas).filter((e) => e.texto.trim())
+  const conError = lista.filter(errorDe)
   const hayEscritas = lista.length > 0
   const cambiar = (cambio: Partial<FiltrosCarga>) =>
     setFiltros({ ...filtros, pagina: 1, ...cambio })
@@ -224,10 +273,13 @@ function Carga({
     onEscritas((antes) =>
       Object.fromEntries(Object.entries(antes).filter(([id]) => !ids.includes(id))),
     )
-  const escribir = (producto: ProductoPorCargar, texto: string) => {
+  const escribir = (escrita: Escrita) => {
     setAviso('')
-    if (texto.trim()) onEscritas((antes) => ({ ...antes, [producto.id]: { producto, texto } }))
-    else quitar([producto.id])
+    const { producto, texto, presentacion } = escrita
+    // Si se eligió la presentación antes que la cantidad, también se guarda.
+    if (texto.trim() || presentacion) {
+      onEscritas((antes) => ({ ...antes, [producto.id]: escrita }))
+    } else quitar([producto.id])
   }
 
   if (revisando) {
@@ -308,14 +360,17 @@ function Carga({
                 </tr>
               </thead>
               <tbody>
-                {carga.data.productos.map((producto) => (
-                  <Fila
-                    key={producto.id}
-                    producto={producto}
-                    texto={escritas[producto.id]?.texto ?? ''}
-                    onEscribir={(texto) => escribir(producto, texto)}
-                  />
-                ))}
+                {carga.data.productos.map((producto) => {
+                  const { texto, presentacion } = escritas[producto.id] ?? SIN_ESCRIBIR
+                  const escrita = { producto, texto, presentacion }
+                  return (
+                    <Fila
+                      key={producto.id}
+                      escrita={escrita}
+                      onEscribir={(cambio) => escribir({ ...escrita, ...cambio })}
+                    />
+                  )
+                })}
               </tbody>
             </table>
             <Paginas lista={carga.data} onIr={(pagina) => cambiar({ pagina })} />
@@ -366,7 +421,7 @@ export function CargaInicialPage() {
 
   return (
     <div className="mx-auto grid max-w-4xl gap-6 p-6">
-      {Object.values(escritas).some((e) => Object.keys(e).length > 0) && (
+      {Object.values(escritas).some((e) => Object.values(e).some(({ texto }) => texto.trim())) && (
         <SinGuardar que="cantidades" />
       )}
       <div>

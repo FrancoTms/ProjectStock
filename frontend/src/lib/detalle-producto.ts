@@ -2,6 +2,7 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { api } from '@/lib/api'
 import type { CategoriaDeProducto } from '@/lib/categorias'
 import type { MarcaDeProducto } from '@/lib/marcas'
+import type { Presentacion } from '@/lib/presentaciones'
 import type { UnidadMedida } from '@/lib/productos'
 import type { Motivo, StockDeSucursal, TipoMovimiento } from '@/lib/stock'
 
@@ -14,6 +15,7 @@ export type VarianteDetallada = Margen & {
   sku: string
   precioVenta: string
   codigosBarras: string[]
+  presentaciones: Presentacion[]
 }
 
 // Lo que hay de un producto simple o de una de sus variantes.
@@ -39,6 +41,8 @@ export type ProductoDetallado = Margen & {
   categoria: CategoriaDeProducto | null
   marca: MarcaDeProducto | null
   codigosBarras: string[]
+  // Con variantes, son de cada una.
+  presentaciones: Presentacion[]
   variantes: VarianteDetallada[]
   // null = sin permiso para verlo.
   stock: StockDetallado[] | null
@@ -50,6 +54,9 @@ export type Movimiento = {
   // + entra, - sale.
   cantidad: string
   stockResultante: string
+  // Si se cargó por bulto (HU-02-09): 3 y "Caja x 12", como era en ese momento.
+  bultos: number | null
+  presentacion: string | null
   motivo: Motivo | null
   observacion: string | null
   // La operación original. null = no es de una transferencia.

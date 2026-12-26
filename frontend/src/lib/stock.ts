@@ -1,6 +1,7 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { api } from '@/lib/api'
 import type { CategoriaDeProducto } from '@/lib/categorias'
+import type { Presentacion } from '@/lib/presentaciones'
 import { leerFiltrosComunes, type UnidadMedida } from '@/lib/productos'
 
 // Los mismos que el backend (src/stock/niveles.ts), del más urgente al normal.
@@ -169,6 +170,8 @@ export type ProductoPorCargar = Pick<
 > & {
   // true = ya no lleva carga inicial en esa sucursal: se corrige con un ajuste.
   conMovimientos: boolean
+  // Los bultos en los que se puede cargar (HU-02-09).
+  presentaciones: Presentacion[]
 }
 
 export type FiltrosCarga = Omit<FiltrosStock, 'estado'>

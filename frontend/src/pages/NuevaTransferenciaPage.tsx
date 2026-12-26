@@ -17,10 +17,9 @@ import { Label } from '@/components/ui/label'
 import { calcularAjuste, LARGO_OBSERVACION } from '@/lib/ajustes'
 import { api } from '@/lib/api'
 import { useEmpresaActual } from '@/lib/empresa'
-import { type Linea, sumarUno, useEscaneo } from '@/lib/escaneo'
+import { type Linea, loEscaneado, sumarProducto, useEscaneo } from '@/lib/escaneo'
 import { ESTILO_SELECT } from '@/lib/estilos'
 import { formatearCantidad } from '@/lib/productos'
-import { conVariante } from '@/lib/stock'
 import { type SucursalPropia, useSucursalParaOperar } from '@/lib/sucursales'
 import { useDestinos, useProductosParaTransferir } from '@/lib/transferencias'
 
@@ -183,12 +182,12 @@ function Envio({
           deshabilitado={enviar.isPending}
           onAgregar={(producto) => {
             cambiar()
-            onLineas((antes) => sumarUno(antes, producto))
+            onLineas((antes) => sumarProducto(antes, producto))
           }}
         />
         <p role="status" className="text-sm text-muted-foreground">
           {lineaDelUltimo
-            ? `Último escaneado: ${conVariante(lineaDelUltimo.producto)}, van ${lineaDelUltimo.texto || '0'}.`
+            ? `Último escaneado: ${loEscaneado(ultimo ?? lineaDelUltimo.producto)}, van ${lineaDelUltimo.texto || '0'}.`
             : 'Cada vez que agregás un producto suma 1. También podés escribir la cantidad.'}
         </p>
         {lineas.length > 0 && (
