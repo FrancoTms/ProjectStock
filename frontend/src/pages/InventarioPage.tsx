@@ -1,5 +1,6 @@
 import {
   BellRing,
+  CalendarClock,
   ChevronDown,
   ChevronRight,
   ClipboardList,
@@ -40,6 +41,7 @@ import {
   useStock,
 } from '@/lib/stock'
 import { useSucursalActiva } from '@/lib/sucursales'
+import { useVencimientos } from '@/lib/vencimientos'
 
 const SIN_FILTROS = { buscar: '', categoria: '', estado: '', pagina: 1 } as const
 
@@ -285,6 +287,31 @@ function BotonAlertas() {
   )
 }
 
+// Lleva a los lotes vencidos y por vencer, con cuántos hay (HU-02-40). Sin lotes en el plan
+// aparece solo si quedó alguno.
+function BotonVencimientos() {
+  const { data } = useVencimientos({ buscar: '', categoria: '', estado: '', pagina: 1 })
+  const { data: mios } = usePermisos()
+  if (!data?.total && !mios?.plan?.funciones.includes('CONTROL_INVENTARIO')) return null
+  return (
+    <Button variant="outline" asChild>
+      <Link to="/stock/vencimientos">
+        <CalendarClock aria-hidden /> Vencimientos
+        {!!data?.total && (
+          <span
+            className={`rounded-full px-1.5 text-xs tabular-nums ${data.vencidos.lotes ? 'bg-red-50 text-red-800' : 'bg-amber-50 text-amber-900'}`}
+          >
+            {data.total}
+            {data.vencidos.lotes > 0 && (
+              <span className="sr-only">, {data.vencidos.lotes} ya vencidos</span>
+            )}
+          </span>
+        )}
+      </Link>
+    </Button>
+  )
+}
+
 // Lleva a lo que está en camino, con cuántas entregas hay (HU-02-41). Sin transferencias en
 // el plan aparece solo si quedó algo por recibir.
 function BotonPorLlegar() {
@@ -357,6 +384,7 @@ export function InventarioPage() {
         {inventario?.hayProductos && !sinSucursal && (
           <div className="flex flex-wrap gap-2">
             <BotonAlertas />
+            <BotonVencimientos />
             <BotonPorLlegar />
             {operables.length > 0 && (
               <>

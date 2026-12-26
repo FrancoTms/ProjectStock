@@ -47,6 +47,8 @@ type Opciones = {
   lotes?: CantidadDeLote[] | null;
   // Solo en una salida: todo de ese (o SIN_LOTE), sin tocar los demás.
   loteId?: string | null;
+  // En una salida, el día de hoy si lo vencido no puede salir (HU-02-40).
+  sinVencidosAl?: string | null;
   // En una entrada, true = lo que no dice de qué lote es queda sin lote.
   permitirSinLote?: boolean;
 };
@@ -177,10 +179,13 @@ export async function abrirLotes(
     productoId: string,
     cuenta: Cuenta,
     cantidad: Prisma.Decimal,
-    { lotes: preferidos, loteId }: Opciones,
+    { lotes: preferidos, loteId, sinVencidosAl }: Opciones,
   ) => {
     const salidas: { loteId: string; cantidad: Prisma.Decimal }[] = [];
     let falta = cantidad;
+    // Ese día todavía sirve.
+    const vencido = (lote: Lote) =>
+      !!sinVencidosAl && lote.vencimiento < sinVencidosAl;
     const sacar = (lote: Lote, hasta: Prisma.Decimal | number) => {
       const sale = menor(menor(lote.cantidad, hasta), falta);
       if (sale.lte(0)) return;
@@ -200,6 +205,13 @@ export async function abrirLotes(
           `${cuenta.nombre}: el lote elegido ya no está disponible. Elegí otro`,
         );
       }
+      if (lote && vencido(lote)) {
+        throw rechazar(
+          'LOTE_VENCIDO',
+          productoId,
+          `${cuenta.nombre}: el lote ${lote.codigo} venció el ${textoDia(lote.vencimiento)} y no se puede vender`,
+        );
+      }
       const hay = lote ? lote.cantidad : cuenta.sinLote;
       if (hay.lt(cantidad)) {
         throw rechazar(
@@ -215,7 +227,7 @@ export async function abrirLotes(
     if (preferidos) {
       for (const pedido of preferidos) {
         const lote = cuenta.lotes.find((l) => esElMismo(l, pedido));
-        if (lote) sacar(lote, pedido.cantidad);
+        if (lote && !vencido(lote)) sacar(lote, pedido.cantidad);
       }
       // Lo que no era de ningún lote sale de lo que sigue así.
       const suelto = menor(
@@ -227,7 +239,18 @@ export async function abrirLotes(
         falta = falta.minus(suelto);
       }
     }
-    for (const lote of cuenta.lotes) sacar(lote, falta);
+    for (const lote of cuenta.lotes) if (!vencido(lote)) sacar(lote, falta);
+    const suelto = Prisma.Decimal.max(cuenta.sinLote, 0);
+    if (
+      falta.gt(suelto) &&
+      cuenta.lotes.some((l) => vencido(l) && l.cantidad.gt(0))
+    ) {
+      throw rechazar(
+        'LOTE_VENCIDO',
+        productoId,
+        `${cuenta.nombre}: sin vencer hay ${textoConUnidad(cantidad.minus(falta).plus(suelto), cuenta.unidadMedida)}. Lo vencido no se puede vender`,
+      );
+    }
     // Lo que está sin lote va al final. Si tampoco alcanza, queda en negativo.
     cuenta.sinLote = cuenta.sinLote.minus(falta);
     return salidas;

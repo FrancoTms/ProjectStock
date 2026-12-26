@@ -33,6 +33,7 @@ const PREFERENCIAS = {
   moneda: true,
   zonaHoraria: true,
   stockNegativo: true,
+  diasAvisoVencimiento: true,
 } satisfies Prisma.NegocioSelect;
 
 const DATOS_EMPRESA = {

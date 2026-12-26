@@ -137,11 +137,20 @@ function detalle(alertas: Alerta[]) {
     const [{ cantidad, minimo, unidadMedida }] = alertas;
     return `Stock actual: ${textoConUnidad(cantidad, unidadMedida)}. Mínimo: ${textoConUnidad(minimo, unidadMedida)}.`;
   }
+  return enumerar(
+    alertas.map(
+      ({ nombre, cantidad, minimo, unidadMedida }) =>
+        `${recortar(nombre)}: ${textoConUnidad(cantidad, unidadMedida)} (mínimo ${textoConUnidad(minimo, unidadMedida)})`,
+    ),
+  );
+}
+
+// Varios en el mensaje de un aviso, hasta donde entren: "uno; otro y 3 más".
+export function enumerar(lineas: string[]) {
   let texto = '';
-  for (const [i, alerta] of alertas.entries()) {
-    const { nombre, cantidad, minimo, unidadMedida } = alerta;
-    const linea = `${i ? '; ' : ''}${recortar(nombre)}: ${textoConUnidad(cantidad, unidadMedida)} (mínimo ${textoConUnidad(minimo, unidadMedida)})`;
-    const quedan = alertas.length - i - 1;
+  for (const [i, contenido] of lineas.entries()) {
+    const linea = `${i ? '; ' : ''}${contenido}`;
+    const quedan = lineas.length - i - 1;
     const cierre = quedan ? ` y ${quedan} más` : '';
     if (texto.length + linea.length + cierre.length > LARGO_MENSAJE) {
       return `${texto} y ${quedan + 1} más`;

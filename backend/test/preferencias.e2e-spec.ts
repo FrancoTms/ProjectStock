@@ -98,16 +98,20 @@ describe('Preferencias de la empresa (e2e)', () => {
   });
 
   const RUTA = '/api/empresas/actual/preferencias';
+  const DIAS_INVALIDOS =
+    'Los días de anticipación tienen que ser un número entero entre 1 y 365';
   const INICIALES = {
     moneda: 'ARS',
     zonaHoraria: 'America/Argentina/Buenos_Aires',
     stockNegativo: 'NO_PERMITIR',
+    diasAvisoVencimiento: 30,
   };
   // Lo que recibe cualquier usuario para mostrar fechas e importes.
   const vigentes = async (token: string) => {
     const res = await como(token).get('/api/empresas/actual').expect(200);
-    const { moneda, zonaHoraria, stockNegativo } = res.body.empresa;
-    return { moneda, zonaHoraria, stockNegativo };
+    const { moneda, zonaHoraria, stockNegativo, diasAvisoVencimiento } =
+      res.body.empresa;
+    return { moneda, zonaHoraria, stockNegativo, diasAvisoVencimiento };
   };
 
   it('una empresa nueva queda en pesos, con hora de Argentina y sin stock negativo', async () => {
@@ -123,6 +127,7 @@ describe('Preferencias de la empresa (e2e)', () => {
       moneda: 'UYU',
       zonaHoraria: 'America/Montevideo',
       stockNegativo: 'PERMITIR_CON_AVISO',
+      diasAvisoVencimiento: 45,
     };
     const res = await como(dueno).patch(RUTA).send(nuevas).expect(200);
     expect(res.body).toEqual({ ...nuevas, monedaEditable: true });
@@ -157,6 +162,9 @@ describe('Preferencias de la empresa (e2e)', () => {
       'SIEMPRE',
       'Elegí qué hacer cuando no hay stock suficiente',
     ],
+    ['diasAvisoVencimiento', 0, DIAS_INVALIDOS],
+    ['diasAvisoVencimiento', 366, DIAS_INVALIDOS],
+    ['diasAvisoVencimiento', 7.5, DIAS_INVALIDOS],
   ])('rechaza %s = %s', async (campo, valor, mensaje) => {
     const res = await como(dueno)
       .patch(RUTA)

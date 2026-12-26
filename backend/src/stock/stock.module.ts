@@ -5,6 +5,7 @@ import { SucursalesModule } from '../sucursales/sucursales.module.js';
 import { AjusteStockService } from './ajuste-stock.service.js';
 import { AlertasStockService } from './alertas-stock.service.js';
 import { AnulacionMovimientosService } from './anulacion-movimientos.service.js';
+import { AvisosVencimientoService } from './avisos-vencimiento.service.js';
 import { CargaInicialService } from './carga-inicial.service.js';
 import { ConsultaStockService } from './consulta-stock.service.js';
 import { HistorialStockService } from './historial-stock.service.js';
@@ -24,6 +25,7 @@ import { TransferenciasService } from './transferencias.service.js';
 import { UbicacionStockService } from './ubicacion-stock.service.js';
 import { ValorizacionController } from './valorizacion.controller.js';
 import { ValorizacionService } from './valorizacion.service.js';
+import { VencimientosService } from './vencimientos.service.js';
 
 @Module({
   imports: [PermisosModule, PlanesModule, SucursalesModule],
@@ -42,6 +44,8 @@ import { ValorizacionService } from './valorizacion.service.js';
     CargaInicialService,
     AjusteStockService,
     LotesService,
+    VencimientosService,
+    AvisosVencimientoService,
     AnulacionMovimientosService,
     MermasService,
     HistorialStockService,

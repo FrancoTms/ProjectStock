@@ -214,11 +214,20 @@ Los productos con `controlaVencimiento` llevan el stock por lote, con su fecha d
 - El reparto lo hace `registrarMovimientos()` con `abrirLotes()` (`backend/src/stock/lotes.ts`), en la misma transacción. No cambies `lotes` desde otro lado
 - Al entrar hay que mandar `lotes` (código, vencimiento y cantidad en la unidad del producto), que sumen lo que entra. Si faltan se rechaza con un 400 `LOTE_REQUERIDO`. Si ese código ya tiene stock con otra fecha, con un 409 `LOTE_CON_OTRA_FECHA`
 - Al salir se descuenta primero el que vence antes y, al final, lo que está sin lote. Con `loteId` (o `SIN_LOTE`) sale todo de ese: si no alcanza, 409 `LOTE_INSUFICIENTE`
-- Las ventas y las compras (MOD-03) tienen que pasar lo mismo a `registrarMovimientos()`: `lotes` al comprar y, si se elige, `loteId` al vender
+- Las ventas y las compras (MOD-03) tienen que pasar lo mismo a `registrarMovimientos()`: `lotes` al comprar y, si se elige, `loteId` al vender. Las ventas, además, `sinVencidos: true`: saltea lo vencido y, si sin eso no alcanza o se eligió un lote vencido, rechaza con un 409 `LOTE_VENCIDO`, aunque la empresa permita el stock negativo
 - Una transferencia entra con los mismos lotes con los que salió. Si llegó menos, no se sabe de cuál faltó: se toma lo que vence más tarde. Una anulación vuelve a los mismos lotes. En un recuento se cuenta el producto, no cada lote
 - `POST /stock/lotes` dice de qué lote es lo que está sin lote. No es un movimiento, porque el stock no cambia
 - Dejar de controlarlo con lotes en stock se rechaza con un 409 `PRODUCTO_CON_LOTES` hasta que se confirme con `aunquePierdaLotes`: los lotes quedan en 0 y el stock sigue igual
 - La importación no carga el stock inicial de estos productos, porque el archivo no dice los lotes
+
+## Alertas de vencimiento
+Los lotes con stock que vencieron o están por vencer (HU-02-40). Se ven en Inventario → Vencimientos (`GET /stock/vencimientos`, `VencimientosService`), con el permiso `stock.ver`:
+- La anticipación es de cada empresa: `negocios.dias_aviso_vencimiento`, 30 por defecto, de 1 a 365. Se cambia en Empresa → Preferencias
+- El listado sale de la fecha en cada consulta, con el día de la empresa: no depende de que se haya avisado. El día del vencimiento todavía sirve
+- El valor es al último costo y va solo con `costos.ver`
+- Un lote vencido se da de baja desde ahí con `POST /stock/mermas`, con el tipo `VENCIDO` y su `loteId`
+- `AvisosVencimientoService` avisa en la campana una vez cuando el lote entra en esos días y otra cuando vence, desde las 9 de la empresa, con un aviso por sucursal. Se revisa cada 15 minutos y en `lotes.aviso_vencimiento` queda el último que se mandó, para no repetirlo. En los tests no corre sola: se llama a `avisar()`
+- No depende del plan: si la empresa baja de plan, sus lotes siguen venciendo. La baja como merma sí, por `CONTROL_INVENTARIO`
 
 ## Recuentos de inventario
 Contar lo que hay en una sucursal para compararlo con el sistema (HU-02-33). Dependen de la función `CONTROL_INVENTARIO` del plan y del permiso `recuentos.hacer`:

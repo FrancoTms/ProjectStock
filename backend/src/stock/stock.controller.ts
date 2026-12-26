@@ -36,11 +36,13 @@ import { DefinirLimitesDto } from './dto/definir-limites.dto.js';
 import { DefinirUbicacionDto } from './dto/definir-ubicacion.dto.js';
 import { FiltrosHistorialDto } from './dto/filtros-historial.dto.js';
 import { IdentificarLotesDto, VerLotesDto } from './dto/lotes.dto.js';
+import { FiltrosVencimientosDto } from './dto/vencimientos.dto.js';
 import { HistorialStockService } from './historial-stock.service.js';
 import { LimitesStockService } from './limites-stock.service.js';
 import { LotesService } from './lotes.service.js';
 import { PorLlegarService } from './por-llegar.service.js';
 import { UbicacionStockService } from './ubicacion-stock.service.js';
+import { VencimientosService } from './vencimientos.service.js';
 
 @RequierePermiso('stock.ver')
 @Controller('stock')
@@ -56,6 +58,7 @@ export class StockController {
     private readonly anulaciones: AnulacionMovimientosService,
     private readonly enCamino: PorLlegarService,
     private readonly lotes: LotesService,
+    private readonly vencimientos: VencimientosService,
   ) {}
 
   // El de la sucursal elegida en la barra superior o, con "todas", el total y el
@@ -109,6 +112,17 @@ export class StockController {
     @Query() dto: VerLotesDto,
   ) {
     return this.lotes.ver(negocioId, sesion.usuario.id, dto);
+  }
+
+  // Los lotes vencidos y por vencer en esas mismas sucursales, primero lo que vence antes
+  // (HU-02-40).
+  @Get('vencimientos')
+  listarVencimientos(
+    @EmpresaActual() negocioId: string,
+    @SesionActual() sesion: SesionActiva,
+    @Query() filtros: FiltrosVencimientosDto,
+  ) {
+    return this.vencimientos.listar(negocioId, sesion.usuario.id, filtros);
   }
 
   // De qué lotes es lo que está sin lote. Devuelve cuánto queda así.
