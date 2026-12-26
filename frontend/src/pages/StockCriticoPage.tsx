@@ -1,3 +1,4 @@
+import { ShoppingBasket } from 'lucide-react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { AvisoError } from '@/components/AvisosFormulario'
 import { CeldasStock } from '@/components/CeldasStock'
@@ -6,6 +7,7 @@ import { PorLlegar } from '@/components/PorLlegar'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { nombreCompleto } from '@/lib/categorias'
+import { usePermisos } from '@/lib/permisos'
 import { leerFiltrosComunes } from '@/lib/productos'
 import {
   aDireccionStock,
@@ -65,6 +67,7 @@ export function StockCriticoPage() {
   const filtros = leerFiltrosComunes(params)
   const critico = useStockCritico(filtros)
   const { data: activa } = useSucursalActiva()
+  const { data: mios } = usePermisos()
   const cambiar = (cambio: Partial<FiltrosCritico>) =>
     setParams(aDireccionStock({ ...filtros, pagina: 1, ...cambio }), { replace: true })
   const lista = critico.data
@@ -73,15 +76,25 @@ export function StockCriticoPage() {
 
   return (
     <div className="mx-auto grid max-w-5xl gap-6 p-6">
-      <div>
-        <h1 className="text-xl font-medium">Stock crítico</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Lo que hay que reponer
-          {/* Con una sola sucursal no hace falta aclarar cuál es. */}
-          {activa && activa.disponibles.length > 1 &&
-            (activa.sucursal ? ` en ${activa.sucursal.nombre}` : ' en todas las sucursales')}
-          , primero lo más urgente.
-        </p>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="text-xl font-medium">Stock crítico</h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Lo que hay que reponer
+            {/* Con una sola sucursal no hace falta aclarar cuál es. */}
+            {activa && activa.disponibles.length > 1 &&
+              (activa.sucursal ? ` en ${activa.sucursal.nombre}` : ' en todas las sucursales')}
+            , primero lo más urgente.
+          </p>
+        </div>
+        {/* Cuánto comprar de cada uno (HU-02-38). */}
+        {!!lista?.total && mios?.plan?.funciones.includes('REPOSICION') && (
+          <Button asChild>
+            <Link to="/stock/reposicion">
+              <ShoppingBasket aria-hidden /> Armar lista de reposición
+            </Link>
+          </Button>
+        )}
       </div>
 
       {critico.isPending && <p>Cargando…</p>}

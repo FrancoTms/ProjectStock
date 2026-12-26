@@ -48,6 +48,7 @@ import { RecuentosPage } from '@/pages/RecuentosPage'
 import { RecuperarPage } from '@/pages/RecuperarPage'
 import { RegistrarMermaPage } from '@/pages/RegistrarMermaPage'
 import { RegistroPage } from '@/pages/RegistroPage'
+import { ReposicionPage } from '@/pages/ReposicionPage'
 import { RestablecerPage } from '@/pages/RestablecerPage'
 import { SesionesPage } from '@/pages/SesionesPage'
 import { StockCriticoPage } from '@/pages/StockCriticoPage'
@@ -192,6 +193,18 @@ export const router = createBrowserRouter([
             element: (
               <RutaConPermiso permisos={['stock.ver']}>
                 <PorLlegarPage />
+              </RutaConPermiso>
+            ),
+          },
+          {
+            path: '/stock/reposicion',
+            element: (
+              <RutaConPermiso
+                permisos={['stock.ver']}
+                funcion="REPOSICION"
+                descripcionFuncion="la lista de reposición"
+              >
+                <ReposicionPage />
               </RutaConPermiso>
             ),
           },
