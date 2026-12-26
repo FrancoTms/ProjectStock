@@ -125,7 +125,7 @@ export const resolverAlertas = (
       AND alerta_desde IS NOT NULL
       AND (stock_minimo IS NULL OR cantidad > stock_minimo)`);
 
-const recortar = (nombre: string) =>
+export const recortar = (nombre: string) =>
   nombre.length > LARGO_NOMBRE
     ? `${nombre.slice(0, LARGO_NOMBRE - 1).trimEnd()}…`
     : nombre;

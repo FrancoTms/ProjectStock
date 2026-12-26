@@ -12,17 +12,25 @@ import { publicarAviso } from '../avisos/publicar-aviso.js';
 import {
   type EstadoTransferencia,
   Prisma,
+  type UnidadMedida,
 } from '../generated/prisma/client.js';
 import { PermisosService } from '../permisos/permisos.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { POR_PAGINA } from '../productos/busqueda.js';
-import { errorDeCantidad, textoCantidad } from '../productos/unidades.js';
+import {
+  errorDeCantidad,
+  textoCantidad,
+  textoConUnidad,
+} from '../productos/unidades.js';
 import { conVariante } from '../productos/variantes.js';
 import { AccesoSucursalesService } from '../sucursales/acceso-sucursales.service.js';
 import type {
   EnviarTransferenciaDto,
   ListarTransferenciasDto,
+  RecibirTransferenciaDto,
 } from './dto/transferencias.dto.js';
+import { recortar } from './alertas.js';
+import { MOTIVOS } from './historial-stock.service.js';
 import {
   bloquearStock,
   productoNoDisponible,
@@ -44,7 +52,8 @@ type Sucursal = { id: string; nombre: string };
 
 // Mercadería que va de una sucursal a otra (HU-02-31). Al enviarla sale del origen y
 // queda en tránsito, sin estar en ninguna de las dos. Al recibirla entra en el destino
-// y, si se cancela, vuelve al origen.
+// y, si se cancela, vuelve al origen. Si llegó menos (HU-02-32), entra lo que llegó y la
+// diferencia queda como merma del origen o vuelve a su stock.
 @Injectable()
 export class TransferenciasService {
   constructor(
@@ -72,12 +81,22 @@ export class TransferenciasService {
       orderBy: [{ creadoEn: 'desc' }, { id: 'desc' }],
       skip: (pagina - 1) * POR_PAGINA,
       take: POR_PAGINA,
-      select: { ...DATOS, _count: { select: { items: true } } },
+      select: {
+        ...DATOS,
+        _count: { select: { items: true } },
+        // Alcanza con una para saber que llegó con diferencias.
+        items: {
+          where: { motivoDiferencia: { not: null } },
+          select: { productoId: true },
+          take: 1,
+        },
+      },
     });
     return {
-      transferencias: transferencias.map(({ _count, ...datos }) => ({
+      transferencias: transferencias.map(({ _count, items, ...datos }) => ({
         ...datos,
         productos: _count.items,
+        conDiferencias: items.length > 0,
       })),
       total,
       pagina,
@@ -96,6 +115,7 @@ export class TransferenciasService {
         select: {
           ...DATOS,
           observacion: true,
+          observacionRecepcion: true,
           items: {
             orderBy: [
               { producto: { nombre: 'asc' } },
@@ -104,6 +124,9 @@ export class TransferenciasService {
             ],
             select: {
               cantidad: true,
+              recibida: true,
+              motivoDiferencia: true,
+              destinoDiferencia: true,
               producto: {
                 select: {
                   id: true,
@@ -120,6 +143,12 @@ export class TransferenciasService {
       });
     if (!transferencia) throw new NotFoundException('No encontrado');
 
+    const { soloConsulta } = await this.prisma
+      .deEmpresa(negocioId)
+      .sucursal.findFirstOrThrow({
+        where: { id: transferencia.origen.id },
+        select: { soloConsulta: true },
+      });
     const { permisos } = await this.permisos.delUsuario(usuarioId);
     const puedeCerrar = (sucursal: Sucursal) =>
       transferencia.estado === 'EN_TRANSITO' &&
@@ -129,14 +158,18 @@ export class TransferenciasService {
     return {
       ...datos,
       productos: items.map(
-        ({ cantidad, producto: { productoPadreId, ...producto } }) => ({
+        ({ producto: { productoPadreId, ...producto }, ...cantidades }) => ({
           ...producto,
           // El que se abre: en una variante, el que la agrupa.
           id: productoPadreId ?? producto.id,
-          cantidad,
+          // El que se envió, para indicar cuánto llegó.
+          productoId: producto.id,
+          ...cantidades,
         }),
       ),
       puedeRecibir: puedeCerrar(datos.destino),
+      // false = lo que no llegó no puede volver al origen: quedó en solo consulta.
+      puedeVolver: !soloConsulta,
       puedeCancelar: puedeCerrar(datos.origen),
     };
   }
@@ -249,9 +282,14 @@ export class TransferenciasService {
     });
   }
 
-  // Llegó todo lo que se envió: entra en el destino.
-  recibir(negocioId: string, actorId: string, id: string) {
-    return this.cerrar(negocioId, actorId, id, 'RECIBIDA');
+  // Entra en el destino lo que llegó. Sin diferencias, todo lo que se envió.
+  recibir(
+    negocioId: string,
+    actorId: string,
+    id: string,
+    recepcion: RecibirTransferenciaDto,
+  ) {
+    return this.cerrar(negocioId, actorId, id, 'RECIBIDA', recepcion);
   }
 
   // No llegó a recibirse: vuelve al origen.
@@ -264,6 +302,7 @@ export class TransferenciasService {
     actorId: string,
     id: string,
     estado: Exclude<EstadoTransferencia, 'EN_TRANSITO'>,
+    { diferencias: pedidas, observacion }: RecibirTransferenciaDto = {},
   ) {
     const db = this.prisma.deEmpresa(negocioId);
     const disponibles = await this.acceso.disponibles(actorId);
@@ -273,7 +312,15 @@ export class TransferenciasService {
       select: {
         origen: { select: { id: true, nombre: true } },
         destino: { select: { id: true, nombre: true } },
-        items: { select: { productoId: true, cantidad: true } },
+        items: {
+          select: {
+            productoId: true,
+            cantidad: true,
+            producto: {
+              select: { nombre: true, variante: true, unidadMedida: true },
+            },
+          },
+        },
       },
     });
     if (!transferencia) throw new NotFoundException('No encontrado');
@@ -282,20 +329,29 @@ export class TransferenciasService {
     // La recibe el destino y la cancela el origen.
     const sucursalId = recibida ? destino.id : origen.id;
     await this.acceso.exigirParaOperar(actorId, [sucursalId]);
+    const diferencias = revisarDiferencias(items, pedidas ?? []);
+    const llego = new Map(diferencias.map((d) => [d.productoId, d.recibida]));
 
     await db.$transaction(async (tx) => {
-      // Siempre en este orden, para no trabarse con otra operación: el stock, la
-      // sucursal y la transferencia.
-      await bloquearStock(
-        tx,
-        negocioId,
-        sucursalId,
-        items.map((item) => item.productoId),
-      );
-      await tx.$queryRaw`
-        SELECT id FROM sucursales
-        WHERE id = ${sucursalId} AND negocio_id = ${negocioId}
-        FOR SHARE`;
+      // Siempre en este orden, para no trabarse con otra operación: el stock, las
+      // sucursales y la transferencia.
+      const sucursalIds = diferencias.length
+        ? [origen.id, destino.id]
+        : [sucursalId];
+      await tx.$queryRaw(Prisma.sql`
+        SELECT producto_id FROM stock
+        WHERE negocio_id = ${negocioId}
+          AND producto_id IN (${Prisma.join(items.map((item) => item.productoId))})
+          AND sucursal_id IN (${Prisma.join(sucursalIds)})
+        ORDER BY producto_id, sucursal_id
+        FOR UPDATE`);
+      const sucursales = await tx.$queryRaw<
+        { id: string; soloConsulta: number }[]
+      >(Prisma.sql`
+        SELECT id, solo_consulta AS soloConsulta FROM sucursales
+        WHERE id IN (${Prisma.join(sucursalIds)}) AND negocio_id = ${negocioId}
+        ORDER BY id
+        FOR SHARE`);
       // Si la reciben y la cancelan a la vez, vale la primera.
       const [{ estado: actual }] = await tx.$queryRaw<
         { estado: EstadoTransferencia }[]
@@ -303,6 +359,15 @@ export class TransferenciasService {
         WHERE id = ${id} AND negocio_id = ${negocioId}
         FOR UPDATE`;
       if (actual !== 'EN_TRANSITO') throw yaCerrada(actual);
+      // Ahí el stock quedaría trabado: esa sucursal ya no opera.
+      if (
+        diferencias.some((d) => d.destino === 'ORIGEN') &&
+        sucursales.some((s) => s.id === origen.id && s.soloConsulta)
+      ) {
+        throw new ConflictException(
+          `${origen.nombre} quedó en solo consulta y no puede recibir lo que no llegó: registralo como merma`,
+        );
+      }
 
       // Entran también los que se desactivaron en el camino: si no, se perderían.
       await registrarMovimientos(tx, negocioId, {
@@ -310,8 +375,28 @@ export class TransferenciasService {
         sucursalId,
         usuarioId: actorId,
         transferenciaId: id,
-        movimientos: items,
+        movimientos: items
+          .map(({ productoId, cantidad }) => ({
+            productoId,
+            cantidad: llego.get(productoId) ?? cantidad,
+          }))
+          .filter(({ cantidad }) => !cantidad.isZero()),
       });
+      if (diferencias.length) {
+        await this.registrarDiferencias(tx, negocioId, {
+          id,
+          actorId,
+          origenId: origen.id,
+          observacion,
+          diferencias,
+        });
+      }
+      if (recibida) {
+        await tx.$executeRaw`
+          UPDATE transferencia_items SET recibida = cantidad
+          WHERE transferencia_id = ${id} AND negocio_id = ${negocioId}
+            AND recibida IS NULL`;
+      }
       await tx.transferencia.update({
         where: { id },
         data: {
@@ -319,6 +404,7 @@ export class TransferenciasService {
           cerradaPorId: actorId,
           cerradaPor: await autorDe(tx, negocioId, actorId),
           cerradaEn: new Date(),
+          observacionRecepcion: observacion,
         },
       });
       await registrarActividad(tx, negocioId, {
@@ -326,20 +412,96 @@ export class TransferenciasService {
         usuarioId: actorId,
         entidadId: id,
         entidad: recorrido(origen, destino),
+        despues: {
+          diferencias: diferencias.map(
+            (d) =>
+              `${d.nombre}: ${textoDiferencia(d)} (${MOTIVOS[d.motivo].toLowerCase()}, ${d.destino === 'MERMA' ? 'merma' : 'vuelve al origen'})`,
+          ),
+          observacion,
+        },
       });
       // A la otra sucursal, que es la que no se enteró.
       await publicarAviso(tx, negocioId, {
         tipo: 'TRANSFERENCIA',
         sucursalId: recibida ? origen.id : destino.id,
         excepto: actorId,
-        titulo: recibida
-          ? `${destino.nombre} recibió la mercadería`
-          : `Se canceló un envío a ${destino.nombre}`,
-        mensaje: recibida
-          ? `Llegó lo que envió ${origen.nombre}: ${cuantos(items.length)}.`
-          : `${origen.nombre} canceló el envío de ${cuantos(items.length)}. El stock volvió a ${origen.nombre}.`,
+        ...(diferencias.length
+          ? avisoDeDiferencias(origen, destino, diferencias)
+          : {
+              titulo: recibida
+                ? `${destino.nombre} recibió la mercadería`
+                : `Se canceló un envío a ${destino.nombre}`,
+              mensaje: recibida
+                ? `Llegó lo que envió ${origen.nombre}: ${cuantos(items.length)}.`
+                : `${origen.nombre} canceló el envío de ${cuantos(items.length)}. El stock volvió a ${origen.nombre}.`,
+            }),
       });
     });
+  }
+
+  // Lo que no llegó vuelve al origen y, si se dio por perdido, sale enseguida como merma,
+  // con el costo de ese momento. Van juntos: así la merma no cambia lo que hay en el
+  // origen, ni abre o resuelve sus alertas.
+  private async registrarDiferencias(
+    tx: Prisma.TransactionClient,
+    negocioId: string,
+    {
+      id,
+      actorId,
+      origenId,
+      observacion,
+      diferencias,
+    }: {
+      id: string;
+      actorId: string;
+      origenId: string;
+      observacion?: string | null;
+      diferencias: Diferencia[];
+    },
+  ) {
+    const costos = new Map(
+      (
+        await tx.producto.findMany({
+          where: { id: { in: diferencias.map((d) => d.productoId) } },
+          select: { id: true, precioCosto: true },
+        })
+      ).map((p) => [p.id, p.precioCosto]),
+    );
+    await registrarMovimientos(tx, negocioId, {
+      tipo: 'TRANSFERENCIA_DIFERENCIA',
+      sucursalId: origenId,
+      usuarioId: actorId,
+      observacion,
+      transferenciaId: id,
+      movimientos: diferencias.flatMap(
+        ({ productoId, falta, motivo, destino }) => [
+          { productoId, cantidad: falta, motivo },
+          ...(destino === 'MERMA'
+            ? [
+                {
+                  productoId,
+                  cantidad: falta.negated(),
+                  motivo,
+                  tipo: 'MERMA' as const,
+                  costoUnitario: costos.get(productoId),
+                },
+              ]
+            : []),
+        ],
+      ),
+    });
+    for (const { productoId, recibida, motivo, destino } of diferencias) {
+      await tx.transferenciaItem.update({
+        where: {
+          transferenciaId_productoId: { transferenciaId: id, productoId },
+        },
+        data: {
+          recibida,
+          motivoDiferencia: motivo,
+          destinoDiferencia: destino,
+        },
+      });
+    }
   }
 
   // Mientras se envía, ninguna de las dos se puede desactivar. FOR SHARE: lee lo último
@@ -371,6 +533,80 @@ const enAlguna = (sucursalIds: string[]) =>
   ({
     OR: [{ origenId: { in: sucursalIds } }, { destinoId: { in: sucursalIds } }],
   }) satisfies Prisma.TransferenciaWhereInput;
+
+// Lo que se indicó al recibirla, con lo que falta de cada uno. No puede llegar más de lo
+// que se envió.
+function revisarDiferencias(
+  items: {
+    productoId: string;
+    cantidad: Prisma.Decimal;
+    producto: {
+      nombre: string;
+      variante: string | null;
+      unidadMedida: UnidadMedida;
+    };
+  }[],
+  pedidas: NonNullable<RecibirTransferenciaDto['diferencias']>,
+) {
+  return pedidas.map(({ productoId, recibida, motivo, destino }) => {
+    const item = items.find((i) => i.productoId === productoId);
+    if (!item) {
+      throw new BadRequestException(
+        'Alguno de los productos no es de esta transferencia',
+      );
+    }
+    const { unidadMedida } = item.producto;
+    const nombre = conVariante(item.producto);
+    const error = errorDeCantidad(unidadMedida, recibida);
+    if (error) throw new BadRequestException(`${nombre}: ${error}`);
+    const falta = item.cantidad.minus(recibida);
+    if (falta.lt(0)) {
+      throw new BadRequestException(
+        `${nombre}: no se puede recibir más de lo que se envió (${textoConUnidad(item.cantidad, unidadMedida)})`,
+      );
+    }
+    if (falta.isZero()) {
+      throw new BadRequestException(
+        `${nombre}: llegó todo lo que se envió, no hay diferencia`,
+      );
+    }
+    return {
+      productoId,
+      nombre,
+      unidadMedida,
+      enviada: item.cantidad,
+      recibida: new Prisma.Decimal(recibida),
+      falta,
+      motivo,
+      destino,
+    };
+  });
+}
+
+type Diferencia = ReturnType<typeof revisarDiferencias>[number];
+
+// "llegaron 3 de 4 unidades".
+const textoDiferencia = ({ recibida, enviada, unidadMedida }: Diferencia) =>
+  `${recibida.eq(1) ? 'llegó' : 'llegaron'} ${textoCantidad(recibida)} de ${textoConUnidad(enviada, unidadMedida)}`;
+
+function avisoDeDiferencias(
+  origen: Sucursal,
+  destino: Sucursal,
+  diferencias: Diferencia[],
+) {
+  const [una] = diferencias;
+  const quePaso =
+    una.destino === 'MERMA'
+      ? 'Lo que falta se registró como merma'
+      : `Lo que falta volvió al stock de ${origen.nombre}`;
+  return {
+    titulo: `${destino.nombre} recibió menos de lo enviado`,
+    mensaje:
+      diferencias.length === 1
+        ? `${recortar(una.nombre)}: ${textoDiferencia(una)}. Motivo: ${MOTIVOS[una.motivo].toLowerCase()}. ${quePaso}.`
+        : `De ${diferencias.length} productos llegó menos de lo que envió ${origen.nombre}. En la transferencia está cuánto faltó de cada uno y por qué.`,
+  };
+}
 
 const recorrido = (origen: Sucursal, destino: Sucursal) =>
   `${origen.nombre} → ${destino.nombre}`;

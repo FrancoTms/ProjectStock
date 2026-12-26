@@ -17,11 +17,11 @@ export function QueMovimiento({
   >
 }) {
   const formato = useFormato()
-  const { tipo, transferenciaId, recuentoId, anula, anulacion } = movimiento
+  const { transferenciaId, recuentoId, anula, anulacion } = movimiento
   if (transferenciaId) {
     return (
       <Link to={`/stock/transferencias/${transferenciaId}`} className="underline">
-        {TIPOS_MOVIMIENTO[tipo]}
+        {textoDe(movimiento)}
       </Link>
     )
   }

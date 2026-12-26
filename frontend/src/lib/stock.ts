@@ -27,12 +27,17 @@ export const MOTIVOS_AJUSTE = {
 export type MotivoDeAjuste = keyof typeof MOTIVOS_AJUSTE
 
 // Qué se perdió o se usó (HU-02-26). Los mismos que el backend (mermas.dto.ts).
-export const TIPOS_MERMA = {
+export const MERMAS_A_MANO = {
   ROTURA: 'Rotura',
   VENCIDO: 'Vencido',
   ROBO: 'Robo',
   CONSUMO_INTERNO: 'Consumo interno',
 } as const
+
+export type MermaAMano = keyof typeof MERMAS_A_MANO
+
+// También lo que no llegó en una transferencia (HU-02-32).
+export const TIPOS_MERMA = { ...MERMAS_A_MANO, FALTANTE: 'Faltante' } as const
 
 export type TipoMerma = keyof typeof TIPOS_MERMA
 
@@ -48,6 +53,7 @@ export const TIPOS_MOVIMIENTO = {
   TRANSFERENCIA_SALIDA: 'Transferencia enviada',
   TRANSFERENCIA_ENTRADA: 'Transferencia recibida',
   TRANSFERENCIA_CANCELADA: 'Transferencia cancelada',
+  TRANSFERENCIA_DIFERENCIA: 'Diferencia de transferencia',
   MERMA: 'Merma',
   ANULACION: 'Anulación',
 } as const

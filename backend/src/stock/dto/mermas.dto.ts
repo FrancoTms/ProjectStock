@@ -19,12 +19,19 @@ import type { MotivoMovimiento } from '../../generated/prisma/client.js';
 import { Filtro } from '../../productos/dto/filtros-de-listado.dto.js';
 import { STOCK_MAXIMO } from './ajustar-stock.dto.js';
 
-// En el movimiento van como motivo. Los demás son de los ajustes.
-export const TIPOS_MERMA = [
+// Las que se cargan a mano. En el movimiento van como motivo.
+const TIPOS_A_MANO = [
   'ROTURA',
   'VENCIDO',
   'ROBO',
   'CONSUMO_INTERNO',
+] as const satisfies MotivoMovimiento[];
+
+// Todas: también lo que no llegó en una transferencia (HU-02-32). Los demás motivos son
+// de los ajustes.
+export const TIPOS_MERMA = [
+  ...TIPOS_A_MANO,
+  'FALTANTE',
 ] as const satisfies MotivoMovimiento[];
 
 export type TipoMerma = (typeof TIPOS_MERMA)[number];
@@ -48,8 +55,8 @@ export class RegistrarMermaDto {
   sucursalId: string;
 
   // El mismo para todos los productos.
-  @IsIn(TIPOS_MERMA, { message: 'Elegí el tipo de merma' })
-  tipo: TipoMerma;
+  @IsIn(TIPOS_A_MANO, { message: 'Elegí el tipo de merma' })
+  tipo: (typeof TIPOS_A_MANO)[number];
 
   @Transform(vacioANull)
   @SiTieneValor()

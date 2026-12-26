@@ -427,7 +427,7 @@ describe('Carga de stock inicial (e2e)', () => {
       ]);
       expect(await stockDe(id)).toBe(0.25);
       expect((await movimientos()).map((m) => m.stockResultante)).toEqual([
-        0.1, 0.25, 0.3,
+        0.1, 0.3, 0.25,
       ]);
     });
 

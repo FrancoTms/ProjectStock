@@ -782,6 +782,40 @@ describe('Recuentos de inventario (e2e)', () => {
       expect(await stockDe(yerba)).toBe(8);
     });
 
+    it('lo que no llegó en una transferencia no cuenta como corrección', async () => {
+      const { id, yerba } = await finalizado();
+      await prisma.suscripcion.update({
+        where: { negocioId },
+        data: { plan: { connect: { codigo: 'COMPLETO' } } },
+      });
+      const sur = await como(dueno)
+        .post('/sucursales', { nombre: 'Sur' })
+        .expect(201);
+      const enviada = await como(dueno)
+        .post('/stock/transferencias', {
+          origenId: central,
+          destinoId: sur.body.id as string,
+          productos: [{ productoId: yerba, cantidad: 2 }],
+        })
+        .expect(201);
+      await como(dueno)
+        .post(`/stock/transferencias/${enviada.body.id}/recepcion`, {
+          diferencias: [
+            {
+              productoId: yerba,
+              recibida: 1,
+              motivo: 'ROTURA',
+              destino: 'MERMA',
+            },
+          ],
+        })
+        .expect(204);
+      expect(await nombres(id, 'avance=AJUSTADOS')).toEqual([]);
+      // Había 10 y se contaron 8: la diferencia se resta de los 8 que quedaron.
+      expect((await aprobar(id)).status).toBe(200);
+      expect(await stockDe(yerba)).toBe(6);
+    });
+
     it('una corrección anulada no cuenta; anular una anterior al conteo, sí', async () => {
       const yerba = await conStock('Yerba', 10);
       const te = await conStock('Té', 10);

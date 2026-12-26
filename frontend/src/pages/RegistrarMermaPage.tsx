@@ -18,7 +18,7 @@ import { type Linea, sumarUno, useEscaneo } from '@/lib/escaneo'
 import { useProductosParaMerma } from '@/lib/mermas'
 import { usePermisos } from '@/lib/permisos'
 import { formatearCantidad } from '@/lib/productos'
-import { conVariante, type TipoMerma, TIPOS_MERMA } from '@/lib/stock'
+import { conVariante, type MermaAMano, MERMAS_A_MANO } from '@/lib/stock'
 import { type SucursalPropia, useSucursalParaOperar } from '@/lib/sucursales'
 
 // El mismo que el backend (mermas.dto.ts).
@@ -37,7 +37,7 @@ function Registro({
   const id = useId()
   const campo = useRef<HTMLInputElement>(null)
   const queryClient = useQueryClient()
-  const [tipo, setTipo] = useState<TipoMerma | ''>('')
+  const [tipo, setTipo] = useState<MermaAMano | ''>('')
   const [faltaTipo, setFaltaTipo] = useState(false)
   const [observacion, setObservacion] = useState('')
   const [buscar, setBuscar] = useState('')
@@ -175,7 +175,7 @@ function Registro({
                 id={id}
                 titulo="Tipo de merma"
                 vacio="Elegí el tipo"
-                opciones={TIPOS_MERMA}
+                opciones={MERMAS_A_MANO}
                 motivo={tipo}
                 observacion={observacion}
                 error={faltaTipo && !tipo ? 'Elegí el tipo de merma' : undefined}

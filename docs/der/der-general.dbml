@@ -453,6 +453,7 @@ Enum tipo_movimiento {
   TRANSFERENCIA_SALIDA
   TRANSFERENCIA_ENTRADA
   TRANSFERENCIA_CANCELADA
+  TRANSFERENCIA_DIFERENCIA
   DEVOLUCION
   MERMA
   ANULACION
@@ -474,6 +475,7 @@ Enum motivo_movimiento {
   VENCIDO
   ROBO
   CONSUMO_INTERNO
+  FALTANTE [note: 'solo de lo que no llegó en una transferencia (HU-02-32)']
 }
 
 Table movimientos_stock {
@@ -541,6 +543,7 @@ Table transferencias {
   cerrada_por_id varchar [ref: > usuarios.id]
   cerrada_por varchar [note: 'quien la recibió o la canceló; null = sigue en tránsito']
   cerrada_en datetime
+  observacion_recepcion varchar(300) [note: 'al recibirla con diferencias (HU-02-32)']
   indexes {
     (negocio_id, creado_en)
     (origen_id, estado)
@@ -549,11 +552,19 @@ Table transferencias {
   Note: 'Al enviarla sale del origen; entra en el destino al recibirla o vuelve al origen al cancelarla (HU-02-31)'
 }
 
+Enum destino_diferencia {
+  MERMA
+  ORIGEN
+}
+
 Table transferencia_items {
   transferencia_id varchar [not null, ref: > transferencias.id, note: 'FK compuesta con negocio_id']
   producto_id varchar [not null, ref: > productos.id, note: 'FK compuesta con negocio_id']
   negocio_id varchar [not null]
   cantidad decimal(12,3) [not null, note: 'la enviada']
+  recibida decimal(12,3) [note: 'la que llegó (HU-02-32), nunca más que la enviada; null = no se recibió']
+  motivo_diferencia motivo_movimiento [note: 'solo si llegó menos']
+  destino_diferencia destino_diferencia [note: 'solo si llegó menos: queda como merma del origen o vuelve a su stock']
   indexes {
     (transferencia_id, producto_id) [pk]
   }

@@ -20,6 +20,7 @@ import {
 import {
   EnviarTransferenciaDto,
   ListarTransferenciasDto,
+  RecibirTransferenciaDto,
 } from './dto/transferencias.dto.js';
 import { TransferenciasService } from './transferencias.service.js';
 
@@ -104,6 +105,7 @@ export class TransferenciasController {
     return this.transferencias.ver(negocioId, sesion.usuario.id, id);
   }
 
+  // Completa o indicando de qué llegó menos (HU-02-32).
   @RequierePermiso('stock.transferir')
   @HttpCode(204)
   @Post(':id/recepcion')
@@ -111,8 +113,9 @@ export class TransferenciasController {
     @EmpresaActual() negocioId: string,
     @SesionActual() sesion: SesionActiva,
     @Param('id') id: string,
+    @Body() dto: RecibirTransferenciaDto,
   ) {
-    return this.transferencias.recibir(negocioId, sesion.usuario.id, id);
+    return this.transferencias.recibir(negocioId, sesion.usuario.id, id, dto);
   }
 
   @RequierePermiso('stock.transferir')

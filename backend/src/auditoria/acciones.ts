@@ -201,6 +201,7 @@ export const CAMPOS = {
   motivo: 'Motivo',
   observacion: 'Observación',
   productos: 'Productos',
+  diferencias: 'Diferencias',
   productosAContar: 'Productos a contar',
   productosContados: 'Productos contados',
   productosSinContar: 'Productos sin contar',
