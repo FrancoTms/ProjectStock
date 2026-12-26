@@ -2,15 +2,18 @@ import {
   BadRequestException,
   ConflictException,
   Injectable,
+  NotFoundException,
 } from '@nestjs/common';
 import { registrarActividad } from '../auditoria/registrar-actividad.js';
 import { Prisma, type UnidadMedida } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { coincide } from '../productos/busqueda.js';
 import { buscarPorCodigo } from '../productos/por-codigo.js';
+import { aPresentacion, PRESENTACIONES } from '../productos/presentaciones.js';
 import { errorDeCantidad, textoCantidad } from '../productos/unidades.js';
 import { conVariante } from '../productos/variantes.js';
 import { AccesoSucursalesService } from '../sucursales/acceso-sucursales.service.js';
+import { aUnidades } from './bultos.js';
 import {
   type AjustarStockDto,
   type AjustarVariosDto,
@@ -101,8 +104,28 @@ export class AjusteStockService {
       where: { productoId: producto.id, sucursalId },
       select: { cantidad: true },
     });
-    const { id, sku, nombre, variante, unidadMedida } = producto;
-    return { id, sku, nombre, variante, unidadMedida, cantidad };
+    const { id, sku, nombre, variante, unidadMedida, unidades, presentacion } =
+      producto;
+    return {
+      id,
+      sku,
+      nombre,
+      variante,
+      unidadMedida,
+      cantidad,
+      unidades,
+      presentacion,
+    };
+  }
+
+  // En qué bultos se puede cargar la cantidad de un producto (HU-02-09).
+  async presentaciones(negocioId: string, productoId: string) {
+    const producto = await this.prisma.deEmpresa(negocioId).producto.findFirst({
+      where: { id: productoId },
+      select: { presentaciones: PRESENTACIONES },
+    });
+    if (!producto) throw new NotFoundException('No encontrado');
+    return producto.presentaciones.map(aPresentacion);
   }
 
   // Los productos activos que se venden, primero los que tienen stock en la
@@ -140,12 +163,12 @@ export class AjusteStockService {
   async ajustar(
     negocioId: string,
     actorId: string,
-    { productoId, cantidad, stockActual, ...datos }: AjustarStockDto,
+    { productoId, cantidad, stockActual, bulto, ...datos }: AjustarStockDto,
   ) {
     const [{ stock, enNegativo }] = await this.ajustarVarios(
       negocioId,
       actorId,
-      { ...datos, productos: [{ productoId, cantidad, stockActual }] },
+      { ...datos, productos: [{ productoId, cantidad, stockActual, bulto }] },
     );
     return { stock, enNegativo };
   }
@@ -174,12 +197,16 @@ export class AjusteStockService {
         select: { id: true, nombre: true, variante: true, unidadMedida: true },
       });
       if (productos.length !== ids.length) throw productoNoDisponible();
-      const porId = new Map(productos.map((p) => [p.id, p]));
-      const lineas = pedidos.map((pedido) => ({
+      const porId = new Map(
+        productos.map((p) => [
+          p.id,
+          { nombre: conVariante(p), unidadMedida: p.unidadMedida },
+        ]),
+      );
+      const lineas = (await aUnidades(tx, pedidos, porId)).map((pedido) => ({
         ...pedido,
+        ...porId.get(pedido.productoId)!,
         habia: stock.get(pedido.productoId)!,
-        nombre: conVariante(porId.get(pedido.productoId)!),
-        unidadMedida: porId.get(pedido.productoId)!.unidadMedida,
       }));
       // Con varios hay que decir en cuál está el error.
       const rechazar = (nombre: string, mensaje: string) =>
@@ -192,7 +219,8 @@ export class AjusteStockService {
         if (error) throw rechazar(nombre, error);
       }
       exigirSinCambios(lineas);
-      const ajustes = lineas.map(({ productoId, nombre, cantidad, habia }) => {
+      const ajustes = lineas.map((linea) => {
+        const { productoId, nombre, cantidad, habia, detalleBulto } = linea;
         const diferencia = diferenciaDe(operacion, cantidad, habia);
         const queda = habia.plus(diferencia);
         if (diferencia.isZero()) {
@@ -206,7 +234,15 @@ export class AjusteStockService {
         if (queda.abs().gt(STOCK_MAXIMO)) {
           throw rechazar(nombre, 'El stock resultante es demasiado alto');
         }
-        return { productoId, nombre, habia, diferencia, queda };
+        return {
+          productoId,
+          nombre,
+          habia,
+          diferencia,
+          queda,
+          // Al fijar, lo que se movió no es lo que se escribió.
+          detalleBulto: operacion === 'FIJAR' ? undefined : detalleBulto,
+        };
       });
 
       const { enNegativo } = await registrarMovimientos(tx, negocioId, {
@@ -215,10 +251,13 @@ export class AjusteStockService {
         usuarioId: actorId,
         motivo,
         observacion,
-        movimientos: ajustes.map(({ productoId, diferencia }) => ({
-          productoId,
-          cantidad: diferencia,
-        })),
+        movimientos: ajustes.map(
+          ({ productoId, diferencia, detalleBulto }) => ({
+            productoId,
+            cantidad: diferencia,
+            detalleBulto,
+          }),
+        ),
       });
       const uno = ajustes.length === 1 ? ajustes[0] : null;
       await registrarActividad(tx, negocioId, {

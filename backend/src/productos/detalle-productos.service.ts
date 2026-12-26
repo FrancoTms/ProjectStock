@@ -8,8 +8,11 @@ import { A_REPONER, type Nivel, nivelDe } from '../stock/niveles.js';
 import { AccesoSucursalesService } from '../sucursales/acceso-sucursales.service.js';
 import { POR_PAGINA } from './busqueda.js';
 import { margenDe } from './precios.js';
+import { aPresentacion, PRESENTACIONES } from './presentaciones.js';
 
+// Los del producto suelto: los demás van con su presentación.
 const CODIGOS = {
+  where: { presentacionId: null },
   orderBy: [{ creadoEn: 'asc' }, { codigo: 'asc' }],
   select: { codigo: true },
 } satisfies Prisma.Producto$codigosBarrasArgs;
@@ -54,6 +57,7 @@ export class DetalleProductosService {
         categoria: { select: DATOS_CATEGORIA },
         marca: { select: DATOS_MARCA },
         codigosBarras: CODIGOS,
+        presentaciones: PRESENTACIONES,
         variantes: {
           orderBy: { ordenVariante: 'asc' },
           select: {
@@ -62,13 +66,15 @@ export class DetalleProductosService {
             sku: true,
             precioVenta: true,
             codigosBarras: CODIGOS,
+            presentaciones: PRESENTACIONES,
           },
         },
       },
     });
     if (!producto) throw new NotFoundException('No encontrado');
 
-    const { precioCosto, codigosBarras, variantes, ...datos } = producto;
+    const { precioCosto, codigosBarras, presentaciones, variantes, ...datos } =
+      producto;
     const verCostos = permisos.includes('costos.ver');
     // Sin permiso no viene: es distinto de no tener el costo cargado.
     const margen = (precio: Prisma.Decimal) =>
@@ -78,10 +84,12 @@ export class DetalleProductosService {
       ...(verCostos && { precioCosto }),
       ...margen(datos.precioVenta),
       codigosBarras: codigosBarras.map((c) => c.codigo),
+      presentaciones: presentaciones.map(aPresentacion),
       variantes: variantes.map((v) => ({
         ...v,
         ...margen(v.precioVenta),
         codigosBarras: v.codigosBarras.map((c) => c.codigo),
+        presentaciones: v.presentaciones.map(aPresentacion),
       })),
       // null = sin permiso para verlo.
       stock: permisos.includes('stock.ver')
@@ -127,6 +135,8 @@ export class DetalleProductosService {
         tipo: true,
         cantidad: true,
         stockResultante: true,
+        bultos: true,
+        presentacion: true,
         motivo: true,
         observacion: true,
         transferenciaId: true,

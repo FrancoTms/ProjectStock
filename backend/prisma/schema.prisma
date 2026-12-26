@@ -541,6 +541,7 @@ model Producto {
   atributos       AtributoProducto[]
   valoresVariante ValorVariante[]
   codigosBarras   CodigoBarras[]
+  presentaciones  Presentacion[]
   stock           Stock[]
   movimientos     MovimientoStock[]
   transferencias  TransferenciaItem[]
@@ -585,16 +586,42 @@ model ValorVariante {
 // Un producto puede tener varios (HU-02-19). Que un código no esté en dos productos
 // activos se controla al guardar: uno inactivo puede conservar el suyo.
 model CodigoBarras {
-  productoId String   @map("producto_id")
-  codigo     String   @db.VarChar(50)
-  negocioId  String   @map("negocio_id")
-  creadoEn   DateTime @default(now()) @map("creado_en")
+  productoId     String   @map("producto_id")
+  codigo         String   @db.VarChar(50)
+  negocioId      String   @map("negocio_id")
+  // La presentación que lo tiene (HU-02-09). null = es del producto suelto.
+  presentacionId String?  @map("presentacion_id")
+  creadoEn       DateTime @default(now()) @map("creado_en")
 
-  producto Producto @relation(fields: [productoId, negocioId], references: [id, negocioId], onDelete: Cascade)
+  producto     Producto      @relation(fields: [productoId, negocioId], references: [id, negocioId], onDelete: Cascade)
+  // La FK incluye productoId: la presentación tiene que ser del mismo producto.
+  presentacion Presentacion? @relation(fields: [presentacionId, productoId], references: [id, productoId], onDelete: Cascade)
 
   @@id([productoId, codigo])
+  @@unique([presentacionId, productoId]) // cada presentación tiene uno solo
   @@index([negocioId, codigo])
   @@map("codigos_barras")
+}
+
+// Un bulto en el que viene un producto (HU-02-09): "Caja" de 12. Sirve para ingresar
+// stock, que se guarda siempre en la unidad de medida del producto. Con variantes, son de
+// cada una.
+model Presentacion {
+  id         String   @id @default(uuid())
+  negocioId  String   @map("negocio_id")
+  productoId String   @map("producto_id")
+  nombre     String   @db.VarChar(50)
+  // Cuánto trae, en la unidad de medida del producto.
+  unidades   Decimal  @db.Decimal(12, 3)
+  creadoEn   DateTime @default(now()) @map("creado_en")
+
+  // La FK incluye negocioId: el producto tiene que ser del mismo negocio.
+  producto     Producto      @relation(fields: [productoId, negocioId], references: [id, negocioId], onDelete: Cascade)
+  codigoBarras CodigoBarras?
+
+  @@unique([id, productoId]) // destino de la FK compuesta de CodigoBarras
+  @@index([productoId, negocioId])
+  @@map("presentaciones")
 }
 
 // Cuánto hay de cada producto en cada sucursal. Siempre existe la fila, aunque sea
@@ -678,6 +705,10 @@ model MovimientoStock {
   cantidad        Decimal           @db.Decimal(12, 3)
   // Lo que quedó en esa sucursal después del movimiento.
   stockResultante Decimal           @map("stock_resultante") @db.Decimal(12, 3)
+  // Si se cargó por bulto (HU-02-09), cuántos y de cuál: 3 y "Caja x 12". Queda como era
+  // en ese momento, aunque después cambie la presentación.
+  bultos          Int?
+  presentacion    String?           @db.VarChar(80)
   // Solo en los que se cargan a mano.
   motivo          MotivoMovimiento?
   // En una anulación, por qué se anuló.

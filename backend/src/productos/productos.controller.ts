@@ -34,6 +34,7 @@ import { ExportarProductosDto } from './dto/exportar-productos.dto.js';
 import { PaginaDto } from './dto/filtros-de-listado.dto.js';
 import { FiltrosPreciosDto } from './dto/filtros-precios.dto.js';
 import { ListarProductosDto } from './dto/listar-productos.dto.js';
+import { PresentacionDto } from './dto/presentacion.dto.js';
 import { VerImagenDto } from './dto/ver-imagen.dto.js';
 import { EdicionProductosService } from './edicion-productos.service.js';
 import { EstadoProductosService } from './estado-productos.service.js';
@@ -45,6 +46,7 @@ import {
   MENSAJE_IMAGEN_GRANDE,
 } from './imagen-productos.service.js';
 import { ListadoProductosService } from './listado-productos.service.js';
+import { PresentacionesService } from './presentaciones.service.js';
 import { ProductosService } from './productos.service.js';
 
 // Lo que usa de lo que entrega multer.
@@ -66,6 +68,7 @@ export class ProductosController {
     private readonly imagenes: ImagenProductosService,
     private readonly exportacion: ExportacionProductosService,
     private readonly precios: HistorialPreciosService,
+    private readonly presentaciones: PresentacionesService,
   ) {}
 
   // Con el stock de la sucursal elegida en la barra superior (HU-02-02).
@@ -190,6 +193,56 @@ export class ProductosController {
     @Body() dto: CambiarEstadoProductoDto,
   ) {
     return this.estado.cambiar(negocioId, sesion.usuario.id, id, dto);
+  }
+
+  // En qué bultos viene un producto o una variante (HU-02-09). Se ven en el detalle; al
+  // cambiarlas devuelve cómo quedaron todas.
+  @RequierePermiso('productos.editar')
+  @RequiereFuncion('PRODUCTOS_AVANZADOS')
+  @Post(':id/presentaciones')
+  crearPresentacion(
+    @EmpresaActual() negocioId: string,
+    @SesionActual() sesion: SesionActiva,
+    @Param('id', idProducto) id: string,
+    @Body() dto: PresentacionDto,
+  ) {
+    return this.presentaciones.crear(negocioId, sesion.usuario.id, id, dto);
+  }
+
+  @RequierePermiso('productos.editar')
+  @RequiereFuncion('PRODUCTOS_AVANZADOS')
+  @Patch(':id/presentaciones/:presentacionId')
+  editarPresentacion(
+    @EmpresaActual() negocioId: string,
+    @SesionActual() sesion: SesionActiva,
+    @Param('id', idProducto) id: string,
+    @Param('presentacionId', idProducto) presentacionId: string,
+    @Body() dto: PresentacionDto,
+  ) {
+    return this.presentaciones.editar(
+      negocioId,
+      sesion.usuario.id,
+      id,
+      presentacionId,
+      dto,
+    );
+  }
+
+  // Sin controlar el plan: si la empresa bajó, las puede sacar igual.
+  @RequierePermiso('productos.editar')
+  @Delete(':id/presentaciones/:presentacionId')
+  quitarPresentacion(
+    @EmpresaActual() negocioId: string,
+    @SesionActual() sesion: SesionActiva,
+    @Param('id', idProducto) id: string,
+    @Param('presentacionId', idProducto) presentacionId: string,
+  ) {
+    return this.presentaciones.quitar(
+      negocioId,
+      sesion.usuario.id,
+      id,
+      presentacionId,
+    );
   }
 
   // Imagen del producto (HU-02-10).

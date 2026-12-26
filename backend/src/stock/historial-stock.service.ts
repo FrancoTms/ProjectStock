@@ -55,6 +55,9 @@ type Fila = {
   tipo: TipoMovimiento;
   cantidad: Prisma.Decimal;
   stockResultante: Prisma.Decimal;
+  // Si se cargó por bulto (HU-02-09): 3 y "Caja x 12".
+  bultos: number | null;
+  presentacion: string | null;
   motivo: MotivoMovimiento | null;
   observacion: string | null;
   // La operación original. null = no es de una transferencia.
@@ -187,6 +190,11 @@ export class HistorialStockService {
           valor: (m) => ABREVIATURAS[m.unidadMedida],
         },
         {
+          titulo: 'Bultos',
+          ancho: 20,
+          valor: (m) => m.bultos && `${m.bultos} × ${m.presentacion}`,
+        },
+        {
           titulo: 'Motivo',
           ancho: 23,
           valor: (m) => m.motivo && MOTIVOS[m.motivo],
@@ -304,7 +312,8 @@ export class HistorialStockService {
     // Primero se eligen los de la página y recién después se buscan sus datos.
     return this.prisma.deEmpresa(negocioId).$queryRaw<Fila[]>(Prisma.sql`
       SELECT m.id, m.creado_en AS creadoEn, m.tipo, m.cantidad,
-        m.stock_resultante AS stockResultante, m.motivo, m.observacion, m.autor,
+        m.stock_resultante AS stockResultante, m.bultos, m.presentacion,
+        m.motivo, m.observacion, m.autor,
         m.transferencia_id AS transferenciaId, m.recuento_id AS recuentoId,
         o.tipo AS anulaTipo, o.motivo AS anulaMotivo, o.creado_en AS anulaCreadoEn,
         a.autor AS anulacionAutor, a.creado_en AS anulacionCreadoEn,

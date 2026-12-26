@@ -8,9 +8,11 @@ import { DATOS_CATEGORIA } from '../categorias/categorias.js';
 import { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { coincide, enCategoria, POR_PAGINA } from '../productos/busqueda.js';
+import { aPresentacion, PRESENTACIONES } from '../productos/presentaciones.js';
 import { errorDeCantidad, textoCantidad } from '../productos/unidades.js';
 import { conVariante } from '../productos/variantes.js';
 import { AccesoSucursalesService } from '../sucursales/acceso-sucursales.service.js';
+import { aUnidades } from './bultos.js';
 import type {
   CargarStockInicialDto,
   ListarCargaInicialDto,
@@ -100,8 +102,7 @@ export class CargaInicialService {
     const [sucursal] = await this.acceso.exigirParaOperar(actorId, [
       sucursalId,
     ]);
-    const cantidades = new Map(pedidos.map((p) => [p.productoId, p.cantidad]));
-    const productoIds = [...cantidades.keys()];
+    const productoIds = pedidos.map((p) => p.productoId);
 
     await this.prisma.deEmpresa(negocioId).$transaction(async (tx) => {
       // Si dos personas cargan el mismo a la vez, la segunda ya ve el movimiento.
@@ -112,6 +113,19 @@ export class CargaInicialService {
         select: { id: true, nombre: true, variante: true, unidadMedida: true },
       });
       if (productos.length !== productoIds.length) throw productoNoDisponible();
+      const enUnidades = await aUnidades(
+        tx,
+        pedidos,
+        new Map(
+          productos.map((p) => [
+            p.id,
+            { nombre: conVariante(p), unidadMedida: p.unidadMedida },
+          ]),
+        ),
+      );
+      const cantidades = new Map(
+        enUnidades.map((p) => [p.productoId, p.cantidad]),
+      );
       for (const producto of productos) {
         const error = errorDeCantidad(
           producto.unidadMedida,
@@ -127,7 +141,7 @@ export class CargaInicialService {
         tipo: 'CARGA_INICIAL',
         sucursalId,
         usuarioId: actorId,
-        movimientos: pedidos,
+        movimientos: enUnidades,
       });
       const uno = productos.length === 1 ? productos[0] : null;
       await registrarActividad(tx, negocioId, {
@@ -190,6 +204,7 @@ export class CargaInicialService {
         nombre: true,
         variante: true,
         unidadMedida: true,
+        presentaciones: PRESENTACIONES,
         categoria: { select: DATOS_CATEGORIA },
         productoPadre: { select: { categoria: { select: DATOS_CATEGORIA } } },
       },
@@ -198,9 +213,10 @@ export class CargaInicialService {
     return filas.flatMap(({ id, cantidad, conMovimientos }) => {
       const producto = porId.get(id);
       if (!producto) return [];
-      const { productoPadre, categoria, ...datos } = producto;
+      const { productoPadre, categoria, presentaciones, ...datos } = producto;
       return {
         ...datos,
+        presentaciones: presentaciones.map(aPresentacion),
         categoria: productoPadre ? productoPadre.categoria : categoria,
         cantidad,
         conMovimientos: Boolean(conMovimientos),

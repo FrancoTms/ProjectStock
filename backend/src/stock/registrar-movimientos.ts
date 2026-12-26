@@ -8,6 +8,7 @@ import {
 import { textoCantidad } from '../productos/unidades.js';
 import { conVariante } from '../productos/variantes.js';
 import { revisarAlertas } from './alertas.js';
+import type { DetalleBulto } from './bultos.js';
 
 type NuevosMovimientos = {
   tipo: TipoMovimiento;
@@ -30,6 +31,8 @@ type NuevosMovimientos = {
     productoId: string;
     cantidad: Prisma.Decimal | number;
     costoUnitario?: Prisma.Decimal | null;
+    // Si se cargó por bulto (HU-02-09): la cantidad ya va en unidades.
+    detalleBulto?: DetalleBulto;
     tipo?: TipoMovimiento;
     motivo?: MotivoMovimiento;
   }[];
@@ -159,6 +162,8 @@ export async function registrarMovimientos(
       motivo: movimiento.motivo ?? motivo,
       observacion,
       costoUnitario,
+      bultos: movimiento.detalleBulto?.bultos,
+      presentacion: movimiento.detalleBulto?.presentacion,
       transferenciaId,
       recuentoId,
       anulaId,

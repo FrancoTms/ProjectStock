@@ -14,6 +14,7 @@ import { ImagenProductosService } from './imagen-productos.service.js';
 import { ImportacionProductosController } from './importacion/importacion.controller.js';
 import { ImportacionProductosService } from './importacion/importacion.service.js';
 import { ListadoProductosService } from './listado-productos.service.js';
+import { PresentacionesService } from './presentaciones.service.js';
 import { ProductosController } from './productos.controller.js';
 import { ProductosService } from './productos.service.js';
 
@@ -33,6 +34,7 @@ import { ProductosService } from './productos.service.js';
     HistorialPreciosService,
     ImagenProductosService,
     ImportacionProductosService,
+    PresentacionesService,
     ProductosService,
     ListadoProductosService,
   ],

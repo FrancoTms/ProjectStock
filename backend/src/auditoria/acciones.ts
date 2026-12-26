@@ -182,6 +182,7 @@ export const CAMPOS = {
   stockNegativo: 'Si no hay stock suficiente',
   sku: 'SKU',
   codigoBarras: 'Códigos de barras',
+  presentaciones: 'Presentaciones',
   unidadMedida: 'Unidad de medida',
   categoria: 'Categoría',
   categoriaPadre: 'Categoría principal',

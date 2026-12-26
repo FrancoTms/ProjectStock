@@ -37,7 +37,11 @@ const DATOS = {
   actualizadoEn: true,
   categoria: { select: { ...DATOS_CATEGORIA, categoriaPadreId: true } },
   marca: { select: DATOS_MARCA },
-  codigosBarras: { select: { codigo: true } },
+  codigosBarras: {
+    where: { presentacionId: null },
+    select: { codigo: true },
+  },
+  presentaciones: { select: { codigoBarras: { select: { codigo: true } } } },
 } satisfies Prisma.ProductoSelect;
 
 type Existente = Prisma.ProductoGetPayload<{ select: typeof DATOS }>;
@@ -137,7 +141,7 @@ async function buscarDatos(
   const conCodigo = await porTandas(codigos, (tanda) =>
     db.codigoBarras.findMany({
       where: { codigo: { in: tanda }, producto: { activo: true } },
-      select: { codigo: true, productoId: true },
+      select: { codigo: true, productoId: true, presentacionId: true },
     }),
   );
   const ids = unicos([
@@ -154,6 +158,10 @@ async function buscarDatos(
       const producto = porId.get(productoId);
       return producto ? [[clave(codigo), producto] as const] : [];
     }),
+  );
+  // Los de un bulto (HU-02-09) no identifican al producto suelto.
+  const dePresentacion = new Set(
+    conCodigo.filter((c) => c.presentacionId).map((c) => clave(c.codigo)),
   );
   const conNombre = await porTandas(nombres, (tanda) =>
     db.producto.findMany({
@@ -182,6 +190,7 @@ async function buscarDatos(
   return {
     porSku,
     porCodigo,
+    dePresentacion,
     nombres: new Set(conNombre.map((p) => clave(p.nombre))),
     categorias,
     marcas: new Map(marcas.map((m) => [clave(m.nombre), m])),
@@ -264,7 +273,9 @@ function evaluarFila(
     const producto = datos.porCodigo.get(clave(codigo));
     return producto ? { codigo, producto } : [];
   });
-  const existente = delSku ?? deCodigos[0]?.producto;
+  const existente =
+    delSku ??
+    deCodigos.find((c) => !datos.dePresentacion.has(clave(c.codigo)))?.producto;
   const errores = [...deLectura];
   const advertencias: string[] = [];
   const base = {
@@ -314,10 +325,23 @@ function evaluarFila(
       (otra) => `Es el mismo producto que el de la fila ${otra}`,
     );
   }
-  const ajeno = deCodigos.find((c) => c.producto.id !== existente?.id);
+  const ajeno = deCodigos.find(
+    (c) =>
+      c.producto.id !== existente?.id ||
+      datos.dePresentacion.has(clave(c.codigo)),
+  );
   if (ajeno) {
     errores.push(
-      `El código de barras ${ajeno.codigo} ya lo usa "${conVariante(ajeno.producto)}" (SKU ${ajeno.producto.sku})`,
+      `El código de barras ${ajeno.codigo} ya lo usa ${datos.dePresentacion.has(clave(ajeno.codigo)) ? 'una presentación de ' : ''}"${conVariante(ajeno.producto)}" (SKU ${ajeno.producto.sku})`,
+    );
+  }
+  // Uno inactivo no está en porCodigo, pero sus códigos tampoco se repiten.
+  const propio = existente?.presentaciones
+    .flatMap((p) => p.codigoBarras?.codigo ?? [])
+    .find((codigo) => codigos.some((c) => clave(c) === clave(codigo)));
+  if (propio && !ajeno) {
+    errores.push(
+      `El código de barras ${propio} ya lo usa una presentación del producto`,
     );
   }
   if (existente?.conVariantes || existente?.variante) {
@@ -372,6 +396,10 @@ function evaluarFila(
     if (datos.movidos.has(existente.id)) {
       errores.push(
         'El producto ya tiene movimientos de stock: la unidad de medida no se puede cambiar',
+      );
+    } else if (existente.presentaciones.length) {
+      errores.push(
+        'Las presentaciones del producto están en su unidad de medida: para cambiarla, quitalas antes desde su detalle',
       );
     } else if (
       datos.limites

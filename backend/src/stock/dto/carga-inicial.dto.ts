@@ -11,6 +11,7 @@ import {
   ValidateNested,
 } from 'class-validator';
 import { FiltrosDeListadoDto } from '../../productos/dto/filtros-de-listado.dto.js';
+import { BultoDto, BultoOpcional } from './bulto.dto.js';
 
 export class ListarCargaInicialDto extends FiltrosDeListadoDto {
   @IsUUID(undefined, { message: 'Elegí una sucursal' })
@@ -30,6 +31,9 @@ class CantidadInicialDto {
   @Min(0.001, { message: NO_VALIDA })
   @Max(999_999_999, { message: 'La cantidad es demasiado alta' })
   cantidad: number;
+
+  @BultoOpcional()
+  bulto?: BultoDto | null;
 }
 
 export class CargarStockInicialDto {

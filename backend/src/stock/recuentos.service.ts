@@ -438,7 +438,8 @@ export class RecuentosService {
     };
   }
 
-  // Suma 1 al producto que se escaneó (HU-02-20). Si no estaba en la lista, lo agrega.
+  // Suma 1 al producto que se escaneó (HU-02-20) o, si el código es de una presentación, lo
+  // que trae (HU-02-09). Si no estaba en la lista, lo agrega.
   async escanear(
     negocioId: string,
     actorId: string,
@@ -473,7 +474,9 @@ export class RecuentosService {
           ],
         });
       }
-      const contado = (item?.contado ?? new Prisma.Decimal(0)).plus(1);
+      const contado = (item?.contado ?? new Prisma.Decimal(0)).plus(
+        producto.unidades,
+      );
       if (contado.gt(STOCK_MAXIMO)) {
         throw new ConflictException('La cantidad contada es demasiado alta');
       }
@@ -485,7 +488,7 @@ export class RecuentosService {
       ? await db.$transaction(sumar)
       : await this.controlPlan.conCupo(negocioId, [], sumar);
     const fila = await this.fila(negocioId, actorId, recuento, producto.id);
-    return { producto: fila, agregado };
+    return { producto: fila, agregado, presentacion: producto.presentacion };
   }
 
   // La cantidad que se escribió a mano, o null para borrar lo contado. Uno que se había

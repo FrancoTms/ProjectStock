@@ -39,7 +39,12 @@ const propios = (sucursalIds: string[]) =>
     precioCosto: true,
     alicuotaIva: true,
     activo: true,
-    codigosBarras: { select: { codigo: true }, orderBy: { codigo: 'asc' } },
+    // Sin los de las presentaciones: al importarlos pasarían a ser del producto suelto.
+    codigosBarras: {
+      where: { presentacionId: null },
+      select: { codigo: true },
+      orderBy: { codigo: 'asc' },
+    },
     stock: {
       where: { sucursalId: { in: sucursalIds } },
       select: { sucursalId: true, cantidad: true },
