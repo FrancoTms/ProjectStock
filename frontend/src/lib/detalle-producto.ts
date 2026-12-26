@@ -4,7 +4,7 @@ import type { CategoriaDeProducto } from '@/lib/categorias'
 import type { MarcaDeProducto } from '@/lib/marcas'
 import type { Presentacion } from '@/lib/presentaciones'
 import type { UnidadMedida } from '@/lib/productos'
-import type { Motivo, StockDeSucursal, TipoMovimiento } from '@/lib/stock'
+import type { EntregaPorLlegar, Motivo, StockDeSucursal, TipoMovimiento } from '@/lib/stock'
 
 // No vienen si no tiene permiso para ver los costos. null = sin costo cargado.
 type Margen = { margen?: string | null }
@@ -23,6 +23,8 @@ export type StockDetallado = {
   id: string
   variante: string | null
   total: string
+  // Primero lo que llega antes (HU-02-41). No suma en el total.
+  porLlegar: EntregaPorLlegar[]
   sucursales: StockDeSucursal[]
 }
 

@@ -2,6 +2,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { AvisoError } from '@/components/AvisosFormulario'
 import { CeldasStock } from '@/components/CeldasStock'
 import { Buscador, FiltroCategoria, Paginas, Vacio } from '@/components/Listado'
+import { PorLlegar } from '@/components/PorLlegar'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { nombreCompleto } from '@/lib/categorias'
@@ -32,6 +33,9 @@ function Fila({ producto }: { producto: ProductoEnStock }) {
               {nombreCompleto(producto.categoria)}
             </span>
           )}
+          {!sucursales.length && (
+            <PorLlegar porLlegar={producto.porLlegar} unidad={unidadMedida} />
+          )}
         </td>
         <td className="hidden py-3 pr-4 wrap-anywhere md:table-cell">{producto.sku}</td>
         <td className="hidden py-3 pr-4 wrap-anywhere lg:table-cell">
@@ -42,7 +46,10 @@ function Fila({ producto }: { producto: ProductoEnStock }) {
       </tr>
       {sucursales.map((sucursal) => (
         <tr key={sucursal.id} className="bg-muted/40 align-top">
-          <td className="py-2 pr-4 pl-5 wrap-anywhere">{sucursal.nombre}</td>
+          <td className="py-2 pr-4 pl-5 wrap-anywhere">
+            {sucursal.nombre}
+            <PorLlegar porLlegar={sucursal.porLlegar} unidad={unidadMedida} />
+          </td>
           <td className="hidden md:table-cell" />
           <td className="hidden lg:table-cell" />
           <CeldasStock stock={sucursal} unidad={unidadMedida} alto="py-2" />

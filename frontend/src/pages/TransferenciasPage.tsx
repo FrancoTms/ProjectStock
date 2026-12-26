@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { AvisoError } from '@/components/AvisosFormulario'
 import { EstadoTransferencia } from '@/components/EstadoTransferencia'
 import { FiltroLista, Paginas, Vacio } from '@/components/Listado'
+import { LlegadaEstimada } from '@/components/PorLlegar'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { useFormato } from '@/lib/preferencias'
@@ -18,7 +19,18 @@ import {
 } from '@/lib/transferencias'
 
 function Fila({
-  transferencia: { id, origen, destino, enviadaPor, creadoEn, estado, productos, conDiferencias },
+  transferencia: {
+    id,
+    origen,
+    destino,
+    enviadaPor,
+    creadoEn,
+    fechaEstimada,
+    atrasada,
+    estado,
+    productos,
+    conDiferencias,
+  },
 }: {
   transferencia: TransferenciaListada
 }) {
@@ -38,6 +50,11 @@ function Fila({
       <td className="py-3 pr-4 text-right tabular-nums">{productos}</td>
       <td className="py-3">
         <EstadoTransferencia estado={estado} conDiferencias={conDiferencias} />
+        {estado === 'EN_TRANSITO' && fechaEstimada && (
+          <span className="mt-1 block text-xs">
+            Llega: <LlegadaEstimada fechaEstimada={fechaEstimada} atrasada={atrasada} />
+          </span>
+        )}
       </td>
     </tr>
   )

@@ -1,6 +1,7 @@
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { api } from '@/lib/api'
 import { CONDICIONES_IVA } from '@/lib/empresa'
+import { crearFormato } from '@/lib/formato'
 import { MONEDAS, REGLAS_STOCK, ZONAS_HORARIAS } from '@/lib/preferencias'
 import { CODIGOS_UNIDAD, UNIDADES } from '@/lib/productos'
 import { MOTIVOS } from '@/lib/stock'
@@ -84,6 +85,7 @@ export function textoDeValor(
   if (campo === 'precioVenta') return importe(Number(valor))
   // Un monto fijo; si fue un porcentaje, llega como texto (HU-02-12).
   if (typeof valor === 'number' && ['aumento', 'descuento'].includes(campo)) return importe(valor)
+  if (campo === 'fechaEstimada') return crearFormato().dia(String(valor))
   if (campo === 'alicuotaIva') return `${String(valor).replace('.', ',')} %`
   if (typeof valor === 'number' && campo.startsWith('stock')) return cantidades.format(valor)
   if (typeof valor === 'boolean') return valor ? 'Sí' : 'No'

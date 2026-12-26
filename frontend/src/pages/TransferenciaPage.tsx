@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { Link, useLocation, useParams } from 'react-router-dom'
 import { AvisoError } from '@/components/AvisosFormulario'
 import { EstadoTransferencia } from '@/components/EstadoTransferencia'
+import { FechaEstimada } from '@/components/FechaEstimada'
 import { RecibirConDiferencias } from '@/components/RecibirConDiferencias'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
@@ -184,6 +185,7 @@ function Detalle({ transferencia }: { transferencia: TransferenciaDetallada }) {
               {cerradaEn ? `${formato.fecha(cerradaEn, true)} · ${cerradaPor}` : 'Todavía no'}
             </dd>
           </div>
+          <FechaEstimada transferencia={transferencia} />
           {observacion && (
             <div className="sm:col-span-2">
               <dt className="text-muted-foreground">Observación</dt>

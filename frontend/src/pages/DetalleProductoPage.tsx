@@ -5,6 +5,7 @@ import { Link, useLocation, useParams } from 'react-router-dom'
 import { AjusteStock } from '@/components/AjusteStock'
 import { CeldasStock, Ubicacion } from '@/components/CeldasStock'
 import { ImagenProducto } from '@/components/ImagenProducto'
+import { LlegadaEstimada } from '@/components/PorLlegar'
 import { Presentaciones } from '@/components/Presentaciones'
 import { QueMovimiento } from '@/components/QueMovimiento'
 import { Button } from '@/components/ui/button'
@@ -385,6 +386,57 @@ function Stock({
   )
 }
 
+// Cada entrega en camino (HU-02-41). Va aparte del stock: suma cuando se recibe.
+function PorLlegar({ stock, unidad }: { stock: StockDetallado[]; unidad: UnidadMedida }) {
+  const entregas = stock.flatMap(({ variante, porLlegar }) =>
+    porLlegar.map((entrega) => ({ ...entrega, variante })),
+  )
+  if (!entregas.length) return null
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Por llegar</CardTitle>
+        <CardDescription>No está en el stock: se suma cuando se recibe.</CardDescription>
+      </CardHeader>
+      <CardContent>
+        <table className="w-full text-sm">
+          <thead className="text-left align-bottom text-muted-foreground">
+            <tr>
+              <th className="py-2 font-normal">Desde y hacia</th>
+              <th className="py-2 pr-4 text-right font-normal">Cantidad</th>
+              <th className="py-2 font-normal">Llegada estimada</th>
+            </tr>
+          </thead>
+          <tbody>
+            {entregas.map((e) => (
+              <tr key={`${e.transferenciaId} ${e.variante}`} className="border-t align-top">
+                <td className="py-3 pr-4 wrap-anywhere">
+                  <Link
+                    to={`/stock/transferencias/${e.transferenciaId}`}
+                    className="font-medium hover:underline"
+                  >
+                    {e.origen} <span aria-hidden>→</span>
+                    <span className="sr-only">a</span> {e.sucursal}
+                  </Link>
+                  {e.variante && (
+                    <span className="block text-xs text-muted-foreground">{e.variante}</span>
+                  )}
+                </td>
+                <td className="py-3 pr-4 text-right tabular-nums">
+                  {formatearCantidad(e.cantidad, unidad)}
+                </td>
+                <td className="py-3">
+                  <LlegadaEstimada fechaEstimada={e.fechaEstimada} atrasada={e.atrasada} />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </CardContent>
+    </Card>
+  )
+}
+
 function FilaMovimiento({
   movimiento,
   unidad,
@@ -591,6 +643,7 @@ function Detalle({ producto }: { producto: ProductoDetallado }) {
       {stock && (
         <>
           <Stock producto={producto} stock={stock} />
+          <PorLlegar stock={stock} unidad={producto.unidadMedida} />
           <Movimientos
             producto={producto}
             conSucursal={stock.some((s) => s.sucursales.length > 1)}

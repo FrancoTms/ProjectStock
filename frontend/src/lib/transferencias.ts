@@ -24,6 +24,10 @@ type Transferencia = {
   destino: Lugar
   enviadaPor: string
   creadoEn: string
+  // Qué día se espera que llegue (HU-02-41): "2027-01-31". null = sin indicar.
+  fechaEstimada: string | null
+  // Tendría que haber llegado antes de hoy y sigue en tránsito.
+  atrasada: boolean
   // Quién la recibió o la canceló. null = sigue en tránsito.
   cerradaPor: string | null
   cerradaEn: string | null

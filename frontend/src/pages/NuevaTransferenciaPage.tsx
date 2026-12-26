@@ -19,6 +19,7 @@ import { api } from '@/lib/api'
 import { useEmpresaActual } from '@/lib/empresa'
 import { type Linea, loEscaneado, sumarProducto, useEscaneo } from '@/lib/escaneo'
 import { ESTILO_SELECT } from '@/lib/estilos'
+import { useFormato } from '@/lib/preferencias'
 import { formatearCantidad } from '@/lib/productos'
 import { type SucursalPropia, useSucursalParaOperar } from '@/lib/sucursales'
 import { useDestinos, useProductosParaTransferir } from '@/lib/transferencias'
@@ -44,9 +45,11 @@ function Envio({
   const campo = useRef<HTMLInputElement>(null)
   const queryClient = useQueryClient()
   const { data: empresa } = useEmpresaActual()
+  const hoy = useFormato().hoy()
   const destinos = useDestinos()
   const [destinoId, setDestinoId] = useState('')
   const [faltaDestino, setFaltaDestino] = useState(false)
+  const [fechaEstimada, setFechaEstimada] = useState('')
   const [observacion, setObservacion] = useState('')
   const [buscar, setBuscar] = useState('')
   const encontrados = useProductosParaTransferir(origen.id, buscar)
@@ -66,7 +69,8 @@ function Envio({
       linea.producto.unidadMedida,
     ),
   }))
-  const conError = filas.some((f) => f.ajuste.error)
+  const fechaPasada = !!fechaEstimada && fechaEstimada < hoy
+  const conError = fechaPasada || filas.some((f) => f.ajuste.error)
   const enNegativo = filas.some((f) => f.ajuste.enNegativo)
   const seRechaza = enNegativo && empresa?.stockNegativo === 'NO_PERMITIR'
 
@@ -76,6 +80,7 @@ function Envio({
         await api.post<Enviada>('/stock/transferencias', {
           origenId: origen.id,
           destinoId,
+          fechaEstimada,
           observacion,
           productos: filas.map(({ linea, ajuste }) => ({
             productoId: linea.producto.id,
@@ -160,6 +165,26 @@ function Envio({
           </select>
           <MensajeCampo
             error={faltaDestino && !destinoId ? 'Elegí a qué sucursal va' : undefined}
+          />
+        </div>
+        <div className="grid justify-items-start gap-2">
+          <Label htmlFor={`${id}-llegada`}>Llegada estimada (opcional)</Label>
+          <Input
+            id={`${id}-llegada`}
+            type="date"
+            className="w-44"
+            disabled={enviar.isPending}
+            min={hoy}
+            aria-invalid={fechaPasada}
+            value={fechaEstimada}
+            onChange={(e) => {
+              setFechaEstimada(e.target.value)
+              cambiar()
+            }}
+          />
+          <MensajeCampo
+            error={fechaPasada ? 'No puede ser anterior a hoy' : undefined}
+            ayuda="El destino la ve en Productos por llegar. Si pasa ese día sin recibirse, se marca como atrasada."
           />
         </div>
         <Escaner
