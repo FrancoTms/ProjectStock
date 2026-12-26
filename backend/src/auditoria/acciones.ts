@@ -117,6 +117,10 @@ export const ACCIONES = {
     modulo: 'STOCK',
     nombre: 'Definió el stock mínimo y máximo',
   },
+  'stock.definir_ubicacion': {
+    modulo: 'STOCK',
+    nombre: 'Cambió la ubicación de un producto',
+  },
   'stock.cargar_inicial': {
     modulo: 'STOCK',
     nombre: 'Cargó el stock inicial',
@@ -199,6 +203,7 @@ export const CAMPOS = {
   stock: 'Stock',
   stockMinimo: 'Stock mínimo',
   stockMaximo: 'Stock máximo',
+  ubicacion: 'Ubicación',
   motivo: 'Motivo',
   observacion: 'Observación',
   productos: 'Productos',

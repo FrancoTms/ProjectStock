@@ -25,6 +25,7 @@ type FilaDeStock = {
   maximo: Prisma.Decimal | null;
   reponer: Prisma.Decimal | null;
   nivel: Nivel;
+  ubicacion: string | null;
 };
 
 // Detalle de un producto (HU-02-03). El stock y los movimientos son los de todas las
@@ -175,7 +176,7 @@ export class DetalleProductosService {
           >(Prisma.sql`
               SELECT s.producto_id AS productoId, s.sucursal_id AS sucursalId,
                 s.cantidad, s.stock_minimo AS minimo, s.stock_maximo AS maximo,
-                ${A_REPONER} AS reponer,
+                s.ubicacion, ${A_REPONER} AS reponer,
                 ${nivelDe(Prisma.sql`s.cantidad`, Prisma.sql`s.stock_minimo`)} AS nivel
               FROM stock s
               WHERE s.negocio_id = ${negocioId}
@@ -191,7 +192,7 @@ export class DetalleProductosService {
         sucursales: sucursales.flatMap((sucursal) =>
           suyas
             .filter((f) => f.sucursalId === sucursal.id)
-            .map(({ cantidad, minimo, maximo, reponer, nivel }) => ({
+            .map(({ cantidad, minimo, maximo, reponer, nivel, ubicacion }) => ({
               id: sucursal.id,
               nombre: sucursal.nombre,
               cantidad,
@@ -199,6 +200,7 @@ export class DetalleProductosService {
               maximo,
               reponer,
               nivel,
+              ubicacion,
             })),
         ),
       };

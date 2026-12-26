@@ -15,6 +15,7 @@ type Fila = {
   nombre: string;
   variante: string | null;
   contado: string | null;
+  ubicacion: string | null;
   stock?: string | null;
   contadores: string[];
   agregado: boolean;
@@ -311,6 +312,36 @@ describe('Recuentos de inventario (e2e)', () => {
         where: { negocioId, tipo: { not: 'CARGA_INICIAL' } },
       }),
     ).toBe(0);
+  });
+
+  it('muestra la ubicación, también con la cantidad oculta, y busca y ordena por ella (HU-02-43)', async () => {
+    const ubicar = (
+      productoId: string,
+      ubicacion: string,
+      sucursalId = central,
+    ) =>
+      como(dueno)
+        .put('/stock/ubicacion', { productoId, sucursalId, ubicacion })
+        .expect(204);
+    const { id: azucar } = await crear('Azúcar');
+    const { id: cafe } = await crear('Café');
+    const { id: yerba } = await crear('Yerba');
+    await ubicar(cafe, 'Góndola 10');
+    await ubicar(yerba, 'Góndola 9');
+    await ubicar(azucar, 'Góndola 1', norte);
+
+    const id = await iniciado({ ocultarStock: true });
+    const { productos } = await lista(id, 'orden=ubicacion');
+    expect(productos.map((p) => [p.nombre, p.ubicacion])).toEqual([
+      ['Yerba', 'Góndola 9'],
+      ['Café', 'Góndola 10'],
+      ['Azúcar', null],
+    ]);
+    expect(productos[0]).not.toHaveProperty('stock');
+    expect(await nombres(id, 'buscar=gondola 1')).toEqual(['Café']);
+    expect(await nombres(id)).toEqual(['Azúcar', 'Café', 'Yerba']);
+    const res = await contar(id, yerba, 2).expect(200);
+    expect(res.body.producto.ubicacion).toBe('Góndola 9');
   });
 
   it('por categoría incluye las subcategorías y las variantes', async () => {

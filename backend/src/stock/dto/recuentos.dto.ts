@@ -85,6 +85,8 @@ export const AVANCES = [
   'AJUSTADOS',
 ] as const;
 
+const ORDENES = ['nombre', 'ubicacion'] as const;
+
 export class ListarAContarDto extends PaginaDto {
   @Filtro()
   @IsString({ message: 'La búsqueda no es válida' })
@@ -96,6 +98,11 @@ export class ListarAContarDto extends PaginaDto {
   @Filtro()
   @IsIn(AVANCES, { message: 'El filtro no es válido' })
   avance?: (typeof AVANCES)[number] | null;
+
+  // Por ubicación, para contar recorriendo el depósito (HU-02-43).
+  @Filtro()
+  @IsIn(ORDENES, { message: 'El orden no es válido' })
+  orden?: (typeof ORDENES)[number] | null;
 }
 
 export class ContarDto {

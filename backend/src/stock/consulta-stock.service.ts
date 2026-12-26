@@ -7,6 +7,7 @@ import type { FiltrosDeListadoDto } from '../productos/dto/filtros-de-listado.dt
 import { AccesoSucursalesService } from '../sucursales/acceso-sucursales.service.js';
 import type { ConsultarStockDto } from './dto/consultar-stock.dto.js';
 import { A_REPONER, type Nivel, nivelDe, URGENCIA } from './niveles.js';
+import { claveDeUbicacion } from './ubicaciones.js';
 
 type Cantidades = {
   cantidad: Prisma.Decimal;
@@ -16,6 +17,8 @@ type Cantidades = {
   // Para llegar al máximo; null = no hace falta o no tiene máximo.
   reponer: Prisma.Decimal | null;
   nivel: Nivel;
+  // null = sin cargar. En un total de varias sucursales también: cada una tiene la suya.
+  ubicacion: string | null;
 };
 type FilaDeStock = Cantidades & { id: string };
 type FilaDeSucursal = Cantidades & { productoId: string; sucursalId: string };
@@ -49,7 +52,7 @@ export class ConsultaStockService {
   private async listar(
     negocioId: string,
     usuarioId: string,
-    { buscar, categoria, estado, pagina: pedida }: ConsultarStockDto,
+    { buscar, categoria, estado, orden, pagina: pedida }: ConsultarStockDto,
     soloCritico: boolean,
   ) {
     const db = this.prisma.deEmpresa(negocioId);
@@ -67,8 +70,9 @@ export class ConsultaStockService {
     if (categoria) filtros.push(enCategoria(negocioId, categoria));
     if (buscar) {
       // Por el SKU del producto que las agrupa aparecen todas sus variantes.
+      const dondeEsta = sucursales.map((s) => s.id);
       filtros.push(
-        Prisma.sql`((${coincide(buscar, 'v')}) OR (${coincide(buscar, 'p')}))`,
+        Prisma.sql`((${coincide(buscar, 'v', dondeEsta)}) OR (${coincide(buscar, 'p')}))`,
       );
     }
     if (estado) {
@@ -90,6 +94,7 @@ export class ConsultaStockService {
           -- Si a alguna le falta, la suma no sería el máximo del total.
           IF(COUNT(s.stock_maximo) = COUNT(*), SUM(s.stock_maximo), NULL) AS maximo,
           SUM(${A_REPONER}) AS reponer,
+          IF(COUNT(*) = 1, MAX(s.ubicacion), NULL) AS ubicacion,
           SUM(${NIVEL_SUCURSAL} <> 'normal') AS faltantes,
           -- La de la sucursal que está peor.
           MIN(${URGENCIA}) AS urgencia,
@@ -101,9 +106,12 @@ export class ConsultaStockService {
       WHERE ${Prisma.join(filtros, ' AND ')}`;
 
     // Sin stock y sin mínimo puede ser algo que ya no se repone: va después.
-    const urgentes = soloCritico
+    const primero = soloCritico
       ? Prisma.sql`t.urgencia, t.sin_con_minimo DESC,`
-      : Prisma.empty;
+      : orden === 'ubicacion'
+        ? // Los que no tienen, al final.
+          Prisma.sql`t.ubicacion IS NULL, ${claveDeUbicacion(Prisma.sql`t.ubicacion`)},`
+        : Prisma.empty;
 
     const [{ cuantos }] = await db.$queryRaw<{ cuantos: bigint }[]>(
       Prisma.sql`SELECT COUNT(*) AS cuantos ${desdeStock}`,
@@ -115,8 +123,8 @@ export class ConsultaStockService {
     const filas = total
       ? await db.$queryRaw<FilaDeStock[]>(Prisma.sql`
           SELECT v.id, t.cantidad, t.minimo, t.maximo, t.reponer,
-            ${NIVEL_TOTAL} AS nivel ${desdeStock}
-          ORDER BY ${urgentes} p.nombre, p.id, v.orden_variante, v.id
+            t.ubicacion, ${NIVEL_TOTAL} AS nivel ${desdeStock}
+          ORDER BY ${primero} p.nombre, p.id, v.orden_variante, v.id
           LIMIT ${POR_PAGINA} OFFSET ${(pagina - 1) * POR_PAGINA}`)
       : [];
 
@@ -158,7 +166,7 @@ export class ConsultaStockService {
         ? db.$queryRaw<FilaDeSucursal[]>(Prisma.sql`
             SELECT s.producto_id AS productoId, s.sucursal_id AS sucursalId,
               s.cantidad, s.stock_minimo AS minimo, s.stock_maximo AS maximo,
-              ${A_REPONER} AS reponer, ${NIVEL_SUCURSAL} AS nivel
+              ${A_REPONER} AS reponer, ${NIVEL_SUCURSAL} AS nivel, s.ubicacion
             FROM stock s
             WHERE s.negocio_id = ${negocioId}
               AND s.producto_id IN (${Prisma.join(ids)})
@@ -188,6 +196,7 @@ export class ConsultaStockService {
               maximo: s.maximo,
               reponer: s.reponer,
               nivel: s.nivel,
+              ubicacion: s.ubicacion,
             })),
         ),
       };

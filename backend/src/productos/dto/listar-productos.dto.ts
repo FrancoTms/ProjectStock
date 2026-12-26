@@ -4,7 +4,7 @@ import { Filtro, FiltrosDeListadoDto } from './filtros-de-listado.dto.js';
 const ESTADOS = ['activos', 'inactivos', 'todos'] as const;
 // Bajo y crítico, como en el inventario (src/stock/niveles.ts).
 const NIVELES_STOCK = ['con', 'sin', 'bajo', 'critico'] as const;
-const ORDENES = ['nombre', 'precio', 'stock'] as const;
+const ORDENES = ['nombre', 'precio', 'stock', 'ubicacion'] as const;
 const DIRECCIONES = ['asc', 'desc'] as const;
 
 export type Orden = (typeof ORDENES)[number];

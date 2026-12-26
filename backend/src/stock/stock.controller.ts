@@ -33,9 +33,11 @@ import {
 } from './dto/carga-inicial.dto.js';
 import { ConsultarStockDto } from './dto/consultar-stock.dto.js';
 import { DefinirLimitesDto } from './dto/definir-limites.dto.js';
+import { DefinirUbicacionDto } from './dto/definir-ubicacion.dto.js';
 import { FiltrosHistorialDto } from './dto/filtros-historial.dto.js';
 import { HistorialStockService } from './historial-stock.service.js';
 import { LimitesStockService } from './limites-stock.service.js';
+import { UbicacionStockService } from './ubicacion-stock.service.js';
 
 @RequierePermiso('stock.ver')
 @Controller('stock')
@@ -43,6 +45,7 @@ export class StockController {
   constructor(
     private readonly consulta: ConsultaStockService,
     private readonly limites: LimitesStockService,
+    private readonly ubicaciones: UbicacionStockService,
     private readonly inicial: CargaInicialService,
     private readonly ajustes: AjusteStockService,
     private readonly historial: HistorialStockService,
@@ -142,6 +145,18 @@ export class StockController {
     @Body() dto: DefinirLimitesDto,
   ) {
     return this.limites.definir(negocioId, sesion.usuario.id, dto);
+  }
+
+  // En qué góndola o estante está un producto en una sucursal (HU-02-43).
+  @RequierePermiso('stock.ajustar')
+  @HttpCode(204)
+  @Put('ubicacion')
+  definirUbicacion(
+    @EmpresaActual() negocioId: string,
+    @SesionActual() sesion: SesionActiva,
+    @Body() dto: DefinirUbicacionDto,
+  ) {
+    return this.ubicaciones.definir(negocioId, sesion.usuario.id, dto);
   }
 
   // Los productos de una sucursal, primero los que todavía no tienen movimientos

@@ -41,6 +41,7 @@ import {
   bloquearStock,
   productoNoDisponible,
 } from './registrar-movimientos.js';
+import { claveDeUbicacion } from './ubicaciones.js';
 
 // Los que se ofrecen al buscar: si no aparece, se escribe algo más.
 const MAXIMO_BUSQUEDA = 10;
@@ -81,6 +82,8 @@ type FilaAContar = {
   recontar: boolean | number;
   hay: Prisma.Decimal;
   costo: Prisma.Decimal | null;
+  // En la sucursal del recuento (HU-02-43). No es una cantidad: se ve aunque se oculte.
+  ubicacion: string | null;
   // Llega como 0 o 1.
   ajustado: number;
 };
@@ -394,13 +397,14 @@ export class RecuentosService {
     negocioId: string,
     usuarioId: string,
     id: string,
-    { buscar, avance, pagina: pedida }: ListarAContarDto,
+    { buscar, avance, orden, pagina: pedida }: ListarAContarDto,
   ) {
     const { recuento } = await this.buscar(negocioId, usuarioId, id);
     const filtros = [Prisma.sql`TRUE`];
     if (buscar) {
+      const enSucursal = [recuento.sucursal.id];
       filtros.push(
-        Prisma.sql`((${coincide(buscar, 'v')}) OR (${coincide(buscar, 'p')}))`,
+        Prisma.sql`((${coincide(buscar, 'v', enSucursal)}) OR (${coincide(buscar, 'p')}))`,
       );
     }
     if (avance === 'SIN_CONTAR') filtros.push(Prisma.sql`i.contado IS NULL`);
@@ -431,6 +435,7 @@ export class RecuentosService {
         recuento,
         where,
         (pagina - 1) * POR_PAGINA,
+        orden === 'ubicacion',
       ),
       total,
       pagina,
@@ -740,16 +745,21 @@ export class RecuentosService {
     recuento: RecuentoBuscado,
     where: Prisma.Sql,
     desde: number,
+    porUbicacion = false,
   ) {
+    // Los que no tienen, al final.
+    const primero = porUbicacion
+      ? Prisma.sql`s.ubicacion IS NULL, ${claveDeUbicacion(Prisma.sql`s.ubicacion`)},`
+      : Prisma.empty;
     const filas = await db.$queryRaw<FilaAContar[]>(Prisma.sql`
       SELECT v.id, v.sku, v.nombre, v.variante, v.unidad_medida AS unidadMedida,
         i.contado, i.stock_al_contar AS stockAlContar, i.contado_en AS contadoEn,
-        i.agregado, i.recontar, s.cantidad AS hay, ${costoDe(recuento)} AS costo,
+        i.agregado, i.recontar, s.cantidad AS hay, s.ubicacion, ${costoDe(recuento)} AS costo,
         ${ajustadoDespues(negocioId, recuento)} AS ajustado
       ${desdeItems(negocioId, recuento)}
       WHERE i.negocio_id = ${negocioId} AND i.recuento_id = ${recuento.id}
         AND ${where}
-      ORDER BY p.nombre, p.id, v.orden_variante, v.id
+      ORDER BY ${primero} p.nombre, p.id, v.orden_variante, v.id
       LIMIT ${POR_PAGINA} OFFSET ${desde}`);
     const [{ veStock, veCosto }, contadores] = await Promise.all([
       this.loQueVe(usuarioId, recuento),

@@ -16,6 +16,7 @@ type Cantidades = {
   maximo: string | null;
   reponer: string | null;
   nivel: string;
+  ubicacion: string | null;
 };
 type Inventario = {
   productos: (Cantidades & {
@@ -208,6 +209,7 @@ describe('Consulta de stock (e2e)', () => {
         maximo: null,
         reponer: null,
         nivel: 'bajo',
+        ubicacion: null,
         sucursales: [],
       },
     ]);
@@ -787,6 +789,123 @@ describe('Consulta de stock (e2e)', () => {
       });
       const res = await pedirCritico({}, empleado).expect(403);
       expect(res.body.permiso).toBe('stock.ver');
+    });
+  });
+
+  describe('ubicación en el depósito (HU-02-43)', () => {
+    const ubicar = (
+      productoId: string,
+      ubicacion: unknown,
+      { sucursalId = central, token = dueno } = {},
+    ) =>
+      servidor()
+        .put('/api/stock/ubicacion')
+        .set('Authorization', `Bearer ${token}`)
+        .send({ productoId, sucursalId, ubicacion });
+
+    it('se carga, se cambia y se quita, y queda en el registro de actividad', async () => {
+      const { id } = await crear('Yerba');
+      const ver = async () => (await consultar()).productos[0].ubicacion;
+      await ubicar(id, '  Góndola  3 ').expect(204);
+      expect(await ver()).toBe('Góndola 3');
+      // Sin cambios no se registra otra vez.
+      await ubicar(id, 'Góndola 3').expect(204);
+      await ubicar(id, '').expect(204);
+      expect(await ver()).toBeNull();
+      const registros = await prisma.auditoria.findMany({
+        where: { negocioId, accion: 'stock.definir_ubicacion' },
+        orderBy: { creadoEn: 'asc' },
+      });
+      expect(registros).toHaveLength(2);
+      expect(registros[0]).toMatchObject({ entidadId: id, entidad: 'Yerba' });
+      expect(JSON.stringify(registros[0])).toContain('Góndola 3');
+    });
+
+    it('es propia de cada sucursal', async () => {
+      const { id } = await crear('Yerba');
+      const norte = await crearSucursal('Norte');
+      await ubicar(id, 'A1').expect(204);
+      await ubicar(id, 'Fondo', { sucursalId: norte }).expect(204);
+      await elegirSucursal(null).expect(200);
+      const [yerba] = (await consultar({ orden: 'ubicacion' })).productos;
+      expect(yerba.ubicacion).toBeNull();
+      expect(yerba.sucursales.map((s) => s.ubicacion)).toEqual(['A1', 'Fondo']);
+      expect(await nombres({ buscar: 'fondo' })).toEqual(['Yerba']);
+      // La de otra sucursal no se busca.
+      await elegirSucursal(central).expect(200);
+      expect(await nombres({ buscar: 'fondo' })).toEqual([]);
+      expect(await nombres({ buscar: 'yerba a1' })).toEqual(['Yerba']);
+
+      const detalle = await servidor()
+        .get(`/api/productos/${id}/detalle`)
+        .set('Authorization', `Bearer ${dueno}`)
+        .expect(200);
+      expect(
+        detalle.body.stock[0].sucursales.map(
+          (s: { ubicacion: string }) => s.ubicacion,
+        ),
+      ).toEqual(['A1', 'Fondo']);
+    });
+
+    it('ordena como se recorre: el 2 antes que el 10, y al final los que no tienen', async () => {
+      for (const [nombre, ubicacion] of [
+        ['Azúcar', null],
+        ['Café', 'Góndola 10'],
+        ['Yerba', 'Góndola 2, estante 11'],
+        ['Té', 'góndola 2, estante 3'],
+      ] as const) {
+        await ubicar((await crear(nombre)).id, ubicacion).expect(204);
+      }
+      expect(await nombres({ orden: 'ubicacion' })).toEqual([
+        'Té',
+        'Yerba',
+        'Café',
+        'Azúcar',
+      ]);
+      expect(await nombres()).toEqual(['Azúcar', 'Café', 'Té', 'Yerba']);
+      const res = await pedir({ orden: 'precio' }).expect(400);
+      expect(res.body.message.join()).toContain('El orden no es válido');
+    });
+
+    it('en las variantes, la tiene cada una', async () => {
+      const remera = await crear('Remera', {
+        variantes: {
+          atributos: ['Talle'],
+          combinaciones: [{ valores: ['S'] }, { valores: ['M'] }],
+        },
+      });
+      await ubicar(remera.variantes[1].id, 'B4').expect(204);
+      await ubicar(remera.id, 'B4').expect(404);
+      expect(await nombres({ buscar: 'b4' })).toEqual(['Remera (M)']);
+    });
+
+    it('valida el texto, el permiso, la sucursal y la empresa', async () => {
+      const { id } = await crear('Yerba');
+      const norte = await crearSucursal('Norte');
+      const largo = await ubicar(id, 'x'.repeat(61)).expect(400);
+      expect(largo.body.message.join()).toContain('60 caracteres');
+      await ubicar(id, 5).expect(400);
+      await ubicar(id, undefined).expect(400);
+
+      const empleado = await conRol('EMPLEADO', [central]);
+      const res = await ubicar(id, 'A1', { token: empleado }).expect(403);
+      expect(res.body.permiso).toBe('stock.ajustar');
+      const encargado = await conRol('ENCARGADO', [central]);
+      await ubicar(id, 'A1', { token: encargado }).expect(204);
+      const ajena = await ubicar(id, 'A1', {
+        token: encargado,
+        sucursalId: norte,
+      });
+      expect(ajena.status).toBeGreaterThanOrEqual(400);
+
+      const otro = await registrar('otro');
+      const kiosco = await crearEmpresa(otro, 'Kiosco');
+      const suya = await prisma.sucursal.findFirstOrThrow({
+        where: { negocioId: kiosco },
+      });
+      await ubicar(id, 'Z9', { token: otro, sucursalId: suya.id }).expect(404);
+      const [yerba] = (await consultar()).productos;
+      expect(yerba.sucursales.map((s) => s.ubicacion)).toEqual(['A1', null]);
     });
   });
 

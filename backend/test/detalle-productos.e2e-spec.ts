@@ -195,6 +195,7 @@ describe('Detalle de producto (e2e)', () => {
             maximo: '10',
             reponer: '8',
             nivel: 'critico',
+            ubicacion: null,
           },
         ],
       },
