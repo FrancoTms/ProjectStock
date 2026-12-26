@@ -59,6 +59,14 @@ export const ACCIONES = {
     modulo: 'EMPRESA',
     nombre: 'Transfirió la titularidad',
   },
+  'empresa.dar_de_baja': {
+    modulo: 'EMPRESA',
+    nombre: 'Dio de baja la empresa',
+  },
+  'empresa.revertir_baja': {
+    modulo: 'EMPRESA',
+    nombre: 'Revirtió la baja de la empresa',
+  },
   'plan.cambiar': { modulo: 'EMPRESA', nombre: 'Cambió el plan' },
   'sucursal.crear': { modulo: 'SUCURSALES', nombre: 'Creó una sucursal' },
   'sucursal.editar': { modulo: 'SUCURSALES', nombre: 'Editó una sucursal' },

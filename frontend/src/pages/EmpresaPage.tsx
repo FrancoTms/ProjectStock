@@ -4,6 +4,7 @@ import { Building2 } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { z } from 'zod'
+import { BajaEmpresa } from '@/components/BajaEmpresa'
 import { PreferenciasEmpresa } from '@/components/PreferenciasEmpresa'
 import { TransferirTitularidad } from '@/components/TransferirTitularidad'
 import { Button } from '@/components/ui/button'
@@ -283,6 +284,7 @@ export function EmpresaPage() {
           <PreferenciasEmpresa />
           <Logo />
           <TransferirTitularidad />
+          <BajaEmpresa empresa={datos.data.nombre} />
         </>
       )}
     </div>

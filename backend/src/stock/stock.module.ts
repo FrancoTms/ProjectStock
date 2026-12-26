@@ -61,5 +61,6 @@ import { VencimientosService } from './vencimientos.service.js';
     ReposicionService,
     ReservasService,
   ],
+  exports: [HistorialStockService],
 })
 export class StockModule {}

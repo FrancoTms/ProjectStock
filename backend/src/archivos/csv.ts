@@ -1,4 +1,5 @@
-import type { Columna } from './excel.js';
+import { desfase } from '../planes/inicio-de-mes.js';
+import type { Columna, Valor } from './excel.js';
 
 export const TIPO_CSV = 'text/csv; charset=utf-8';
 
@@ -6,18 +7,29 @@ export const TIPO_CSV = 'text/csv; charset=utf-8';
 const BOM = '\uFEFF';
 
 // Un .csv como los que abre y guarda Excel en español: punto y coma, y coma decimal. Lo
-// lee también leerPlanilla().
+// lee también leerPlanilla(). Las fechas van con la hora de la empresa, como en crearExcel().
 export function crearCsv<F>(
-  columnas: Columna<F, string | number | null>[],
+  zonaHoraria: string,
+  columnas: Columna<F>[],
   filas: F[],
 ) {
+  const texto = (valor: Valor) =>
+    celda(valor instanceof Date ? conHora(valor, zonaHoraria) : valor);
   const lineas = [
-    columnas.map(({ titulo }) => celda(titulo)),
-    ...filas.map((fila) => columnas.map(({ valor }) => celda(valor(fila)))),
+    columnas.map(({ titulo }) => texto(titulo)),
+    ...filas.map((fila) => columnas.map(({ valor }) => texto(valor(fila)))),
   ];
   return Buffer.from(
     BOM + lineas.map((linea) => `${linea.join(';')}\r\n`).join(''),
   );
+}
+
+// "31/12/2026 18:30"
+function conHora(fecha: Date, zonaHoraria: string) {
+  const [dia, hora] = new Date(fecha.getTime() + desfase(zonaHoraria, fecha))
+    .toISOString()
+    .split('T');
+  return `${dia.split('-').reverse().join('/')} ${hora.slice(0, 5)}`;
 }
 
 function celda(valor: string | number | null) {

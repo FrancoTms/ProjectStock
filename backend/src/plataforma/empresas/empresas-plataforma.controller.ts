@@ -74,6 +74,15 @@ export class EmpresasPlataformaController {
     return this.empresas.reactivar(id, sesion.admin.id);
   }
 
+  // Vuelve atrás la baja que pidió el Dueño (HU-01-33).
+  @Delete(':id/baja')
+  revertirBaja(
+    @Param('id', ParseUUIDPipe) id: string,
+    @SesionPlataformaActual() sesion: SesionPlataformaActiva,
+  ) {
+    return this.empresas.revertirBaja(id, sesion.admin.id);
+  }
+
   @Put(':id/plan')
   cambiarPlan(
     @Param('id', ParseUUIDPipe) id: string,

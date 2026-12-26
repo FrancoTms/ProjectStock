@@ -364,6 +364,13 @@ export const PREGUNTAS: Pregunta[] = [
     permisos: ['plan.gestionar'],
   },
   {
+    pregunta: '¿Cómo doy de baja mi empresa?',
+    respuesta:
+      'Lo hace el Dueño desde Empresa → Dar de baja la empresa, con el nombre de la empresa y su contraseña. Antes podés descargar tus productos, el stock y los movimientos en Excel o CSV. Al confirmar, nadie de la empresa puede ingresar. Durante 30 días le podés pedir a StockAI que la revierta.',
+    enlace: { texto: 'Ir a Empresa', ruta: '/empresa' },
+    permisos: ['empresa.editar', 'plan.gestionar'],
+  },
+  {
     pregunta: 'No veo una pantalla o no puedo hacer algo, ¿por qué?',
     respuesta:
       'Lo que ves depende de tu rol y del plan de la empresa. Si te falta un acceso, pedíselo a un administrador de tu empresa.',

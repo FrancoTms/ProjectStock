@@ -349,6 +349,14 @@ El Dueño la transfiere desde Empresa → Transferir titularidad (plan Completo)
 - Es la única forma de cambiar al Dueño: cada empresa tiene siempre exactamente uno, y no se puede desactivar ni cambiarle el rol
 - Un proceso que desactive cuentas o cambie roles tiene que dejar afuera al Dueño y controlarlo con la fila bloqueada, como `UsuariosService.bloquear()`
 
+## Baja de la empresa
+El Dueño la da de baja desde Empresa → Dar de baja la empresa (HU-01-33), con su contraseña y el nombre de la empresa. Vale en los tres planes y también en modo consulta:
+- `POST /empresas/actual/baja` (`backend/src/empresas/baja/`) la pasa a `BAJA` y guarda cuándo en `negocios.baja_en`. No borra nada. Nadie de la empresa puede iniciar sesión (403 `EMPRESA_DE_BAJA`), y quien ya la tenía abierta solo ve el aviso
+- Antes, `GET /empresas/actual/exportacion` descarga los productos con su stock, también los inactivos, y los movimientos de todas las sucursales. En Excel es un archivo con dos hojas, con hasta 20.000 movimientos; en CSV, un .zip con dos archivos, con hasta 100.000. Cuando existan las ventas, las compras y los clientes, sumalos en `ExportacionEmpresaService`
+- StockAI la revierte desde el detalle de la empresa en su panel (`DELETE /plataforma/empresas/:id/baja`) hasta 30 días después (`DIAS_PARA_REVERTIR`, `plazo.ts`). Vuelve como estaba, con las mismas cuentas y el mismo plan. Un cambio a un plan inferior que ya estaba programado se aplica igual en su fecha
+- Pasado ese plazo los datos siguen guardados: falta definir, con asesoramiento legal, cuánto se conservan y cómo se borran
+- Una tarea que mande avisos tiene que saltear las empresas que no están en `ACTIVO`
+
 ## Buscador global
 Está en la barra superior y se abre con Ctrl + K desde cualquier pantalla (HU-01-28). `GET /buscador` (`BuscadorService`) devuelve lo que encontró de cada tipo, hasta 6, y si hay más:
 - La ruta no pide un permiso: el servicio busca solo en lo que el usuario puede ver, y lo demás no viene en la respuesta. Sin ninguno de `PERMISOS_BUSCADOR` (`frontend/src/lib/buscador.ts`), el buscador no se muestra

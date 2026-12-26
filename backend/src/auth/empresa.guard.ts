@@ -18,17 +18,25 @@ export const sinEmpresa = () =>
     message: 'Primero tenés que crear tu empresa',
   });
 
+// La dio de baja el Dueño (HU-01-33).
+export const empresaDeBaja = () =>
+  new ForbiddenException({
+    statusCode: 403,
+    error: 'Forbidden',
+    codigo: 'EMPRESA_DE_BAJA',
+    message:
+      'Tu empresa está dada de baja. Para volver a usarla, comunicate con StockAI.',
+  });
+
 // La empresa suspendida (o dada de baja) no opera: solo quedan las rutas que no
 // piden empresa, como el perfil o cerrar sesión (HU-01-36).
-export const empresaSuspendida = (estado: string) =>
+export const empresaSuspendida = () =>
   new ForbiddenException({
     statusCode: 403,
     error: 'Forbidden',
     codigo: 'EMPRESA_SUSPENDIDA',
     message:
-      estado === 'BAJA'
-        ? 'Tu empresa está dada de baja. Comunicate con StockAI.'
-        : 'Tu empresa está suspendida. Comunicate con StockAI para reactivarla.',
+      'Tu empresa está suspendida. Comunicate con StockAI para reactivarla.',
   });
 
 // Terminó la gracia y no se renovó: se consulta, pero no se opera (HU-01-43).
@@ -61,7 +69,7 @@ export class EmpresaGuard implements CanActivate {
     if (!sesion.usuario.negocioId) throw sinEmpresa();
     const { estadoEmpresa, soloConsulta } = sesion.usuario;
     if (estadoEmpresa && estadoEmpresa !== 'ACTIVO') {
-      throw empresaSuspendida(estadoEmpresa);
+      throw estadoEmpresa === 'BAJA' ? empresaDeBaja() : empresaSuspendida();
     }
     if (
       soloConsulta &&

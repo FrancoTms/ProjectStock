@@ -11,6 +11,7 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { DosPasosService } from './dos-pasos.service.js';
 import { LoginDto } from './dto/login.dto.js';
 import { RegistroDto } from './dto/registro.dto.js';
+import { empresaDeBaja } from './empresa.guard.js';
 import { SesionesService } from './sesiones.service.js';
 import { nuevoEnlace, VerificacionService } from './verificacion.service.js';
 
@@ -85,7 +86,10 @@ export class AuthService {
   }
 
   async login({ email, password, codigo }: LoginDto, userAgent?: string) {
-    const usuario = await this.prisma.usuario.findUnique({ where: { email } });
+    const usuario = await this.prisma.usuario.findUnique({
+      where: { email },
+      include: { negocio: { select: { estado: true } } },
+    });
 
     if (usuario?.bloqueadoHasta && usuario.bloqueadoHasta > new Date()) {
       throw errorDeBloqueo(usuario.bloqueadoHasta);
@@ -105,6 +109,8 @@ export class AuthService {
         'Tu cuenta está desactivada. Contactá al administrador.',
       );
     }
+    // La suspendida sí ingresa, y ve el aviso (HU-01-36). La dada de baja, no (HU-01-33).
+    if (usuario.negocio?.estado === 'BAJA') throw empresaDeBaja();
 
     if (usuario.dosPasosDesde) {
       // Todavía no se borran los intentos fallidos: si no, quien sabe la
