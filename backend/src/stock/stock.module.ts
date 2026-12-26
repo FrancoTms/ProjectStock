@@ -17,6 +17,8 @@ import { RevisionRecuentosService } from './revision-recuentos.service.js';
 import { StockController } from './stock.controller.js';
 import { TransferenciasController } from './transferencias.controller.js';
 import { TransferenciasService } from './transferencias.service.js';
+import { ValorizacionController } from './valorizacion.controller.js';
+import { ValorizacionService } from './valorizacion.service.js';
 
 @Module({
   imports: [PermisosModule, PlanesModule, SucursalesModule],
@@ -25,6 +27,7 @@ import { TransferenciasService } from './transferencias.service.js';
     MermasController,
     TransferenciasController,
     RecuentosController,
+    ValorizacionController,
   ],
   providers: [
     ConsultaStockService,
@@ -38,6 +41,7 @@ import { TransferenciasService } from './transferencias.service.js';
     TransferenciasService,
     RecuentosService,
     RevisionRecuentosService,
+    ValorizacionService,
   ],
 })
 export class StockModule {}
