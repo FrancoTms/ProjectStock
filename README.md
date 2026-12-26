@@ -199,6 +199,14 @@ La mercadería que está en camino a una sucursal y cuándo se espera (HU-02-41)
 - En el frontend, un día sin hora se muestra con `dia()` de `useFormato()`, no con `fecha()`: en Argentina mostraría el día anterior
 - Falta sumar las compras, con MOD-03: una consulta más en `por-llegar.ts`, con lo pedido menos lo recibido de cada una, así en una recepción parcial el resto sigue por llegar. `EnCamino` lleva hoy el `transferenciaId`: ahí va a hacer falta también la compra
 
+## Sugerencia de reposición
+Qué comprar y cuánto (HU-02-38). Se abre desde Stock crítico → Armar lista de reposición (`GET /stock/reposicion`, `ReposicionService`), con la función `REPOSICION` del plan y el permiso `stock.ver`:
+- Son reglas fijas, sin IA. Entra lo que no está en nivel normal, y se sugiere lo que falta para llegar a su `OBJETIVO` (`backend/src/stock/niveles.ts`): el máximo o, si no tiene, el doble del mínimo. Se descuenta lo que está por llegar, con `buscarPorLlegar()`. Es distinto de `A_REPONER`, que solo mira el máximo y no lo que está en camino
+- Lo que no tiene mínimo ni máximo no se puede calcular: se informa cuántos son (`sinLimites`). Lo que ya se cubre con lo que está en camino, también (`cubiertos`)
+- Si a otra sucursal le sobra (tiene más que su propio objetivo), se sugiere traerlo en vez de comprarlo. Solo con la función `TRANSFERENCIAS`, el permiso `stock.transferir` y entre sucursales en las que trabaja el usuario. Lo que sobra se reparte una sola vez. No crea la transferencia
+- La lista no se guarda: los cambios viven en la pantalla, y al exportarla (`POST /stock/reposicion/excel`) viajan en el pedido. Por eso son hasta 300 renglones, los más urgentes: el pedido no puede pasar los 100 KB
+- Falta, con MOD-03: agrupar por proveedor (una opción más en `GRUPOS`, `frontend/src/lib/reposicion.ts`) y convertirla en una orden de compra
+
 ## Recuentos de inventario
 Contar lo que hay en una sucursal para compararlo con el sistema (HU-02-33). Dependen de la función `CONTROL_INVENTARIO` del plan y del permiso `recuentos.hacer`:
 - Al iniciarlo se guarda en `recuento_items` la lista de productos a contar: todos, los de una categoría con sus subcategorías o los que se eligen. Uno creado después no entra solo: se agrega al escanearlo (`agregado`)

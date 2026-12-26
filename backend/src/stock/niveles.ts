@@ -25,6 +25,12 @@ export const A_REPONER = Prisma.sql`
     THEN s.stock_maximo - s.cantidad
   END`;
 
+// Hasta cuánto reponer en una sucursal (HU-02-38): el máximo o, si no tiene, el doble del
+// mínimo. null = no tiene ninguno de los dos. Un mínimo en 0 es como no tenerlo. s: la
+// tabla stock.
+export const OBJETIVO = Prisma.sql`
+  COALESCE(s.stock_maximo, NULLIF(s.stock_minimo, 0) * 2)`;
+
 // Qué tan urgente es reponer en una sucursal (HU-02-37): qué parte del mínimo queda.
 // De menor a mayor deja primero lo que no tiene stock, después lo crítico y lo bajo.
 // null = sin mínimo y con stock. s: la tabla stock.

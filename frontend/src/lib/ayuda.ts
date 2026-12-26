@@ -196,6 +196,13 @@ export const PREGUNTAS: Pregunta[] = [
     permisos: ['stock.ver'],
   },
   {
+    pregunta: '¿Cómo armo la lista de lo que tengo que comprar?',
+    respuesta:
+      'Con los planes Intermedio y Completo, desde Stock crítico → Armar lista de reposición. Te sugerimos cuánto comprar para llegar al máximo de cada producto o, si no tiene, al doble de su mínimo, sin contar lo que está por llegar. Podés cambiar las cantidades, quitar productos, agruparlos y exportar la lista a Excel. Si a otra sucursal le sobra, te sugerimos traerlo de ahí.',
+    enlace: { texto: 'Armar la lista', ruta: '/stock/reposicion' },
+    permisos: ['stock.ver'],
+  },
+  {
     pregunta: '¿Cómo me entero de que un producto llegó al mínimo?',
     respuesta:
       'Definí su mínimo en Inventario. Cuando un movimiento lo deja en esa cantidad o menos, te avisamos en la campana y queda en Inventario → Alertas hasta que se recupere. Si se queda sin stock, te avisamos de nuevo. En las preferencias de avisos podés pedirlo también por correo.',
