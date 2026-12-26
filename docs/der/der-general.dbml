@@ -450,6 +450,7 @@ Table stock {
   cantidad decimal(12,3) [not null, default: 0]
   stock_minimo decimal(12,3) [note: 'null = sin definir']
   stock_maximo decimal(12,3) [note: 'null = sin definir; nunca menor que el mínimo']
+  ubicacion varchar(60) [note: 'Góndola o estante, texto libre (HU-02-43). null = sin cargar']
   indexes {
     (producto_id, sucursal_id) [pk]
   }

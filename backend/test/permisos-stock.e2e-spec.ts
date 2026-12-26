@@ -101,6 +101,7 @@ const RUTAS: Record<string, CodigoPermiso[]> = {
   'GET stock/movimientos/excel': VER_STOCK,
   'POST stock/movimientos/:id/anulacion': AJUSTAR,
   'PUT stock/limites': AJUSTAR,
+  'PUT stock/ubicacion': AJUSTAR,
   'GET stock/carga-inicial': AJUSTAR,
   'POST stock/carga-inicial': AJUSTAR,
   'POST stock/ajustes': AJUSTAR,

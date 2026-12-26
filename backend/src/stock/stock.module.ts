@@ -17,6 +17,7 @@ import { RevisionRecuentosService } from './revision-recuentos.service.js';
 import { StockController } from './stock.controller.js';
 import { TransferenciasController } from './transferencias.controller.js';
 import { TransferenciasService } from './transferencias.service.js';
+import { UbicacionStockService } from './ubicacion-stock.service.js';
 import { ValorizacionController } from './valorizacion.controller.js';
 import { ValorizacionService } from './valorizacion.service.js';
 
@@ -32,6 +33,7 @@ import { ValorizacionService } from './valorizacion.service.js';
   providers: [
     ConsultaStockService,
     LimitesStockService,
+    UbicacionStockService,
     CargaInicialService,
     AjusteStockService,
     AnulacionMovimientosService,

@@ -5,6 +5,7 @@ import { DATOS_MARCA } from '../marcas/marcas.js';
 import { PermisosService } from '../permisos/permisos.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { nivelDe } from '../stock/niveles.js';
+import { claveDeUbicacion } from '../stock/ubicaciones.js';
 import { AccesoSucursalesService } from '../sucursales/acceso-sucursales.service.js';
 import { coincide, enCategoria, POR_PAGINA } from './busqueda.js';
 import type { ListarProductosDto, Orden } from './dto/listar-productos.dto.js';
@@ -14,6 +15,7 @@ const COLUMNAS: Record<Orden, Prisma.Sql> = {
   nombre: Prisma.sql`p.nombre`,
   precio: Prisma.sql`t.desde`,
   stock: Prisma.sql`t.cantidad`,
+  ubicacion: Prisma.sql`t.ubicacion`,
 };
 
 const NIVEL_SUCURSAL = nivelDe(
@@ -114,8 +116,8 @@ export class ListadoProductosService {
       direccion,
     }: ListarProductosDto,
   ) {
-    // Filtrar u ordenar por stock también lo muestra.
-    if (stock || orden === 'stock') {
+    // Filtrar u ordenar por stock también lo muestra. La ubicación es parte de él.
+    if (stock || orden === 'stock' || orden === 'ubicacion') {
       await this.permisos.exigir(usuarioId, ['stock.ver']);
     }
     const sucursales = await this.sucursalesVisibles(usuarioId);
@@ -148,8 +150,14 @@ export class ListadoProductosService {
     if (buscar) {
       filtros.push(Prisma.sql`p.id IN (
         SELECT COALESCE(b.producto_padre_id, b.id) FROM productos b
-        WHERE b.negocio_id = ${negocioId} AND ${coincide(buscar, 'b')})`);
+        WHERE b.negocio_id = ${negocioId} AND ${coincide(buscar, 'b', sucursales)})`);
     }
+    // Con varias sucursales cada una tiene la suya: no hay un orden que valga para todas.
+    // De las variantes, la primera que se encuentra al recorrer.
+    const ubicacion =
+      orden === 'ubicacion' && sucursales.length === 1
+        ? Prisma.sql`MIN(${claveDeUbicacion(Prisma.sql`s.ubicacion`)})`
+        : Prisma.sql`NULL`;
     // Lo que se vende: cada producto simple o las variantes del que las agrupa.
     const desdeProductos = Prisma.sql`
       FROM productos p
@@ -157,7 +165,8 @@ export class ListadoProductosService {
         SELECT COALESCE(v.producto_padre_id, v.id) AS id,
           MIN(v.precio_venta) AS desde,
           MAX(v.precio_venta) AS hasta,
-          SUM(s.cantidad) AS cantidad
+          SUM(s.cantidad) AS cantidad,
+          ${ubicacion} AS ubicacion
         FROM productos v
         LEFT JOIN stock s
           ON s.producto_id = v.id AND s.sucursal_id IN (${Prisma.join(sucursales)})
@@ -165,16 +174,20 @@ export class ListadoProductosService {
         GROUP BY COALESCE(v.producto_padre_id, v.id)
       ) t ON t.id = p.id
       WHERE ${Prisma.join(filtros, ' AND ')}`;
+    // Los que no tienen van al final, en los dos sentidos.
+    const sinUbicacion =
+      orden === 'ubicacion' ? Prisma.sql`t.ubicacion IS NULL,` : Prisma.empty;
     const sentido = direccion === 'desc' ? Prisma.sql`DESC` : Prisma.sql`ASC`;
     return {
       desdeProductos,
       enOrden: Prisma.sql`
-        ORDER BY ${COLUMNAS[orden ?? 'nombre']} ${sentido}, p.nombre, p.id`,
+        ORDER BY ${sinUbicacion} ${COLUMNAS[orden ?? 'nombre']} ${sentido}, p.nombre, p.id`,
       sucursales,
       // Lo que puede cumplir una variante sola.
-      condiciones: [buscar && coincide(buscar, 'b'), enNivel].filter(
-        (c) => !!c,
-      ),
+      condiciones: [
+        buscar && coincide(buscar, 'b', sucursales),
+        enNivel,
+      ].filter((c) => !!c),
     };
   }
 
@@ -208,6 +221,10 @@ export class ListadoProductosService {
           activo: true,
           categoria: { select: DATOS_CATEGORIA },
           marca: { select: DATOS_MARCA },
+          stock: {
+            where: { sucursalId: { in: sucursales } },
+            select: { ubicacion: true },
+          },
           variantes: {
             orderBy: { ordenVariante: 'asc' },
             select: {
@@ -218,7 +235,7 @@ export class ListadoProductosService {
               activo: true,
               stock: {
                 where: { sucursalId: { in: sucursales } },
-                select: { cantidad: true },
+                select: { cantidad: true, ubicacion: true },
               },
             },
           },
@@ -241,6 +258,7 @@ export class ListadoProductosService {
       if (!producto) return [];
       return {
         ...producto,
+        ubicacion: enUna(producto.stock),
         precio: { desde, hasta },
         stock: cantidad,
         variantes: producto.variantes.map(({ stock, ...variante }) => ({
@@ -248,6 +266,7 @@ export class ListadoProductosService {
           stock: stock.length
             ? Prisma.Decimal.sum(...stock.map((s) => s.cantidad))
             : null,
+          ubicacion: enUna(stock),
           // La encontraron los filtros a ella, no al producto entero.
           encontrada: coinciden.has(variante.id) && !coinciden.has(id),
         })),
@@ -255,3 +274,7 @@ export class ListadoProductosService {
     });
   }
 }
+
+// null = sin cargar, o se ven varias sucursales: cada una tiene la suya.
+const enUna = (stock: { ubicacion: string | null }[]) =>
+  stock.length === 1 ? stock[0].ubicacion : null;

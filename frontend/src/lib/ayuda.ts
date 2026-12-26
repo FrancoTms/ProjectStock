@@ -149,7 +149,7 @@ export const PREGUNTAS: Pregunta[] = [
   {
     pregunta: '¿Cómo encuentro un producto?',
     respuesta:
-      'Desde Productos, buscá por nombre, SKU o código de barras. Podés filtrar por categoría, por marca, por estado y por stock, y tocar el título de una columna para ordenar. El stock es el de la sucursal que elegiste arriba.',
+      'Desde Productos, buscá por nombre, SKU, código de barras o ubicación en el depósito. Podés filtrar por categoría, por marca, por estado y por stock, y tocar el título de una columna para ordenar. El stock es el de la sucursal que elegiste arriba.',
     enlace: { texto: 'Ir a Productos', ruta: '/productos' },
     permisos: ['productos.ver'],
   },
@@ -276,6 +276,13 @@ export const PREGUNTAS: Pregunta[] = [
     pregunta: '¿Cómo defino el stock mínimo y máximo?',
     respuesta:
       'Desde Inventario, con el lápiz de cada producto. Para usar los mismos valores en varios, marcalos y tocá "Definir mínimo y máximo". El mínimo marca cuándo reponer y el máximo, hasta cuánto. Son propios de cada sucursal y de cada talle o color.',
+    enlace: { texto: 'Ir a Inventario', ruta: '/stock' },
+    permisos: ['stock.ver', 'stock.ajustar'],
+  },
+  {
+    pregunta: '¿Cómo indico en qué góndola o estante está cada producto?',
+    respuesta:
+      'Desde Inventario o desde el detalle del producto, con el botón "Cambiar ubicación". Escribila como te sirva, por ejemplo "Góndola 3, estante B": es propia de cada sucursal y de cada talle o color. La ves en Productos, en Inventario y en los recuentos, donde también podés buscar por ella y ordenar la lista para recorrer el depósito.',
     enlace: { texto: 'Ir a Inventario', ruta: '/stock' },
     permisos: ['stock.ver', 'stock.ajustar'],
   },

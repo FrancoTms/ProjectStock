@@ -73,7 +73,12 @@ type Cantidades = {
   nivel: Nivel
 }
 
-export type StockDeSucursal = Cantidades & { id: string; nombre: string }
+export type StockDeSucursal = Cantidades & {
+  id: string
+  nombre: string
+  // Góndola o estante (HU-02-43). null = sin cargar.
+  ubicacion: string | null
+}
 
 // Cada variante es uno más: tiene su stock y su mínimo.
 export type ProductoEnStock = Cantidades & {
@@ -83,6 +88,8 @@ export type ProductoEnStock = Cantidades & {
   variante: string | null
   unidadMedida: UnidadMedida
   categoria: CategoriaDeProducto | null
+  // null = sin cargar, o se ven varias sucursales: cada una tiene la suya.
+  ubicacion: string | null
   // Solo si se ven varias sucursales juntas: lo de arriba es el total.
   sucursales: StockDeSucursal[]
 }
@@ -100,12 +107,16 @@ export type Inventario = {
   hayProductos: boolean
 }
 
+// "" = por nombre.
+export type OrdenDeStock = '' | 'ubicacion'
+
 export type FiltrosStock = {
   buscar: string
   // El id. Una principal incluye sus subcategorías.
   categoria: string
   // "" = todos.
   estado: Nivel | ''
+  orden: OrdenDeStock
   pagina: number
 }
 
@@ -113,6 +124,7 @@ export type FiltrosStock = {
 export const leerFiltrosStock = (params: URLSearchParams): FiltrosStock => ({
   ...leerFiltrosComunes(params),
   estado: CODIGOS_NIVEL.find((nivel) => nivel === params.get('estado')) ?? '',
+  orden: params.get('orden') === 'ubicacion' ? 'ubicacion' : '',
 })
 
 export function aDireccionStock({ pagina, ...filtros }: FiltrosCritico & Partial<FiltrosStock>) {
@@ -133,8 +145,8 @@ export const useStock = (filtros: FiltrosStock) =>
     placeholderData: keepPreviousData,
   })
 
-// Los de la dirección, sin el estado.
-export type FiltrosCritico = Omit<FiltrosStock, 'estado'>
+// Los de la dirección, sin el estado ni el orden.
+export type FiltrosCritico = Omit<FiltrosStock, 'estado' | 'orden'>
 
 // Lo que hay que reponer en esas mismas sucursales, primero lo más urgente (HU-02-37).
 // En cada producto vienen solo las sucursales donde falta.
@@ -174,7 +186,7 @@ export type ProductoPorCargar = Pick<
   presentaciones: Presentacion[]
 }
 
-export type FiltrosCarga = Omit<FiltrosStock, 'estado'>
+export type FiltrosCarga = FiltrosCritico
 
 // Los productos de una sucursal, primero los que faltan cargar (HU-02-24).
 export const useCargaInicial = (sucursalId: string, filtros: FiltrosCarga) =>

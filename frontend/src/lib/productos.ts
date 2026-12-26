@@ -157,6 +157,8 @@ export type VarianteListada = {
   precioVenta: string
   activo: boolean
   stock: string | null
+  // En esa sucursal (HU-02-43). null = sin cargar, o se ven varias juntas.
+  ubicacion: string | null
   // La encontraron los filtros a ella, no al producto entero.
   encontrada: boolean
 }
@@ -174,6 +176,8 @@ export type ProductoListado = {
   precio: { desde: string; hasta: string }
   // El de la sucursal elegida, o la suma. null = sin permiso o sin sucursales.
   stock: string | null
+  // Con variantes, la tiene cada una.
+  ubicacion: string | null
   variantes: VarianteListada[]
 }
 
@@ -191,7 +195,7 @@ export type ListaProductos = {
 const OPCIONES = {
   estado: ['activos', 'inactivos', 'todos'],
   stock: ['', 'con', 'sin', 'bajo', 'critico'],
-  orden: ['nombre', 'precio', 'stock'],
+  orden: ['nombre', 'precio', 'stock', 'ubicacion'],
   direccion: ['asc', 'desc'],
 } as const
 
@@ -235,7 +239,7 @@ export function leerFiltros(params: URLSearchParams, verStock: boolean): Filtros
     marca: leerId(params, 'marca'),
     estado: opcion('estado'),
     stock: verStock ? opcion('stock') : '',
-    orden: orden === 'stock' && !verStock ? 'nombre' : orden,
+    orden: (orden === 'stock' || orden === 'ubicacion') && !verStock ? 'nombre' : orden,
     direccion: opcion('direccion'),
   }
 }

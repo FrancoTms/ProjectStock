@@ -7,7 +7,7 @@ import { Escaner } from '@/components/Escaner'
 import { EstadoRecuento } from '@/components/EstadoRecuento'
 import { FilaConteo } from '@/components/FilaConteo'
 import { RevisionRecuento } from '@/components/RevisionRecuento'
-import { Buscador, FiltroLista, Paginas } from '@/components/Listado'
+import { Buscador, FiltroLista, OrdenarPor, Paginas } from '@/components/Listado'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { api } from '@/lib/api'
@@ -32,7 +32,7 @@ const AVISOS: Partial<Record<Estado, string>> = {
   DESCARTADO: 'El recuento se descartó: el stock no cambió.',
 }
 
-const SIN_FILTROS: FiltrosAContar = { buscar: '', avance: '', pagina: 1 }
+const SIN_FILTROS: FiltrosAContar = { buscar: '', avance: '', orden: '', pagina: 1 }
 
 type Cierre = 'finalizacion' | 'cancelacion'
 
@@ -228,16 +228,20 @@ function Detalle({ recuento }: { recuento: RecuentoDetallado }) {
             <Contar
               recuentoId={id}
               onEscaneado={setReciente}
-              onVer={(sku) => setFiltros({ ...SIN_FILTROS, buscar: sku })}
+              onVer={(sku) => cambiar({ avance: '', buscar: sku })}
             />
             <Cerrar
               recuento={recuento}
-              onVerSinContar={() => setFiltros({ ...SIN_FILTROS, avance: 'SIN_CONTAR' })}
+              onVerSinContar={() => cambiar({ buscar: '', avance: 'SIN_CONTAR' })}
             />
           </>
         )}
         <div className="flex flex-wrap items-end gap-3">
-          <Buscador buscar={filtros.buscar} onBuscar={(buscar) => cambiar({ buscar })} />
+          <Buscador
+            buscar={filtros.buscar}
+            onBuscar={(buscar) => cambiar({ buscar })}
+            conUbicacion
+          />
           <FiltroLista
             id="avance"
             titulo="Mostrar"
@@ -249,6 +253,7 @@ function Detalle({ recuento }: { recuento: RecuentoDetallado }) {
             ]}
             onElegir={(avance) => cambiar({ avance: avance as Avance })}
           />
+          <OrdenarPor orden={filtros.orden} onElegir={(orden) => cambiar({ orden })} />
         </div>
         {lista.isPending && <p>Cargando…</p>}
         {lista.isError && (

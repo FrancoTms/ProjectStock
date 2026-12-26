@@ -1,14 +1,15 @@
 import { isAxiosError } from 'axios'
-import { ArrowLeft, Copy, Diff, History, Lock, Pencil, Tag } from 'lucide-react'
+import { ArrowLeft, Copy, Diff, History, Lock, MapPin, Pencil, Tag } from 'lucide-react'
 import { Fragment, type ReactNode, useState } from 'react'
 import { Link, useLocation, useParams } from 'react-router-dom'
 import { AjusteStock } from '@/components/AjusteStock'
-import { CeldasStock } from '@/components/CeldasStock'
+import { CeldasStock, Ubicacion } from '@/components/CeldasStock'
 import { ImagenProducto } from '@/components/ImagenProducto'
 import { Presentaciones } from '@/components/Presentaciones'
 import { QueMovimiento } from '@/components/QueMovimiento'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { UbicacionStock } from '@/components/UbicacionStock'
 import { nombreCompleto } from '@/lib/categorias'
 import {
   type Movimiento,
@@ -204,11 +205,15 @@ function Stock({
 }) {
   const { data: activa } = useSucursalActiva()
   const { puede } = usePermisos()
-  const [ajustando, setAjustando] = useState<string | null>(null)
+  // El formulario abierto y en qué fila.
+  const [editando, setEditando] = useState<{
+    clave: string
+    que: 'ajuste' | 'ubicacion'
+  } | null>(null)
   const [resultado, setResultado] = useState<Resultado | null>(null)
   const { activo, nombre, unidadMedida } = producto
   const variasSucursales = stock.some((s) => s.sucursales.length > 1)
-  // Uno inactivo no se ajusta hasta reactivarlo.
+  // Uno inactivo no se cambia hasta reactivarlo.
   const operables =
     activo && puede('stock.ajustar')
       ? (activa?.disponibles.filter((s) => !s.soloConsulta).map((s) => s.id) ?? [])
@@ -221,29 +226,43 @@ function Stock({
     sangria = '',
   ) => {
     const clave = `${id} ${sucursal.id}`
-    const abierto = ajustando === clave
+    const abierto = editando?.clave === clave ? editando.que : null
     const deQue = conVariante({ nombre, variante })
+    const enCual = variasSucursales ? ` en ${sucursal.nombre}` : ''
     return (
       <Fragment key={clave}>
         <tr className="border-t align-top">
-          <td className={`py-3 pr-4 wrap-anywhere ${sangria}`}>{titulo}</td>
+          <td className={`py-3 pr-4 wrap-anywhere ${sangria}`}>
+            {titulo}
+            <Ubicacion ubicacion={sucursal.ubicacion} />
+          </td>
           <CeldasStock stock={sucursal} unidad={unidadMedida} alto="py-3" />
           {operables.length > 0 && (
             <td className="py-3 text-right">
               {operables.includes(sucursal.id) && (
-                <Button
-                  size="icon-xs"
-                  variant="ghost"
-                  title="Ajustar stock"
-                  aria-label={`Ajustar stock de ${deQue} en ${sucursal.nombre}`}
-                  aria-expanded={abierto}
-                  onClick={() => {
-                    setResultado(null)
-                    setAjustando(abierto ? null : clave)
-                  }}
-                >
-                  <Diff aria-hidden />
-                </Button>
+                <div className="flex flex-col items-end gap-1 sm:flex-row sm:justify-end">
+                  {(
+                    [
+                      { que: 'ajuste', titulo: 'Ajustar stock', Icono: Diff },
+                      { que: 'ubicacion', titulo: 'Cambiar ubicación', Icono: MapPin },
+                    ] as const
+                  ).map(({ que, titulo, Icono }) => (
+                    <Button
+                      key={que}
+                      size="icon-xs"
+                      variant="ghost"
+                      title={titulo}
+                      aria-label={`${titulo} de ${deQue} en ${sucursal.nombre}`}
+                      aria-expanded={abierto === que}
+                      onClick={() => {
+                        setResultado(null)
+                        setEditando(abierto === que ? null : { clave, que })
+                      }}
+                    >
+                      <Icono aria-hidden />
+                    </Button>
+                  ))}
+                </div>
               )}
             </td>
           )}
@@ -251,19 +270,35 @@ function Stock({
         {abierto && (
           <tr className="bg-muted/40">
             <td colSpan={TODO_EL_ANCHO} className="p-3">
-              <AjusteStock
-                producto={{ id, nombre, variante, unidadMedida }}
-                sucursal={sucursal}
-                cantidad={sucursal.cantidad}
-                onGuardado={({ stock: queda, enNegativo }) => {
-                  setAjustando(null)
-                  setResultado({
-                    texto: `Ajustamos el stock de ${deQue}${variasSucursales ? ` en ${sucursal.nombre}` : ''}: ahora hay ${formatearCantidad(queda, unidadMedida)}.${enNegativo ? ' Quedó en negativo: revisalo cuando puedas.' : ''}`,
-                    advertencia: enNegativo,
-                  })
-                }}
-                onCancelar={() => setAjustando(null)}
-              />
+              {abierto === 'ajuste' ? (
+                <AjusteStock
+                  producto={{ id, nombre, variante, unidadMedida }}
+                  sucursal={sucursal}
+                  cantidad={sucursal.cantidad}
+                  onGuardado={({ stock: queda, enNegativo }) => {
+                    setEditando(null)
+                    setResultado({
+                      texto: `Ajustamos el stock de ${deQue}${enCual}: ahora hay ${formatearCantidad(queda, unidadMedida)}.${enNegativo ? ' Quedó en negativo: revisalo cuando puedas.' : ''}`,
+                      advertencia: enNegativo,
+                    })
+                  }}
+                  onCancelar={() => setEditando(null)}
+                />
+              ) : (
+                <UbicacionStock
+                  productoId={id}
+                  sucursalId={sucursal.id}
+                  actual={sucursal.ubicacion}
+                  onGuardado={() => {
+                    setEditando(null)
+                    setResultado({
+                      texto: `Guardamos la ubicación de ${deQue}${enCual}.`,
+                      advertencia: false,
+                    })
+                  }}
+                  onCancelar={() => setEditando(null)}
+                />
+              )}
             </td>
           </tr>
         )}

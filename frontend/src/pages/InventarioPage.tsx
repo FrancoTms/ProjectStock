@@ -4,6 +4,7 @@ import {
   ChevronRight,
   ClipboardList,
   Diff,
+  MapPin,
   Pencil,
   Plus,
   ScanBarcode,
@@ -12,13 +13,14 @@ import {
 import { Fragment, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { AjusteStock } from '@/components/AjusteStock'
-import { CeldasStock } from '@/components/CeldasStock'
+import { CeldasStock, Ubicacion } from '@/components/CeldasStock'
 import { ConPermiso } from '@/components/ConPermiso'
 import { LimitesStock, type ProductoElegido } from '@/components/LimitesStock'
-import { Buscador, FiltroCategoria, Paginas, Vacio } from '@/components/Listado'
+import { Buscador, FiltroCategoria, OrdenarPor, Paginas, Vacio } from '@/components/Listado'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Label } from '@/components/ui/label'
+import { UbicacionStock } from '@/components/UbicacionStock'
 import { nombreCompleto } from '@/lib/categorias'
 import { ESTILO_SELECT } from '@/lib/estilos'
 import { mensajeDeError, usePermisos } from '@/lib/permisos'
@@ -36,17 +38,17 @@ import {
 } from '@/lib/stock'
 import { useSucursalActiva } from '@/lib/sucursales'
 
-const SIN_FILTROS: FiltrosStock = { buscar: '', categoria: '', estado: '', pagina: 1 }
+const SIN_FILTROS = { buscar: '', categoria: '', estado: '', pagina: 1 } as const
 
 // Las de la tabla cuando se ven todas: el formulario ocupa el ancho completo.
 const COLUMNAS = 9
 
 type Sucursal = { id: string; nombre: string }
-type Actuales = Pick<ProductoEnStock, 'cantidad' | 'minimo' | 'maximo'>
+type Actuales = Pick<ProductoEnStock, 'cantidad' | 'minimo' | 'maximo' | 'ubicacion'>
 // advertencia: se guardó, pero hay algo para revisar.
 type Aviso = { texto: string; advertencia?: boolean }
 
-// Para ajustar el stock de un producto en una sucursal, o su mínimo y su máximo.
+// Para ajustar el stock de un producto en una sucursal, su mínimo y su máximo o dónde está.
 type Edicion = {
   // La que se ve, si es una sola. null = se ven varias: cada una va en su fila.
   sucursalActiva: Sucursal | null
@@ -57,26 +59,44 @@ type Edicion = {
   onGuardado: (aviso: Aviso) => void
 }
 
+const simple = (texto: string) =>
+  texto
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '')
+    .toLowerCase()
+
+// Si alguna de las palabras que se buscaron está en la ubicación.
+const mencionaUbicacion = (buscar: string, ubicacion: string | null) =>
+  !!ubicacion &&
+  simple(buscar)
+    .split(/\s+/)
+    .some((palabra) => palabra && simple(ubicacion).includes(palabra))
+
 function Fila({
   producto,
   estado,
+  buscar,
   edicion: { sucursalActiva, operables, elegido, onElegir, onGuardado },
 }: {
   producto: ProductoEnStock
   estado: FiltrosStock['estado']
+  buscar: string
   edicion: Edicion
 }) {
   const { sucursales, unidadMedida } = producto
   // null = no la tocó: se abre sola si lo que se filtró está en una sucursal y no
-  // en el total.
+  // en el total, o si se buscó por su ubicación.
   const [elegida, setElegida] = useState<boolean | null>(null)
-  const abierta = elegida ?? (estado !== '' && producto.nivel !== estado)
+  const abierta =
+    elegida ??
+    ((estado !== '' && producto.nivel !== estado) ||
+      sucursales.some((s) => mencionaUbicacion(buscar, s.ubicacion)))
   const paraReponer = sucursales.filter((s) => s.nivel !== 'normal').length
   const Flecha = abierta ? ChevronDown : ChevronRight
   // El formulario abierto y en qué sucursal.
   const [editando, setEditando] = useState<{
     sucursalId: string
-    que: 'ajuste' | 'limites'
+    que: 'ajuste' | 'limites' | 'ubicacion'
   } | null>(null)
   const puedeEditar = operables.length > 0
   // Si se ve una sola sucursal, no hace falta aclarar cuál es.
@@ -92,6 +112,7 @@ function Fila({
               [
                 { que: 'ajuste', titulo: 'Ajustar stock', Icono: Diff },
                 { que: 'limites', titulo: 'Definir mínimo y máximo', Icono: Pencil },
+                { que: 'ubicacion', titulo: 'Cambiar ubicación', Icono: MapPin },
               ] as const
             ).map(({ que, titulo, Icono }) => {
               const abierto = editando?.sucursalId === sucursal.id && editando.que === que
@@ -129,6 +150,17 @@ function Fila({
                   texto: `Ajustamos el stock de ${conLugar(sucursal)}: ahora hay ${formatearCantidad(stock, unidadMedida)}.${enNegativo ? ' Quedó en negativo: revisalo cuando puedas.' : ''}`,
                   advertencia: enNegativo,
                 })
+              }}
+              onCancelar={() => setEditando(null)}
+            />
+          ) : editando.que === 'ubicacion' ? (
+            <UbicacionStock
+              productoId={producto.id}
+              sucursalId={sucursal.id}
+              actual={actuales.ubicacion}
+              onGuardado={() => {
+                setEditando(null)
+                onGuardado({ texto: `Guardamos la ubicación de ${conLugar(sucursal)}.` })
               }}
               onCancelar={() => setEditando(null)}
             />
@@ -177,6 +209,7 @@ function Fila({
               {nombreCompleto(producto.categoria)}
             </span>
           )}
+          <Ubicacion ubicacion={producto.ubicacion} />
           {sucursales.length > 0 && (
             <button
               type="button"
@@ -213,7 +246,10 @@ function Fila({
           <Fragment key={sucursal.id}>
             <tr className="bg-muted/40 align-top">
               {puedeEditar && <td />}
-              <td className="py-2 pr-4 pl-5 wrap-anywhere">{sucursal.nombre}</td>
+              <td className="py-2 pr-4 pl-5 wrap-anywhere">
+                {sucursal.nombre}
+                <Ubicacion ubicacion={sucursal.ubicacion} />
+              </td>
               <td className="hidden md:table-cell" />
               <td className="hidden lg:table-cell" />
               <CeldasStock stock={sucursal} unidad={unidadMedida} alto="py-2" />
@@ -244,8 +280,8 @@ function BotonAlertas() {
   )
 }
 
-// Consulta de stock por sucursal (HU-02-23), con su mínimo y su máximo (HU-02-35)
-// y los ajustes (HU-02-25).
+// Consulta de stock por sucursal (HU-02-23), con su mínimo y su máximo (HU-02-35), los
+// ajustes (HU-02-25) y la ubicación en el depósito (HU-02-43).
 export function InventarioPage() {
   const [params, setParams] = useSearchParams()
   const filtros = leerFiltrosStock(params)
@@ -354,7 +390,11 @@ export function InventarioPage() {
         <Card>
           <CardContent className="grid gap-4">
             <div className="flex flex-wrap items-end gap-3">
-              <Buscador buscar={filtros.buscar} onBuscar={(buscar) => cambiar({ buscar })} />
+              <Buscador
+                buscar={filtros.buscar}
+                onBuscar={(buscar) => cambiar({ buscar })}
+                conUbicacion
+              />
               <FiltroCategoria
                 categoria={filtros.categoria}
                 onElegir={(categoria) => cambiar({ categoria })}
@@ -375,6 +415,10 @@ export function InventarioPage() {
                   ))}
                 </select>
               </div>
+              {/* Con varias, cada sucursal tiene la suya. */}
+              {!verTodas && (
+                <OrdenarPor orden={filtros.orden} onElegir={(orden) => cambiar({ orden })} />
+              )}
             </div>
             {aviso && (
               <p
@@ -481,6 +525,7 @@ export function InventarioPage() {
                         key={`${producto.id} ${filtros.estado}`}
                         producto={producto}
                         estado={filtros.estado}
+                        buscar={filtros.buscar}
                         edicion={{
                           sucursalActiva: activa?.sucursal ?? null,
                           operables,

@@ -15,7 +15,13 @@ type Lista = {
     id: string;
     nombre: string;
     stock: string | null;
-    variantes: { variante: string; stock: string; encontrada: boolean }[];
+    ubicacion: string | null;
+    variantes: {
+      variante: string;
+      stock: string;
+      ubicacion: string | null;
+      encontrada: boolean;
+    }[];
   }[];
   total: number;
   pagina: number;
@@ -191,6 +197,7 @@ describe('Listado de productos (e2e)', () => {
         marca: null,
         precio: { desde: '2500.5', hasta: '2500.5' },
         stock: '12',
+        ubicacion: null,
         variantes: [],
       },
     ]);
@@ -380,6 +387,65 @@ describe('Listado de productos (e2e)', () => {
     expect(await stock(encargado)).toBe(5);
   });
 
+  it('muestra la ubicación, busca y ordena por ella en la sucursal elegida (HU-02-43)', async () => {
+    const ubicar = (
+      productoId: string,
+      ubicacion: string,
+      sucursalId = central,
+    ) =>
+      prisma.stock.update({
+        where: { productoId_sucursalId: { productoId, sucursalId } },
+        data: { ubicacion },
+      });
+    const { id: yerba } = await crear('Yerba');
+    await crear('Azúcar');
+    const { id: cafe } = await crear('Café');
+    const remera = await crear('Remera', REMERA);
+    await ubicar(yerba, 'Estante 10');
+    await ubicar(cafe, 'Estante 9');
+    await ubicar(remera.variantes[0].id, 'Perchero');
+    await ubicar(remera.variantes[1].id, 'Estante 1');
+
+    expect(await nombres({ orden: 'ubicacion' })).toEqual([
+      'Remera',
+      'Café',
+      'Yerba',
+      'Azúcar',
+    ]);
+    expect(await nombres({ orden: 'ubicacion', direccion: 'desc' })).toEqual([
+      'Yerba',
+      'Café',
+      'Remera',
+      'Azúcar',
+    ]);
+    const { productos } = await listar({ buscar: 'perchero' });
+    expect(productos).toMatchObject([
+      {
+        nombre: 'Remera',
+        ubicacion: null,
+        variantes: [
+          { ubicacion: 'Perchero', encontrada: true },
+          { ubicacion: 'Estante 1', encontrada: false },
+        ],
+      },
+    ]);
+    expect((await listar({ buscar: 'yerba' })).productos[0].ubicacion).toBe(
+      'Estante 10',
+    );
+
+    const norte = await crearSucursal('Norte');
+    await elegirSucursal(norte);
+    expect(await nombres({ buscar: 'estante' })).toEqual([]);
+    // Con todas, cada una tiene la suya: van por nombre.
+    await elegirSucursal(null);
+    expect(await nombres({ orden: 'ubicacion' })).toEqual([
+      'Azúcar',
+      'Café',
+      'Remera',
+      'Yerba',
+    ]);
+  });
+
   describe('permisos', () => {
     it('sin permiso para ver el stock, no se muestra ni se deduce', async () => {
       const empleado = await conRol('EMPLEADO');
@@ -388,7 +454,16 @@ describe('Listado de productos (e2e)', () => {
       const { productos } = await listar({}, empleado);
       expect(productos[0].stock).toBeNull();
       expect(productos[0].variantes[0].stock).toBeNull();
-      for (const filtros of [{ stock: 'sin' }, { orden: 'stock' }]) {
+      await prisma.stock.updateMany({
+        where: { negocioId },
+        data: { ubicacion: 'Perchero' },
+      });
+      expect(await nombres({ buscar: 'perchero' }, empleado)).toEqual([]);
+      for (const filtros of [
+        { stock: 'sin' },
+        { orden: 'stock' },
+        { orden: 'ubicacion' },
+      ]) {
         const res = await pedir(filtros, empleado).expect(403);
         expect(res.body.permiso).toBe('stock.ver');
       }
