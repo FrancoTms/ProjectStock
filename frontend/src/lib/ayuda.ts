@@ -217,6 +217,13 @@ export const PREGUNTAS: Pregunta[] = [
     permisos: ['stock.reportes'],
   },
   {
+    pregunta: '¿Cómo sé cuánto dinero tengo en mercadería?',
+    respuesta:
+      'Con los planes Intermedio y Completo, desde Reportes de inventario. Ves cuánto vale tu stock a costo y a precio de venta, y la ganancia potencial, por categoría, marca y sucursal. Lo podés descargar en Excel. Los productos sin costo cargado y los que tienen stock negativo no suman: aparecen aparte, para que los corrijas.',
+    enlace: { texto: 'Ir a Reportes de inventario', ruta: '/stock/reportes' },
+    permisos: ['stock.reportes', 'costos.ver'],
+  },
+  {
     pregunta: '¿Cómo sé por qué un producto tiene esa cantidad?',
     respuesta:
       'Desde Movimientos ves todas las entradas y salidas: cuándo fue, qué producto, cuánto se movió, cuánto quedó, el motivo y quién lo hizo. Podés filtrar por producto, sucursal, tipo, usuario y fechas, y descargar el resultado en Excel. No se pueden editar ni eliminar, pero podés anular un ajuste o una merma cargados por error.',

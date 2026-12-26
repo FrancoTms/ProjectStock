@@ -53,6 +53,7 @@ import { SucursalesPage } from '@/pages/SucursalesPage'
 import { TransferenciaPage } from '@/pages/TransferenciaPage'
 import { TransferenciasPage } from '@/pages/TransferenciasPage'
 import { UsuariosPage } from '@/pages/UsuariosPage'
+import { ValorizacionPage } from '@/pages/ValorizacionPage'
 import { VerificarCorreoPage } from '@/pages/VerificarCorreoPage'
 
 // Pantallas del menú ya programadas; las demás muestran "Próximamente".
@@ -67,6 +68,7 @@ const PANTALLAS: Record<string, ReactNode> = {
   '/stock/transferencias': <TransferenciasPage />,
   '/stock/recuentos': <RecuentosPage />,
   '/stock/mermas': <MermasPage />,
+  '/stock/reportes': <ValorizacionPage />,
   '/usuarios': <UsuariosPage />,
   '/empresa': <EmpresaPage />,
   '/sucursales': <SucursalesPage />,
