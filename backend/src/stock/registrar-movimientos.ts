@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { ConflictException, NotFoundException } from '@nestjs/common';
 import { autorDe } from '../auditoria/registrar-actividad.js';
 import {
@@ -9,6 +10,7 @@ import { textoCantidad } from '../productos/unidades.js';
 import { conVariante } from '../productos/variantes.js';
 import { revisarAlertas } from './alertas.js';
 import type { DetalleBulto } from './bultos.js';
+import { abrirLotes, type CantidadDeLote } from './lotes.js';
 
 type NuevosMovimientos = {
   tipo: TipoMovimiento;
@@ -25,6 +27,9 @@ type NuevosMovimientos = {
   anulaId?: string;
   // true = no puede salir más de lo que hay, aunque la empresa permita el stock negativo.
   exigirDisponible?: boolean;
+  // true = lo que entra sin decir de qué lote es queda sin lote (HU-02-39). Solo donde no
+  // se puede preguntar: si no, un producto con control de vencimiento lo exige.
+  permitirSinLote?: boolean;
   // + entra, - sale. costoUnitario: el de ese momento, solo en las mermas. tipo y motivo:
   // si son distintos de los de la operación.
   movimientos: {
@@ -35,6 +40,11 @@ type NuevosMovimientos = {
     detalleBulto?: DetalleBulto;
     tipo?: TipoMovimiento;
     motivo?: MotivoMovimiento;
+    // De qué lotes es (HU-02-39), en los productos con control de vencimiento; en los demás
+    // no se usa. Al entrar tienen que sumar la cantidad. Al salir son los que se prefieren.
+    lotes?: CantidadDeLote[] | null;
+    // Al salir, todo de ese lote. Sin ninguno de los dos, sale primero lo que vence antes.
+    loteId?: string | null;
   }[];
 };
 
@@ -113,6 +123,7 @@ async function exigirAlcance(
 // stock también. No controla permisos ni unidades de medida.
 // Aplica la regla de stock negativo: si no alcanza, rechaza la operación o, si la
 // empresa lo permite, devuelve los productos que quedaron en negativo para avisarlo.
+// En los productos con control de vencimiento, reparte cada uno entre sus lotes (HU-02-39).
 // También abre y resuelve las alertas de stock mínimo (HU-02-36).
 export async function registrarMovimientos(
   tx: Prisma.TransactionClient,
@@ -127,6 +138,7 @@ export async function registrarMovimientos(
     recuentoId,
     anulaId,
     exigirDisponible = false,
+    permitirSinLote = false,
     movimientos,
   }: NuevosMovimientos,
 ): Promise<{ enNegativo: string[] }> {
@@ -151,6 +163,7 @@ export async function registrarMovimientos(
     const stockResultante = stock.get(productoId)!.plus(cantidad);
     stock.set(productoId, stockResultante);
     return {
+      id: randomUUID(),
       negocioId,
       productoId,
       sucursalId,
@@ -183,7 +196,16 @@ export async function registrarMovimientos(
       exigirDisponible,
     );
   }
+  const libro = await abrirLotes(tx, negocioId, sucursalId, habia);
+  const porLote = movimientos.flatMap(
+    ({ productoId, cantidad, lotes, loteId }, i) =>
+      libro
+        .mover(productoId, cantidad, { lotes, loteId, permitirSinLote })
+        .map((lote) => ({ ...lote, movimientoId: filas[i].id, negocioId })),
+  );
   await tx.movimientoStock.createMany({ data: filas });
+  await libro.guardar();
+  if (porLote.length) await tx.movimientoLote.createMany({ data: porLote });
 
   const cantidades = [...stock].map(
     ([productoId, cantidad]) => Prisma.sql`WHEN ${productoId} THEN ${cantidad}`,

@@ -35,8 +35,10 @@ import { ConsultarStockDto } from './dto/consultar-stock.dto.js';
 import { DefinirLimitesDto } from './dto/definir-limites.dto.js';
 import { DefinirUbicacionDto } from './dto/definir-ubicacion.dto.js';
 import { FiltrosHistorialDto } from './dto/filtros-historial.dto.js';
+import { IdentificarLotesDto, VerLotesDto } from './dto/lotes.dto.js';
 import { HistorialStockService } from './historial-stock.service.js';
 import { LimitesStockService } from './limites-stock.service.js';
+import { LotesService } from './lotes.service.js';
 import { PorLlegarService } from './por-llegar.service.js';
 import { UbicacionStockService } from './ubicacion-stock.service.js';
 
@@ -53,6 +55,7 @@ export class StockController {
     private readonly alertas: AlertasStockService,
     private readonly anulaciones: AnulacionMovimientosService,
     private readonly enCamino: PorLlegarService,
+    private readonly lotes: LotesService,
   ) {}
 
   // El de la sucursal elegida en la barra superior o, con "todas", el total y el
@@ -95,6 +98,29 @@ export class StockController {
     @Query() filtros: FiltrosDeListadoDto,
   ) {
     return this.enCamino.listar(negocioId, sesion.usuario.id, filtros);
+  }
+
+  // Los lotes que hay de un producto en una sucursal, primero lo que vence antes
+  // (HU-02-39).
+  @Get('lotes')
+  verLotes(
+    @EmpresaActual() negocioId: string,
+    @SesionActual() sesion: SesionActiva,
+    @Query() dto: VerLotesDto,
+  ) {
+    return this.lotes.ver(negocioId, sesion.usuario.id, dto);
+  }
+
+  // De qué lotes es lo que está sin lote. Devuelve cuánto queda así.
+  @RequierePermiso('stock.ajustar')
+  @HttpCode(200)
+  @Post('lotes')
+  identificarLotes(
+    @EmpresaActual() negocioId: string,
+    @SesionActual() sesion: SesionActiva,
+    @Body() dto: IdentificarLotesDto,
+  ) {
+    return this.lotes.identificar(negocioId, sesion.usuario.id, dto);
   }
 
   // Todas las entradas y salidas en esas mismas sucursales, primero las últimas

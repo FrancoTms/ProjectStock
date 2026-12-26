@@ -56,6 +56,7 @@ const DATOS_EDITABLES = {
   imagen: true,
   activo: true,
   conVariantes: true,
+  controlaVencimiento: true,
   actualizadoEn: true,
   categoria: { select: DATOS_CATEGORIA },
   marca: { select: DATOS_MARCA },
@@ -158,6 +159,7 @@ export class EdicionProductosService {
       variantes: pedidas,
       actualizadoEn,
       aunqueBajoCosto,
+      aunquePierdaLotes,
       marca: nombreMarca,
       ...datos
     }: EditarProductoDto,
@@ -190,6 +192,16 @@ export class EdicionProductosService {
           negocioId,
           propios,
           datos.unidadMedida,
+        );
+      }
+      const { controlaVencimiento = antes.controlaVencimiento } = datos;
+      if (controlaVencimiento !== antes.controlaVencimiento) {
+        await this.cambiarControl(
+          tx,
+          negocioId,
+          propios,
+          controlaVencimiento,
+          aunquePierdaLotes,
         );
       }
       const categoria = datos.categoriaId
@@ -378,6 +390,7 @@ export class EdicionProductosService {
       nombre: p.nombre,
       descripcion: p.descripcion,
       unidadMedida: p.unidadMedida,
+      controlaVencimiento: p.controlaVencimiento,
       precioVenta: Number(p.precioVenta),
       alicuotaIva: aNumero(p.alicuotaIva),
     };
@@ -507,6 +520,47 @@ export class EdicionProductosService {
     }
   }
 
+  // Empezar o dejar de llevar el stock por lote (HU-02-39). Al empezar, lo que hay queda sin
+  // lote. Al dejar, los lotes quedan en 0 y el stock sigue igual. Bloquea el stock primero,
+  // como los movimientos.
+  private async cambiarControl(
+    tx: Prisma.TransactionClient,
+    negocioId: string,
+    productoIds: string[],
+    controla: boolean,
+    aunquePierdaLotes = false,
+  ) {
+    if (
+      controla &&
+      !(await this.control.incluyeFuncion(negocioId, 'CONTROL_INVENTARIO', tx))
+    ) {
+      await this.control.exigirFuncion(negocioId, 'CONTROL_INVENTARIO');
+    }
+    const ids = Prisma.join(productoIds);
+    await tx.$queryRaw(Prisma.sql`
+      SELECT producto_id FROM stock
+      WHERE negocio_id = ${negocioId} AND producto_id IN (${ids})
+      ORDER BY producto_id, sucursal_id
+      FOR UPDATE`);
+    if (controla) return;
+    // También bloquea: lee lo último guardado.
+    const lotes = await tx.$queryRaw<unknown[]>(Prisma.sql`
+      SELECT id FROM lotes
+      WHERE negocio_id = ${negocioId} AND producto_id IN (${ids}) AND cantidad > 0
+      FOR UPDATE`);
+    if (!lotes.length) return;
+    if (!aunquePierdaLotes) {
+      throw conflicto(
+        'PRODUCTO_CON_LOTES',
+        `El producto tiene ${lotes.length === 1 ? '1 lote' : `${lotes.length} lotes`} con stock: si dejás de controlar el vencimiento, se pierde qué cantidad vence en cada fecha`,
+      );
+    }
+    await tx.lote.updateMany({
+      where: { productoId: { in: productoIds } },
+      data: { cantidad: 0 },
+    });
+  }
+
   private async guardarSkus(
     tx: Prisma.TransactionClient,
     lista: { id: string; antes: string; sku: string }[],
@@ -564,9 +618,15 @@ export class EdicionProductosService {
       precioCosto,
       alicuotaIva,
       precioVenta,
+      controlaVencimiento,
     }: Pick<
       EditarProductoDto,
-      'nombre' | 'unidadMedida' | 'precioCosto' | 'alicuotaIva' | 'precioVenta'
+      | 'nombre'
+      | 'unidadMedida'
+      | 'precioCosto'
+      | 'alicuotaIva'
+      | 'precioVenta'
+      | 'controlaVencimiento'
     >,
     variantes: { id: string; precioVenta: number; precioPropio: boolean }[],
   ) {
@@ -577,6 +637,7 @@ export class EdicionProductosService {
         unidadMedida,
         precioCosto,
         alicuotaIva,
+        controlaVencimiento,
         precioVenta,
         precioPropio: false,
       },

@@ -8,6 +8,7 @@ const DATOS = {
   nombre: true,
   variante: true,
   unidadMedida: true,
+  controlaVencimiento: true,
   activo: true,
   conVariantes: true,
   productoPadreId: true,

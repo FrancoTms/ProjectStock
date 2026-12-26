@@ -12,6 +12,7 @@ import {
 } from 'class-validator';
 import { FiltrosDeListadoDto } from '../../productos/dto/filtros-de-listado.dto.js';
 import { BultoDto, BultoOpcional } from './bulto.dto.js';
+import { LoteDto, LotesOpcionales } from './lotes.dto.js';
 
 export class ListarCargaInicialDto extends FiltrosDeListadoDto {
   @IsUUID(undefined, { message: 'Elegí una sucursal' })
@@ -34,6 +35,10 @@ class CantidadInicialDto {
 
   @BultoOpcional()
   bulto?: BultoDto | null;
+
+  // Con control de vencimiento (HU-02-39).
+  @LotesOpcionales()
+  lotes?: LoteDto[] | null;
 }
 
 export class CargarStockInicialDto {

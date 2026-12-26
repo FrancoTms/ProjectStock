@@ -110,6 +110,8 @@ export class RevisionRecuentosService {
             usuarioId: actorId,
             motivo: 'DIFERENCIA_DE_RECUENTO',
             recuentoId: id,
+            // Se cuenta el producto, no cada lote (HU-02-39): lo que sobra queda sin lote.
+            permitirSinLote: true,
             movimientos,
           });
           enNegativo.push(...resultado.enNegativo);

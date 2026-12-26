@@ -70,7 +70,7 @@ export class MermasService {
       });
       if (productos.length !== ids.length) throw productoNoDisponible();
       const porId = new Map(productos.map((p) => [p.id, p]));
-      const lineas = pedidos.map(({ productoId, cantidad }) => {
+      const lineas = pedidos.map(({ productoId, cantidad, loteId }) => {
         const producto = porId.get(productoId)!;
         const nombre = conVariante(producto);
         const error = errorDeCantidad(producto.unidadMedida, cantidad);
@@ -81,6 +81,7 @@ export class MermasService {
           nombre,
           cantidad: new Prisma.Decimal(cantidad).negated(),
           costoUnitario: producto.precioCosto,
+          loteId,
           habia,
           queda: habia.minus(cantidad),
         };
@@ -94,11 +95,14 @@ export class MermasService {
         observacion,
         // No se puede perder lo que no hay, aunque la empresa venda en negativo.
         exigirDisponible: true,
-        movimientos: lineas.map(({ productoId, cantidad, costoUnitario }) => ({
-          productoId,
-          cantidad,
-          costoUnitario,
-        })),
+        movimientos: lineas.map(
+          ({ productoId, cantidad, costoUnitario, loteId }) => ({
+            productoId,
+            cantidad,
+            costoUnitario,
+            loteId,
+          }),
+        ),
       });
       const una = lineas.length === 1 ? lineas[0] : null;
       await registrarActividad(tx, negocioId, {

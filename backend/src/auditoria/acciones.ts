@@ -126,6 +126,10 @@ export const ACCIONES = {
     nombre: 'Cargó el stock inicial',
   },
   'stock.ajustar': { modulo: 'STOCK', nombre: 'Ajustó el stock' },
+  'stock.identificar_lotes': {
+    modulo: 'STOCK',
+    nombre: 'Indicó de qué lotes es el stock de un producto',
+  },
   'stock.registrar_merma': { modulo: 'STOCK', nombre: 'Registró una merma' },
   'stock.anular_movimiento': {
     modulo: 'STOCK',
@@ -192,6 +196,7 @@ export const CAMPOS = {
   codigoBarras: 'Códigos de barras',
   presentaciones: 'Presentaciones',
   unidadMedida: 'Unidad de medida',
+  controlaVencimiento: 'Controla el vencimiento',
   categoria: 'Categoría',
   categoriaPadre: 'Categoría principal',
   productosMovidos: 'Productos que cambiaron de categoría',
@@ -205,6 +210,7 @@ export const CAMPOS = {
   variantes: 'Variantes',
   movimientoAnulado: 'Movimiento anulado',
   stock: 'Stock',
+  lotes: 'Lotes',
   stockMinimo: 'Stock mínimo',
   stockMaximo: 'Stock máximo',
   ubicacion: 'Ubicación',

@@ -12,6 +12,7 @@ import { AccesoSucursalesService } from '../sucursales/acceso-sucursales.service
 import { esManual } from './anulaciones.js';
 import { STOCK_MAXIMO } from './dto/ajustar-stock.dto.js';
 import { MOTIVOS, TIPOS } from './historial-stock.service.js';
+import { aLotes, LOTES_DE_MOVIMIENTO } from './lotes.js';
 import {
   bloquearStock,
   registrarMovimientos,
@@ -39,6 +40,7 @@ export class AnulacionMovimientosService {
         sucursalId: true,
         recuentoId: true,
         transferenciaId: true,
+        lotes: LOTES_DE_MOVIMIENTO,
       },
     });
     if (!movimiento) throw new NotFoundException('No encontrado');
@@ -92,7 +94,18 @@ export class AnulacionMovimientosService {
         usuarioId: actorId,
         observacion: motivo,
         anulaId: id,
-        movimientos: [{ productoId, cantidad }],
+        // Vuelve a los mismos lotes. Si de uno ya salió, se sigue con los que vencen antes.
+        permitirSinLote: true,
+        movimientos: [
+          {
+            productoId,
+            cantidad,
+            lotes: aLotes(movimiento.lotes).map((lote) => ({
+              ...lote,
+              cantidad: lote.cantidad.abs(),
+            })),
+          },
+        ],
       });
       const signo = movimiento.cantidad.gt(0) ? '+' : '';
       const que = [

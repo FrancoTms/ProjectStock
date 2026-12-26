@@ -19,6 +19,7 @@ import type { MotivoMovimiento } from '../../generated/prisma/client.js';
 import { BuscarCodigoDto } from '../../productos/dto/buscar-codigo.dto.js';
 import { Filtro } from '../../productos/dto/filtros-de-listado.dto.js';
 import { BultoDto, BultoOpcional } from './bulto.dto.js';
+import { LoteDto, LoteElegido, LotesOpcionales } from './lotes.dto.js';
 
 export const OPERACIONES = ['SUMAR', 'RESTAR', 'FIJAR'] as const;
 
@@ -65,6 +66,13 @@ class CantidadAjustadaDto {
 
   @BultoOpcional()
   bulto?: BultoDto | null;
+
+  // Con control de vencimiento (HU-02-39): si entra, a qué lotes; si sale, de cuál.
+  @LotesOpcionales()
+  lotes?: LoteDto[] | null;
+
+  @LoteElegido()
+  loteId?: string | null;
 }
 
 // Lo que tienen en común el ajuste de un producto y el de varios.
@@ -99,6 +107,13 @@ export class AjustarStockDto extends DatosAjusteDto {
 
   @BultoOpcional()
   bulto?: BultoDto | null;
+
+  // Con control de vencimiento (HU-02-39): si entra, a qué lotes; si sale, de cuál.
+  @LotesOpcionales()
+  lotes?: LoteDto[] | null;
+
+  @LoteElegido()
+  loteId?: string | null;
 }
 
 // La misma operación y el mismo motivo para todos (HU-02-20).

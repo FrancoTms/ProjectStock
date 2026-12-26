@@ -33,6 +33,7 @@ const DATOS = {
   alicuotaIva: true,
   activo: true,
   conVariantes: true,
+  controlaVencimiento: true,
   variante: true,
   actualizadoEn: true,
   categoria: { select: { ...DATOS_CATEGORIA, categoriaPadreId: true } },
@@ -449,7 +450,9 @@ function evaluarFila(
       ? `ya tiene movimientos en ${sucursal.nombre}. Para cambiarlo usá un ajuste`
       : !existente.activo
         ? 'el producto está inactivo'
-        : null;
+        : existente.controlaVencimiento
+          ? 'lleva control de vencimiento. Cargalo desde Inventario, en Cargar stock inicial, con sus lotes'
+          : null;
     if (motivo) {
       advertencias.push(`No se carga el stock inicial: ${motivo}`);
       stock = 0;

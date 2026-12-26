@@ -207,6 +207,19 @@ Qué comprar y cuánto (HU-02-38). Se abre desde Stock crítico → Armar lista 
 - La lista no se guarda: los cambios viven en la pantalla, y al exportarla (`POST /stock/reposicion/excel`) viajan en el pedido. Por eso son hasta 300 renglones, los más urgentes: el pedido no puede pasar los 100 KB
 - Falta, con MOD-03: agrupar por proveedor (una opción más en `GRUPOS`, `frontend/src/lib/reposicion.ts`) y convertirla en una orden de compra
 
+## Lotes y vencimientos
+Los productos con `controlaVencimiento` llevan el stock por lote, con su fecha de vencimiento (HU-02-39). Los demás no cambian:
+- Activarlo depende de la función `CONTROL_INVENTARIO` del plan. Usarlo y desactivarlo, no: si la empresa baja de plan, sigue como estaba
+- La cantidad de cada lote en cada sucursal está en `lotes`, y qué movió cada movimiento, en `movimiento_lotes`. `stock.cantidad` sigue siendo el total. Lo que no es de ningún lote ("sin lote") no se guarda: es la diferencia entre el stock y la suma de los lotes. Es lo que había antes de activarlo, lo que sobró en un recuento o, en negativo, lo que salió de más
+- El reparto lo hace `registrarMovimientos()` con `abrirLotes()` (`backend/src/stock/lotes.ts`), en la misma transacción. No cambies `lotes` desde otro lado
+- Al entrar hay que mandar `lotes` (código, vencimiento y cantidad en la unidad del producto), que sumen lo que entra. Si faltan se rechaza con un 400 `LOTE_REQUERIDO`. Si ese código ya tiene stock con otra fecha, con un 409 `LOTE_CON_OTRA_FECHA`
+- Al salir se descuenta primero el que vence antes y, al final, lo que está sin lote. Con `loteId` (o `SIN_LOTE`) sale todo de ese: si no alcanza, 409 `LOTE_INSUFICIENTE`
+- Las ventas y las compras (MOD-03) tienen que pasar lo mismo a `registrarMovimientos()`: `lotes` al comprar y, si se elige, `loteId` al vender
+- Una transferencia entra con los mismos lotes con los que salió. Si llegó menos, no se sabe de cuál faltó: se toma lo que vence más tarde. Una anulación vuelve a los mismos lotes. En un recuento se cuenta el producto, no cada lote
+- `POST /stock/lotes` dice de qué lote es lo que está sin lote. No es un movimiento, porque el stock no cambia
+- Dejar de controlarlo con lotes en stock se rechaza con un 409 `PRODUCTO_CON_LOTES` hasta que se confirme con `aunquePierdaLotes`: los lotes quedan en 0 y el stock sigue igual
+- La importación no carga el stock inicial de estos productos, porque el archivo no dice los lotes
+
 ## Recuentos de inventario
 Contar lo que hay en una sucursal para compararlo con el sistema (HU-02-33). Dependen de la función `CONTROL_INVENTARIO` del plan y del permiso `recuentos.hacer`:
 - Al iniciarlo se guarda en `recuento_items` la lista de productos a contar: todos, los de una categoría con sus subcategorías o los que se eligen. Uno creado después no entra solo: se agrega al escanearlo (`agregado`)
@@ -229,7 +242,7 @@ Talles, colores u otras (HU-02-17). Son opcionales y dependen de la función `PR
 - Cada variante es una fila más de `productos`, con su SKU, sus códigos de barras, su precio y su stock. Los movimientos, las ventas y las compras apuntan a la variante igual que a un producto simple
 - El producto que las agrupa (`conVariantes`) no se vende ni tiene stock. Donde se elija qué vender, ajustar o contar, filtrá `conVariantes: false`; en un listado agrupado, filtrá `productoPadreId: null` y sumá el stock de sus `variantes`
 - Mostrala con su nombre y sus valores: `nombre` + `variante` ("Remera (M / Rojo)")
-- La variante repite el nombre, la unidad, el costo y el IVA del producto que la agrupa: al editarlo ahí se actualizan en la misma transacción. El precio, solo en las que tienen `precioPropio` en `false`. Desactivar el producto desactiva también sus variantes
+- La variante repite el nombre, la unidad, el costo, el IVA y el control de vencimiento del producto que la agrupa: al editarlo ahí se actualizan en la misma transacción. El precio, solo en las que tienen `precioPropio` en `false`. Desactivar el producto desactiva también sus variantes
 - Se editan desde el producto que las agrupa: el precio, el SKU y el código de barras de cada una. Todavía no se pueden sumar ni quitar variantes después del alta
 
 ## Presentaciones de producto
