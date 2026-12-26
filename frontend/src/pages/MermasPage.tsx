@@ -102,7 +102,7 @@ export function MermasPage() {
         <div>
           <h1 className="text-xl font-medium">Mermas</h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Roturas, vencidos, robos y consumo interno
+            Roturas, vencidos, robos, consumo interno y faltantes de transferencias
             {/* Con una sola sucursal no hace falta aclarar cuál es. */}
             {disponibles.length > 1 &&
               (activa?.sucursal ? ` de ${activa.sucursal.nombre}` : ' de todas las sucursales')}

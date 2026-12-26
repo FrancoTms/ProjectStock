@@ -2,6 +2,7 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { api } from '@/lib/api'
 import type { ProductoEscaneado } from '@/lib/escaneo'
 import { leerFiltrosComunes, type UnidadMedida } from '@/lib/productos'
+import { MOTIVOS } from '@/lib/stock'
 
 // Los mismos que el backend (EstadoTransferencia).
 export const ESTADOS_TRANSFERENCIA = {
@@ -28,21 +29,55 @@ type Transferencia = {
   cerradaEn: string | null
 }
 
-export type TransferenciaListada = Transferencia & { productos: number }
+export type TransferenciaListada = Transferencia & {
+  productos: number
+  // De alguno llegó menos (HU-02-32).
+  conDiferencias: boolean
+}
+
+// Por qué llegó menos (HU-02-32). Los mismos que el backend (transferencias.dto.ts).
+export const MOTIVOS_DIFERENCIA = {
+  FALTANTE: MOTIVOS.FALTANTE,
+  ROTURA: MOTIVOS.ROTURA,
+  VENCIDO: MOTIVOS.VENCIDO,
+  ROBO: MOTIVOS.ROBO,
+} as const
+
+export type MotivoDiferencia = keyof typeof MOTIVOS_DIFERENCIA
+
+// Qué se hace con lo que no llegó: se da por perdido o vuelve al stock del origen.
+export type DestinoDiferencia = 'MERMA' | 'ORIGEN'
+
+export type ProductoTransferido = {
+  // El que se abre: en una variante, el que la agrupa.
+  id: string
+  // El que se envió: en una variante, ella.
+  productoId: string
+  sku: string
+  nombre: string
+  variante: string | null
+  unidadMedida: UnidadMedida
+  cantidad: string
+  // null = no se recibió.
+  recibida: string | null
+  // Solo si llegó menos.
+  motivoDiferencia: MotivoDiferencia | null
+  destinoDiferencia: DestinoDiferencia | null
+}
+
+// Lo que falta de uno, sin los errores de redondeo de 0,3 - 0,1.
+export const loQueFalta = (enviada: string | number, recibida: string | number) =>
+  Number((Number(enviada) - Number(recibida)).toFixed(3))
 
 export type TransferenciaDetallada = Transferencia & {
   observacion: string | null
-  productos: {
-    // El que se abre: en una variante, el que la agrupa.
-    id: string
-    sku: string
-    nombre: string
-    variante: string | null
-    unidadMedida: UnidadMedida
-    cantidad: string
-  }[]
+  // La que se dejó al recibirla con diferencias.
+  observacionRecepcion: string | null
+  productos: ProductoTransferido[]
   // Según dónde trabaja quien la mira y sus permisos.
   puedeRecibir: boolean
+  // Si lo que no llegó puede volver al origen.
+  puedeVolver: boolean
   puedeCancelar: boolean
 }
 

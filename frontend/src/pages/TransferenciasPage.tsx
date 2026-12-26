@@ -18,7 +18,7 @@ import {
 } from '@/lib/transferencias'
 
 function Fila({
-  transferencia: { id, origen, destino, enviadaPor, creadoEn, estado, productos },
+  transferencia: { id, origen, destino, enviadaPor, creadoEn, estado, productos, conDiferencias },
 }: {
   transferencia: TransferenciaListada
 }) {
@@ -37,7 +37,7 @@ function Fila({
       <td className="hidden py-3 pr-4 wrap-anywhere md:table-cell">{enviadaPor}</td>
       <td className="py-3 pr-4 text-right tabular-nums">{productos}</td>
       <td className="py-3">
-        <EstadoTransferencia estado={estado} />
+        <EstadoTransferencia estado={estado} conDiferencias={conDiferencias} />
       </td>
     </tr>
   )

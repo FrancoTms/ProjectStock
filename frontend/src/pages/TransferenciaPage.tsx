@@ -4,14 +4,20 @@ import { useState } from 'react'
 import { Link, useLocation, useParams } from 'react-router-dom'
 import { AvisoError } from '@/components/AvisosFormulario'
 import { EstadoTransferencia } from '@/components/EstadoTransferencia'
+import { RecibirConDiferencias } from '@/components/RecibirConDiferencias'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { api } from '@/lib/api'
 import { usePermisos } from '@/lib/permisos'
 import { useFormato } from '@/lib/preferencias'
 import { formatearCantidad } from '@/lib/productos'
-import { conVariante } from '@/lib/stock'
-import { type TransferenciaDetallada, useTransferencia } from '@/lib/transferencias'
+import { conVariante, MOTIVOS } from '@/lib/stock'
+import {
+  loQueFalta,
+  type ProductoTransferido,
+  type TransferenciaDetallada,
+  useTransferencia,
+} from '@/lib/transferencias'
 
 // Las dos formas de cerrarla. Ninguna se puede deshacer: primero se confirma.
 const CIERRES = {
@@ -25,13 +31,12 @@ const CIERRES = {
 
 type Cierre = keyof typeof CIERRES
 
-function Cerrar({
-  transferencia: { id, origen, destino, puedeRecibir, puedeCancelar },
-}: {
-  transferencia: TransferenciaDetallada
-}) {
+function Cerrar({ transferencia }: { transferencia: TransferenciaDetallada }) {
+  const { id, origen, destino, puedeRecibir, puedeCancelar } = transferencia
   const queryClient = useQueryClient()
   const [elegido, setElegido] = useState<Cierre | null>(null)
+  const [llegoMenos, setLlegoMenos] = useState(false)
+  const [rechazo, setRechazo] = useState<unknown>(null)
   const cerrar = useMutation({
     mutationFn: (cierre: Cierre) => api.post(`/stock/transferencias/${id}/${cierre}`),
     // También si se rechazó: otra persona la pudo haber cerrado antes.
@@ -40,14 +45,27 @@ function Cerrar({
       await queryClient.invalidateQueries({ queryKey: ['stock'] })
     },
   })
-  const error = cerrar.isError && (
+  const fallo = cerrar.error ?? rechazo
+  const error = !!fallo && (
     <AvisoError
-      error={cerrar.error}
+      error={fallo}
       generico="No pudimos guardar el cambio. Probá de nuevo en unos minutos."
     />
   )
   if (!puedeRecibir && !puedeCancelar) return error || null
 
+  if (llegoMenos && puedeRecibir) {
+    return (
+      <RecibirConDiferencias
+        transferencia={transferencia}
+        onVolver={() => {
+          setRechazo(null)
+          setLlegoMenos(false)
+        }}
+        onRechazo={setRechazo}
+      />
+    )
+  }
   if (elegido) {
     const { confirmar, guardando } = CIERRES[elegido]
     return (
@@ -78,6 +96,19 @@ function Cerrar({
           >
             {cerrar.isPending ? guardando : confirmar}
           </Button>
+          {elegido === 'recepcion' && (
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={cerrar.isPending}
+              onClick={() => {
+                cerrar.reset()
+                setLlegoMenos(true)
+              }}
+            >
+              Llegó menos
+            </Button>
+          )}
           <Button
             size="sm"
             variant="ghost"
@@ -107,12 +138,34 @@ function Cerrar({
   )
 }
 
+// De lo que llegó menos: cuánto faltó, por qué y qué se hizo (HU-02-32).
+function Diferencia({
+  producto: { cantidad, recibida, unidadMedida, motivoDiferencia, destinoDiferencia },
+  origen,
+}: {
+  producto: ProductoTransferido
+  origen: string
+}) {
+  if (!motivoDiferencia || recibida === null) return null
+  const falta = loQueFalta(cantidad, recibida)
+  return (
+    <span className="mt-1 block text-xs text-amber-900">
+      {falta === 1 ? 'Faltó' : 'Faltaron'} {formatearCantidad(falta, unidadMedida)}. Motivo:{' '}
+      {MOTIVOS[motivoDiferencia].toLowerCase()}.{' '}
+      {destinoDiferencia === 'MERMA'
+        ? `Quedó como merma de ${origen}.`
+        : `Volvió al stock de ${origen}.`}
+    </span>
+  )
+}
+
 function Detalle({ transferencia }: { transferencia: TransferenciaDetallada }) {
   const formato = useFormato()
   const { puede } = usePermisos()
   const { estado, origen, destino, enviadaPor, creadoEn, cerradaPor, cerradaEn, observacion } =
     transferencia
-  const { productos } = transferencia
+  const { productos, observacionRecepcion } = transferencia
+  const conDiferencias = productos.some((p) => p.motivoDiferencia)
   return (
     <Card>
       <CardContent className="grid gap-5">
@@ -137,6 +190,12 @@ function Detalle({ transferencia }: { transferencia: TransferenciaDetallada }) {
               <dd className="wrap-anywhere">{observacion}</dd>
             </div>
           )}
+          {observacionRecepcion && (
+            <div className="sm:col-span-2">
+              <dt className="text-muted-foreground">Observación al recibirla</dt>
+              <dd className="wrap-anywhere">{observacionRecepcion}</dd>
+            </div>
+          )}
         </dl>
         <table className="w-full text-sm">
           <thead className="text-left align-bottom text-muted-foreground">
@@ -144,7 +203,10 @@ function Detalle({ transferencia }: { transferencia: TransferenciaDetallada }) {
               <th className="py-2 pr-4 font-normal">
                 {productos.length === 1 ? '1 producto' : `${productos.length} productos`}
               </th>
-              <th className="py-2 text-right font-normal">Cantidad</th>
+              <th className="py-2 text-right font-normal">
+                {conDiferencias ? 'Enviada' : 'Cantidad'}
+              </th>
+              {conDiferencias && <th className="py-2 pl-4 text-right font-normal">Recibida</th>}
             </tr>
           </thead>
           <tbody>
@@ -160,10 +222,18 @@ function Detalle({ transferencia }: { transferencia: TransferenciaDetallada }) {
                     <span className="font-medium">{conVariante(producto)}</span>
                   )}
                   <span className="block text-xs text-muted-foreground">{producto.sku}</span>
+                  <Diferencia producto={producto} origen={origen.nombre} />
                 </td>
                 <td className="py-3 text-right tabular-nums">
                   {formatearCantidad(producto.cantidad, producto.unidadMedida)}
                 </td>
+                {conDiferencias && (
+                  <td
+                    className={`py-3 pl-4 text-right tabular-nums ${producto.motivoDiferencia ? 'font-medium' : ''}`}
+                  >
+                    {formatearCantidad(producto.recibida ?? 0, producto.unidadMedida)}
+                  </td>
+                )}
               </tr>
             ))}
           </tbody>
@@ -175,7 +245,7 @@ function Detalle({ transferencia }: { transferencia: TransferenciaDetallada }) {
 }
 
 // Una transferencia: qué se envió y, según dónde trabaja quien la mira, recibirla o
-// cancelarla (HU-02-31).
+// cancelarla (HU-02-31). Al recibirla se puede indicar que llegó menos (HU-02-32).
 export function TransferenciaPage() {
   const { id = '' } = useParams()
   // Lo que deja la pantalla de envío.
@@ -199,7 +269,12 @@ export function TransferenciaPage() {
               ? `Transferencia de ${data.origen.nombre} a ${data.destino.nombre}`
               : 'Transferencia'}
           </h1>
-          {data && <EstadoTransferencia estado={data.estado} />}
+          {data && (
+            <EstadoTransferencia
+              estado={data.estado}
+              conDiferencias={data.productos.some((p) => p.motivoDiferencia)}
+            />
+          )}
         </div>
       </div>
       {recien?.enviada && data?.estado === 'EN_TRANSITO' && (

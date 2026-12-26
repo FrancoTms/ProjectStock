@@ -182,6 +182,13 @@ export const PREGUNTAS: Pregunta[] = [
     permisos: ['stock.ver', 'stock.transferir'],
   },
   {
+    pregunta: '¿Qué hago si en una transferencia llegó menos de lo que enviaron?',
+    respuesta:
+      'Abrí la transferencia, tocá "Confirmar recepción" y después "Llegó menos". Escribí cuánto llegó de cada producto y, de lo que falta, elegí por qué y qué hacer: registrarlo como merma de la sucursal que lo envió o devolverlo a su stock. Se suma solo lo que llegó, y la otra sucursal recibe un aviso y ve la diferencia.',
+    enlace: { texto: 'Ir a Transferencias', ruta: '/stock/transferencias' },
+    permisos: ['stock.ver', 'stock.transferir'],
+  },
+  {
     pregunta: '¿Cómo hago un recuento de inventario?',
     respuesta:
       'Con los planes Intermedio y Completo, desde Recuentos → Nuevo recuento. Elegí si contás todo, una categoría o algunos productos, y escaneá cada uno o escribí la cantidad. Se guarda solo: podés seguir después y contar entre varias personas. Si querés que se cuente sin saber cuánto debería haber, ocultá la cantidad del sistema. Finalizarlo no cambia el stock: falta aprobarlo.',
