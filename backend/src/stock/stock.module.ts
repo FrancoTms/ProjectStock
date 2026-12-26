@@ -14,6 +14,8 @@ import { MermasService } from './mermas.service.js';
 import { PorLlegarService } from './por-llegar.service.js';
 import { RecuentosController } from './recuentos.controller.js';
 import { RecuentosService } from './recuentos.service.js';
+import { ReposicionController } from './reposicion.controller.js';
+import { ReposicionService } from './reposicion.service.js';
 import { RevisionRecuentosService } from './revision-recuentos.service.js';
 import { StockController } from './stock.controller.js';
 import { TransferenciasController } from './transferencias.controller.js';
@@ -30,6 +32,7 @@ import { ValorizacionService } from './valorizacion.service.js';
     TransferenciasController,
     RecuentosController,
     ValorizacionController,
+    ReposicionController,
   ],
   providers: [
     ConsultaStockService,
@@ -46,6 +49,7 @@ import { ValorizacionService } from './valorizacion.service.js';
     RecuentosService,
     RevisionRecuentosService,
     ValorizacionService,
+    ReposicionService,
   ],
 })
 export class StockModule {}

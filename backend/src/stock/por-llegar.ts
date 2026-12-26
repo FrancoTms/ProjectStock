@@ -60,19 +60,19 @@ export const enCaminoA = (negocioId: string, sucursalIds: string[]) =>
   Prisma.sql`t.negocio_id = ${negocioId} AND t.estado = 'EN_TRANSITO'
     AND t.destino_id IN (${Prisma.join(sucursalIds.length ? sucursalIds : [''])})`;
 
-// Las entregas de esos productos que van a esas sucursales.
+// Las entregas de esos productos que van a esas sucursales. productoIds null = de todos.
 export async function buscarPorLlegar(
   db: Consultas,
   negocioId: string,
-  productoIds: string[],
+  productoIds: string[] | null,
   sucursalIds: string[],
 ): Promise<EnCamino[]> {
-  if (!productoIds.length || !sucursalIds.length) return [];
+  if (productoIds?.length === 0 || !sucursalIds.length) return [];
   const entregas = await db.$queryRaw<Omit<EnCamino, 'atrasada'>[]>(Prisma.sql`
     SELECT i.producto_id AS productoId, ${COLUMNAS_EN_CAMINO}
     ${DESDE_EN_CAMINO}
     WHERE ${enCaminoA(negocioId, sucursalIds)}
-      AND i.producto_id IN (${Prisma.join(productoIds)})
+      ${productoIds ? Prisma.sql`AND i.producto_id IN (${Prisma.join(productoIds)})` : Prisma.empty}
     ORDER BY ${ORDEN_EN_CAMINO}`);
   if (!entregas.length) return [];
   const hoy = await hoyDe(db);

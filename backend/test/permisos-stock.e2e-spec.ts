@@ -24,6 +24,7 @@ import { ImportacionProductosController } from './../src/productos/importacion/i
 import { ProductosController } from './../src/productos/productos.controller.js';
 import { MermasController } from './../src/stock/mermas.controller.js';
 import { RecuentosController } from './../src/stock/recuentos.controller.js';
+import { ReposicionController } from './../src/stock/reposicion.controller.js';
 import { StockController } from './../src/stock/stock.controller.js';
 import { TransferenciasController } from './../src/stock/transferencias.controller.js';
 import { ValorizacionController } from './../src/stock/valorizacion.controller.js';
@@ -43,6 +44,7 @@ const CONTROLADORES: Type[] = [
   TransferenciasController,
   RecuentosController,
   ValorizacionController,
+  ReposicionController,
 ];
 
 const VER: CodigoPermiso[] = ['productos.ver'];
@@ -138,6 +140,8 @@ const RUTAS: Record<string, CodigoPermiso[]> = {
   'GET stock/valorizacion': VALORIZAR,
   'GET stock/valorizacion/aparte': VALORIZAR,
   'GET stock/valorizacion/excel': VALORIZAR,
+  'GET stock/reposicion': VER_STOCK,
+  'POST stock/reposicion/excel': VER_STOCK,
 };
 
 const DE_STOCK = PERMISOS.filter((p) => p.modulo === 'Stock').map(
