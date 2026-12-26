@@ -11,6 +11,7 @@ import { HistorialStockService } from './historial-stock.service.js';
 import { LimitesStockService } from './limites-stock.service.js';
 import { MermasController } from './mermas.controller.js';
 import { MermasService } from './mermas.service.js';
+import { PorLlegarService } from './por-llegar.service.js';
 import { RecuentosController } from './recuentos.controller.js';
 import { RecuentosService } from './recuentos.service.js';
 import { RevisionRecuentosService } from './revision-recuentos.service.js';
@@ -40,6 +41,7 @@ import { ValorizacionService } from './valorizacion.service.js';
     MermasService,
     HistorialStockService,
     AlertasStockService,
+    PorLlegarService,
     TransferenciasService,
     RecuentosService,
     RevisionRecuentosService,

@@ -5,6 +5,7 @@ import { DATOS_MARCA } from '../marcas/marcas.js';
 import { PermisosService } from '../permisos/permisos.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { A_REPONER, type Nivel, nivelDe } from '../stock/niveles.js';
+import { buscarPorLlegar } from '../stock/por-llegar.js';
 import { AccesoSucursalesService } from '../sucursales/acceso-sucursales.service.js';
 import { POR_PAGINA } from './busqueda.js';
 import { margenDe } from './precios.js';
@@ -183,12 +184,22 @@ export class DetalleProductosService {
                 AND s.producto_id IN (${Prisma.join(productos.map((p) => p.id))})
                 AND s.sucursal_id IN (${Prisma.join(sucursales.map((s) => s.id))})`)
         : [];
+    const enCamino = await buscarPorLlegar(
+      this.prisma.deEmpresa(negocioId),
+      negocioId,
+      productos.map((p) => p.id),
+      sucursales.map((s) => s.id),
+    );
     return productos.map(({ id, variante }) => {
       const suyas = filas.filter((f) => f.productoId === id);
+      const entregas = enCamino.filter((e) => e.productoId === id);
       return {
         id,
         variante,
         total: Prisma.Decimal.sum(0, ...suyas.map((f) => f.cantidad)),
+        // Cada entrega en camino, primero la que llega antes (HU-02-41). No suma en el
+        // total.
+        porLlegar: entregas.map(({ productoId: _, ...entrega }) => entrega),
         sucursales: sucursales.flatMap((sucursal) =>
           suyas
             .filter((f) => f.sucursalId === sucursal.id)

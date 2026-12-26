@@ -31,6 +31,7 @@ import type {
 } from './dto/transferencias.dto.js';
 import { recortar } from './alertas.js';
 import { MOTIVOS } from './historial-stock.service.js';
+import { aDia, desdeDia, estaAtrasada, hoyDe } from './por-llegar.js';
 import {
   bloquearStock,
   productoNoDisponible,
@@ -42,6 +43,7 @@ const DATOS = {
   estado: true,
   enviadaPor: true,
   creadoEn: true,
+  fechaEstimada: true,
   cerradaPor: true,
   cerradaEn: true,
   origen: { select: { id: true, nombre: true } },
@@ -73,6 +75,7 @@ export class TransferenciasService {
     const suyas = enAlguna(sucursales);
     const where = { ...suyas, ...(estado && { estado }) };
     const total = await db.transferencia.count({ where });
+    const hoy = await hoyDe(db);
     const paginas = Math.max(1, Math.ceil(total / POR_PAGINA));
     // Si quedaron menos páginas que la pedida, se muestra la última.
     const pagina = Math.min(pedida ?? 1, paginas);
@@ -95,6 +98,7 @@ export class TransferenciasService {
     return {
       transferencias: transferencias.map(({ _count, items, ...datos }) => ({
         ...datos,
+        ...llegada(datos, hoy),
         productos: _count.items,
         conDiferencias: items.length > 0,
       })),
@@ -157,6 +161,7 @@ export class TransferenciasService {
     const { items, ...datos } = transferencia;
     return {
       ...datos,
+      ...llegada(datos, await hoyDe(this.prisma.deEmpresa(negocioId))),
       productos: items.map(
         ({ producto: { productoPadreId, ...producto }, ...cantidades }) => ({
           ...producto,
@@ -193,6 +198,7 @@ export class TransferenciasService {
       origenId,
       destinoId,
       observacion,
+      fechaEstimada = null,
       productos: pedidos,
     }: EnviarTransferenciaDto,
   ) {
@@ -202,8 +208,10 @@ export class TransferenciasService {
       );
     }
     await this.acceso.exigirParaOperar(actorId, [origenId]);
+    const db = this.prisma.deEmpresa(negocioId);
+    if (fechaEstimada) exigirDesdeHoy(fechaEstimada, await hoyDe(db));
 
-    return this.prisma.deEmpresa(negocioId).$transaction(async (tx) => {
+    return db.$transaction(async (tx) => {
       const ids = pedidos.map((p) => p.productoId);
       await bloquearStock(tx, negocioId, origenId, ids);
       const { origen, destino } = await this.bloquearSucursales(
@@ -232,6 +240,7 @@ export class TransferenciasService {
           origenId,
           destinoId,
           observacion,
+          fechaEstimada: desdeDia(fechaEstimada),
           enviadaPorId: actorId,
           enviadaPor: await autorDe(tx, negocioId, actorId),
         },
@@ -269,6 +278,7 @@ export class TransferenciasService {
               `${conVariante(porId.get(productoId)!)}: ${textoCantidad(cantidad)}`,
           ),
           observacion,
+          fechaEstimada,
         },
       });
       await publicarAviso(tx, negocioId, {
@@ -276,9 +286,61 @@ export class TransferenciasService {
         sucursalId: destinoId,
         excepto: actorId,
         titulo: `Mercadería en camino a ${destino.nombre}`,
-        mensaje: `${origen.nombre} envió ${cuantos(pedidos.length)}. Cuando llegue, confirmá la recepción para sumarla al stock.`,
+        mensaje: `${origen.nombre} envió ${cuantos(pedidos.length)}.${fechaEstimada ? ` Llegada estimada: ${fechaEstimada.split('-').reverse().join('/')}.` : ''} Cuando llegue, confirmá la recepción para sumarla al stock.`,
       });
       return { id, enNegativo };
+    });
+  }
+
+  // Mientras está en camino, la cambia quien trabaja en cualquiera de las dos (HU-02-41).
+  async cambiarFecha(
+    negocioId: string,
+    actorId: string,
+    id: string,
+    fechaEstimada: string | null,
+  ) {
+    const db = this.prisma.deEmpresa(negocioId);
+    const disponibles = await this.acceso.disponibles(actorId);
+    const transferencia = await db.transferencia.findFirst({
+      where: { id, ...enAlguna(disponibles.map((s) => s.id)) },
+      select: {
+        origen: { select: { id: true, nombre: true } },
+        destino: { select: { id: true, nombre: true } },
+      },
+    });
+    if (!transferencia) throw new NotFoundException('No encontrado');
+    const { origen, destino } = transferencia;
+    const suyas = disponibles.filter((s) =>
+      [origen.id, destino.id].includes(s.id),
+    );
+    // Alcanza con poder operar en una.
+    const { id: desde } = suyas.find((s) => !s.soloConsulta) ?? suyas[0];
+    await this.acceso.exigirParaOperar(actorId, [desde]);
+    if (fechaEstimada) exigirDesdeHoy(fechaEstimada, await hoyDe(db));
+
+    await db.$transaction(async (tx) => {
+      const [{ estado }] = await tx.$queryRaw<
+        { estado: EstadoTransferencia }[]
+      >`SELECT estado FROM transferencias
+        WHERE id = ${id} AND negocio_id = ${negocioId}
+        FOR UPDATE`;
+      if (estado !== 'EN_TRANSITO') throw yaCerrada(estado);
+      const antes = await tx.transferencia.findUniqueOrThrow({
+        where: { id },
+        select: { fechaEstimada: true },
+      });
+      await tx.transferencia.update({
+        where: { id },
+        data: { fechaEstimada: desdeDia(fechaEstimada) },
+      });
+      await registrarActividad(tx, negocioId, {
+        accion: 'transferencia.cambiar_fecha',
+        usuarioId: actorId,
+        entidadId: id,
+        entidad: recorrido(origen, destino),
+        antes: { fechaEstimada: aDia(antes.fechaEstimada) },
+        despues: { fechaEstimada },
+      });
     });
   }
 
@@ -533,6 +595,29 @@ const enAlguna = (sucursalIds: string[]) =>
   ({
     OR: [{ origenId: { in: sucursalIds } }, { destinoId: { in: sucursalIds } }],
   }) satisfies Prisma.TransferenciaWhereInput;
+
+// Solo se atrasa lo que sigue en camino.
+function llegada(
+  {
+    estado,
+    fechaEstimada,
+  }: { estado: EstadoTransferencia; fechaEstimada: Date | null },
+  hoy: string,
+) {
+  const dia = aDia(fechaEstimada);
+  return {
+    fechaEstimada: dia,
+    atrasada: estado === 'EN_TRANSITO' && estaAtrasada(dia, hoy),
+  };
+}
+
+function exigirDesdeHoy(fecha: string, hoy: string) {
+  if (fecha < hoy) {
+    throw new BadRequestException(
+      'La fecha estimada no puede ser anterior a hoy',
+    );
+  }
+}
 
 // Lo que se indicó al recibirla, con lo que falta de cada uno. No puede llegar más de lo
 // que se envió.

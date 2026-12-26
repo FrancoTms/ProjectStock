@@ -185,6 +185,7 @@ describe('Detalle de producto (e2e)', () => {
         id,
         variante: null,
         total: '6',
+        porLlegar: [],
         sucursales: [
           expect.objectContaining({ cantidad: '4', nivel: 'normal' }),
           {

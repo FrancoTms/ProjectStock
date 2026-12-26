@@ -37,6 +37,7 @@ import { DefinirUbicacionDto } from './dto/definir-ubicacion.dto.js';
 import { FiltrosHistorialDto } from './dto/filtros-historial.dto.js';
 import { HistorialStockService } from './historial-stock.service.js';
 import { LimitesStockService } from './limites-stock.service.js';
+import { PorLlegarService } from './por-llegar.service.js';
 import { UbicacionStockService } from './ubicacion-stock.service.js';
 
 @RequierePermiso('stock.ver')
@@ -51,6 +52,7 @@ export class StockController {
     private readonly historial: HistorialStockService,
     private readonly alertas: AlertasStockService,
     private readonly anulaciones: AnulacionMovimientosService,
+    private readonly enCamino: PorLlegarService,
   ) {}
 
   // El de la sucursal elegida en la barra superior o, con "todas", el total y el
@@ -82,6 +84,17 @@ export class StockController {
     @Query() filtros: FiltrosDeListadoDto,
   ) {
     return this.alertas.listar(negocioId, sesion.usuario.id, filtros);
+  }
+
+  // Lo que está en camino a esas mismas sucursales, primero lo que llega antes
+  // (HU-02-41).
+  @Get('por-llegar')
+  porLlegar(
+    @EmpresaActual() negocioId: string,
+    @SesionActual() sesion: SesionActiva,
+    @Query() filtros: FiltrosDeListadoDto,
+  ) {
+    return this.enCamino.listar(negocioId, sesion.usuario.id, filtros);
   }
 
   // Todas las entradas y salidas en esas mismas sucursales, primero las últimas

@@ -210,6 +210,7 @@ describe('Consulta de stock (e2e)', () => {
         reponer: null,
         nivel: 'bajo',
         ubicacion: null,
+        porLlegar: null,
         sucursales: [],
       },
     ]);

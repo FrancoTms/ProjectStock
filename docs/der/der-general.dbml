@@ -551,6 +551,7 @@ Table transferencias {
   destino_id varchar [not null, ref: > sucursales.id, note: 'FK compuesta con negocio_id']
   estado estado_transferencia [not null, default: 'EN_TRANSITO']
   observacion varchar(300)
+  fecha_estimada date [note: 'qué día se espera que llegue (HU-02-41); null = sin indicar']
   enviada_por_id varchar [ref: > usuarios.id]
   enviada_por varchar [not null, note: 'nombre de quien la envió en ese momento']
   creado_en datetime
