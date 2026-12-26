@@ -112,6 +112,13 @@ export const PREGUNTAS: Pregunta[] = [
     permisos: ['productos.ver', 'productos.editar'],
   },
   {
+    pregunta: '¿Cómo imprimo etiquetas con el código y el precio?',
+    respuesta:
+      'Con los planes Intermedio y Completo, desde Productos → Etiquetas. Escaneá o buscá los productos, escribí cuántas etiquetas querés de cada uno y elegí si van en hoja A4 o en rollo, y el tamaño. Se descarga un PDF: imprimilo al 100 %, sin ajustar a la página. Si un producto no tiene código de barras, con permiso para editar productos podés generarle uno ahí mismo.',
+    enlace: { texto: 'Imprimir etiquetas', ruta: '/productos/etiquetas' },
+    permisos: ['productos.ver'],
+  },
+  {
     pregunta: 'Vendo por peso o por metro, ¿cómo lo cargo?',
     respuesta:
       'Al crear el producto elegí su unidad de medida: unidad, kg, g, litro, ml o metro. El precio es por esa unidad. Por unidad, las cantidades son enteras; con las demás podés usar hasta 3 decimales.',

@@ -221,6 +221,15 @@ Los bultos en los que se compra un producto, como "Caja x 12" (HU-02-09). Sirven
 - El código de barras del bulto es una fila más de `codigos_barras`, con su `presentacionId`: no se repite con los de los productos. Al escanearlo, `buscarPorCodigo()` devuelve el producto con lo que trae, y se suma eso. Donde leas los códigos propios de un producto, filtrá `presentacionId: null`
 - Con presentaciones, la unidad de medida no se puede cambiar: su equivalencia quedaría en otra unidad
 
+## Etiquetas
+Un PDF con el nombre, el precio y el código de barras de cada producto (HU-02-22), desde Productos → Etiquetas. El código está en `backend/src/productos/etiquetas/` y depende de la función `PRODUCTOS_AVANZADOS` del plan:
+- Imprimir pide `productos.ver`; generar un código, `productos.editar`. El PDF no guarda nada: sale con el nombre, el precio y el código de ese momento
+- El código interno es un EAN-13 que empieza con 29, el rango de uso interno, y se elige al azar entre los que no tiene ningún producto ni presentación de la empresa, aunque esté inactivo. Se genera solo a los que no tienen uno que se pueda imprimir
+- Si un producto tiene varios códigos, va el primero que se cargó. Los de las presentaciones no se usan
+- Los de fábrica se imprimen con su formato (EAN o UPC) y los demás en Code 128 (`simbologiaDe()`), que no lleva eñes ni tildes. Si un código no entra en la etiqueta de forma que se pueda leer, se rechaza con un 409 `CODIGO_NO_ENTRA`
+- Los tamaños, en hoja A4 o en rollo, están en `formatos.ts`, y sus nombres en `frontend/src/lib/etiquetas.ts`: si sumás uno, va en los dos
+- Hasta 500 productos y 2.000 etiquetas por vez
+
 ## Categorías
 Agrupan los productos en dos niveles como máximo: categoría y subcategoría (HU-02-06):
 - Las gestiona quien tiene el permiso `categorias.gestionar` (el Dueño y los Administradores, salvo que se lo den a otro rol). Los demás las ven y las eligen

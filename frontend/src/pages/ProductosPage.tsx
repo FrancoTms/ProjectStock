@@ -13,6 +13,7 @@ import {
   Pencil,
   Percent,
   Plus,
+  Tag,
   Upload,
 } from 'lucide-react'
 import { DropdownMenu } from 'radix-ui'
@@ -425,6 +426,20 @@ function BotonPrecios({ categoria, marca }: Pick<FiltrosProductos, 'categoria' |
   )
 }
 
+// HU-02-22. Si el plan no lo incluye, igual que los precios.
+function BotonEtiquetas() {
+  const { data: mios } = usePermisos()
+  const incluido = mios?.plan?.funciones.includes('PRODUCTOS_AVANZADOS')
+  if (!incluido && !mios?.rol?.esAdministrador) return null
+  return (
+    <Button variant="outline" asChild>
+      <Link to="/productos/etiquetas">
+        {incluido ? <Tag aria-hidden /> : <Lock aria-hidden />} Etiquetas
+      </Link>
+    </Button>
+  )
+}
+
 // Listado y búsqueda de productos (HU-02-02).
 export function ProductosPage() {
   const permisos = usePermisos()
@@ -481,6 +496,7 @@ export function ProductosPage() {
         <h1 className="text-xl font-medium">Productos</h1>
         {lista?.hayProductos !== false && (
           <div className="flex flex-wrap gap-2">
+            <BotonEtiquetas />
             {puedeEditar && (
               <>
                 <BotonPrecios categoria={filtros.categoria} marca={filtros.marca} />
