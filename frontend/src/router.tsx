@@ -17,6 +17,7 @@ import { DetalleProductoPage } from '@/pages/DetalleProductoPage'
 import { EditarProductoPage } from '@/pages/EditarProductoPage'
 import { EmpresaPage } from '@/pages/EmpresaPage'
 import { ImportarProductosPage } from '@/pages/ImportarProductosPage'
+import { EtiquetasPage } from '@/pages/EtiquetasPage'
 import { HistorialPreciosPage } from '@/pages/HistorialPreciosPage'
 import { InicioPage } from '@/pages/InicioPage'
 import { InventarioPage } from '@/pages/InventarioPage'
@@ -134,6 +135,18 @@ export const router = createBrowserRouter([
                 descripcionFuncion="la actualización masiva de precios"
               >
                 <ActualizarPreciosPage />
+              </RutaConPermiso>
+            ),
+          },
+          {
+            path: '/productos/etiquetas',
+            element: (
+              <RutaConPermiso
+                permisos={['productos.ver']}
+                funcion="PRODUCTOS_AVANZADOS"
+                descripcionFuncion="la impresión de etiquetas"
+              >
+                <EtiquetasPage />
               </RutaConPermiso>
             ),
           },

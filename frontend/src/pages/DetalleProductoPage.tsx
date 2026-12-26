@@ -1,5 +1,5 @@
 import { isAxiosError } from 'axios'
-import { ArrowLeft, Diff, History, Lock, Pencil } from 'lucide-react'
+import { ArrowLeft, Diff, History, Lock, Pencil, Tag } from 'lucide-react'
 import { Fragment, type ReactNode, useState } from 'react'
 import { Link, useLocation, useParams } from 'react-router-dom'
 import { AjusteStock } from '@/components/AjusteStock'
@@ -486,6 +486,20 @@ function Movimientos({
   )
 }
 
+// HU-02-22. Igual que el historial de precios si el plan no lo incluye.
+function ImprimirEtiquetas({ id }: { id: string }) {
+  const { data: mios } = usePermisos()
+  const incluido = mios?.plan?.funciones.includes('PRODUCTOS_AVANZADOS')
+  if (!incluido && !mios?.rol?.esAdministrador) return null
+  return (
+    <Button variant="outline" asChild>
+      <Link to={`/productos/etiquetas?producto=${id}`}>
+        {incluido ? <Tag aria-hidden /> : <Lock aria-hidden />} Etiquetas
+      </Link>
+    </Button>
+  )
+}
+
 function Detalle({ producto }: { producto: ProductoDetallado }) {
   const { puede } = usePermisos()
   const { state } = useLocation() as { state: { listado?: string } | null }
@@ -509,16 +523,19 @@ function Detalle({ producto }: { producto: ProductoDetallado }) {
             )}
           </div>
         </div>
-        {puede('productos.editar') && (
-          <Button variant="outline" asChild>
-            <Link
-              to={`/productos/${id}/editar`}
-              state={{ listado: state?.listado, desdeDetalle: true }}
-            >
-              <Pencil aria-hidden /> Editar
-            </Link>
-          </Button>
-        )}
+        <div className="flex flex-wrap gap-2">
+          {activo && <ImprimirEtiquetas id={id} />}
+          {puede('productos.editar') && (
+            <Button variant="outline" asChild>
+              <Link
+                to={`/productos/${id}/editar`}
+                state={{ listado: state?.listado, desdeDetalle: true }}
+              >
+                <Pencil aria-hidden /> Editar
+              </Link>
+            </Button>
+          )}
+        </div>
       </div>
       <div className="grid items-start gap-6 md:grid-cols-2">
         <Datos producto={producto} />

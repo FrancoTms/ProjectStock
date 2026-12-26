@@ -12,10 +12,16 @@ export function guardarArchivo(contenido: Blob, nombre: string) {
 }
 
 // Un archivo que arma el backend. Pide la sesión: no alcanza con un enlace.
-export async function descargar(ruta: string, nombre: string, params?: object) {
+export const descargar = (ruta: string, nombre: string, params?: object) =>
+  guardarRespuesta(() => api.get<Blob>(ruta, { params, responseType: 'blob' }), nombre)
+
+// Cuando lo que hay que mandar no entra en la dirección.
+export const descargarConDatos = (ruta: string, nombre: string, datos: object) =>
+  guardarRespuesta(() => api.post<Blob>(ruta, datos, { responseType: 'blob' }), nombre)
+
+async function guardarRespuesta(pedir: () => Promise<{ data: Blob }>, nombre: string) {
   try {
-    const { data } = await api.get<Blob>(ruta, { params, responseType: 'blob' })
-    guardarArchivo(data, nombre)
+    guardarArchivo((await pedir()).data, nombre)
   } catch (error) {
     // El mensaje también llega como archivo: se lee para poder mostrarlo.
     if (isAxiosError(error) && error.response?.data instanceof Blob) {
