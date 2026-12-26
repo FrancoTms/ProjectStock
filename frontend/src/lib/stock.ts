@@ -73,6 +73,16 @@ type Cantidades = {
   nivel: Nivel
 }
 
+// Lo que está en camino, aparte del stock hasta que se recibe (HU-02-41).
+export type ResumenPorLlegar = {
+  cantidad: string
+  entregas: number
+  // La de la primera: "2027-01-31". null = sin indicar.
+  fechaEstimada: string | null
+  // Alguna tendría que haber llegado antes de hoy.
+  atrasada: boolean
+}
+
 export type StockDeSucursal = Cantidades & {
   id: string
   nombre: string
@@ -90,8 +100,10 @@ export type ProductoEnStock = Cantidades & {
   categoria: CategoriaDeProducto | null
   // null = sin cargar, o se ven varias sucursales: cada una tiene la suya.
   ubicacion: string | null
+  // null = nada en camino a las sucursales que se ven.
+  porLlegar: ResumenPorLlegar | null
   // Solo si se ven varias sucursales juntas: lo de arriba es el total.
-  sucursales: StockDeSucursal[]
+  sucursales: (StockDeSucursal & { porLlegar: ResumenPorLlegar | null })[]
 }
 
 // "Remera (M / Rojo)"; un producto simple, solo con su nombre.
@@ -173,6 +185,35 @@ export const useAlertasStock = (filtros: FiltrosCritico) =>
   useQuery({
     queryKey: ['stock', 'alertas', filtros],
     queryFn: async () => (await api.get<Alertas>('/stock/alertas', { params: filtros })).data,
+    placeholderData: keepPreviousData,
+  })
+
+// Una entrega en camino a una sucursal.
+export type EntregaPorLlegar = Pick<
+  ResumenPorLlegar,
+  'cantidad' | 'fechaEstimada' | 'atrasada'
+> & {
+  sucursalId: string
+  // A dónde llega y de dónde viene.
+  sucursal: string
+  origen: string
+  transferenciaId: string
+}
+
+type PorLlegar = {
+  // El id es el que se abre: en una variante, el del producto que la agrupa.
+  entregas: (EntregaPorLlegar & { producto: AlertaDeStock['producto'] })[]
+  total: number
+  atrasadas: number
+  pagina: number
+  paginas: number
+}
+
+// Lo que está en camino a esas mismas sucursales, primero lo que llega antes (HU-02-41).
+export const usePorLlegar = (filtros: FiltrosCritico) =>
+  useQuery({
+    queryKey: ['stock', 'por-llegar', filtros],
+    queryFn: async () => (await api.get<PorLlegar>('/stock/por-llegar', { params: filtros })).data,
     placeholderData: keepPreviousData,
   })
 

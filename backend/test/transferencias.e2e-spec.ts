@@ -547,6 +547,8 @@ describe('Transferencias entre sucursales (e2e)', () => {
           estado: 'EN_TRANSITO',
           enviadaPor: 'dueno',
           creadoEn: expect.any(String),
+          fechaEstimada: null,
+          atrasada: false,
           cerradaPor: null,
           cerradaEn: null,
           origen: { id: central, nombre: 'Centro' },

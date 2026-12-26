@@ -13,6 +13,7 @@ import {
   MaxLength,
   ValidateNested,
 } from 'class-validator';
+import { Dia } from '../../auditoria/dto/listar-actividad.dto.js';
 import { SiTieneValor, vacioANull } from '../../auth/dto/opcionales.js';
 import {
   DestinoDiferencia,
@@ -54,6 +55,10 @@ export class EnviarTransferenciaDto {
   })
   observacion?: string | null;
 
+  // Qué día se espera que llegue (HU-02-41). Sin indicar, no se marca como atrasada.
+  @Dia()
+  fechaEstimada?: string | null;
+
   @IsArray({ message: 'Agregá al menos un producto' })
   @ArrayNotEmpty({ message: 'Agregá al menos un producto' })
   @ArrayMaxSize(200, {
@@ -65,6 +70,12 @@ export class EnviarTransferenciaDto {
   @ValidateNested({ each: true })
   @Type(() => CantidadEnviadaDto)
   productos: CantidadEnviadaDto[];
+}
+
+export class CambiarFechaEstimadaDto {
+  // Vacía = sin fecha.
+  @Dia()
+  fechaEstimada?: string | null;
 }
 
 // Por qué llegó menos (HU-02-32). Son también tipos de merma, para que sumen en sus

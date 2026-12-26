@@ -802,6 +802,9 @@ model Transferencia {
   destinoId            String              @map("destino_id")
   estado               EstadoTransferencia @default(EN_TRANSITO)
   observacion          String?             @db.VarChar(300)
+  // Qué día se espera que llegue (HU-02-41), en la zona horaria de la empresa.
+  // null = sin indicar.
+  fechaEstimada        DateTime?           @map("fecha_estimada") @db.Date
   // null = la cuenta ya no existe. El nombre queda como en los movimientos.
   enviadaPorId         String?             @map("enviada_por_id")
   enviadaPor           String              @map("enviada_por") @db.VarChar(255)

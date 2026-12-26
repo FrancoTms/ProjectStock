@@ -39,6 +39,7 @@ import { NuevaEmpresaPage } from '@/pages/plataforma/NuevaEmpresaPage'
 import { PlanesPlataformaPage } from '@/pages/plataforma/PlanesPlataformaPage'
 import { PlataformaLoginPage } from '@/pages/plataforma/PlataformaLoginPage'
 import { PlataformaPage } from '@/pages/plataforma/PlataformaPage'
+import { PorLlegarPage } from '@/pages/PorLlegarPage'
 import { PreferenciasAvisosPage } from '@/pages/PreferenciasAvisosPage'
 import { ProductosPage } from '@/pages/ProductosPage'
 import { ProximamentePage } from '@/pages/ProximamentePage'
@@ -183,6 +184,14 @@ export const router = createBrowserRouter([
             element: (
               <RutaConPermiso permisos={['stock.ver']}>
                 <AlertasStockPage />
+              </RutaConPermiso>
+            ),
+          },
+          {
+            path: '/stock/por-llegar',
+            element: (
+              <RutaConPermiso permisos={['stock.ver']}>
+                <PorLlegarPage />
               </RutaConPermiso>
             ),
           },

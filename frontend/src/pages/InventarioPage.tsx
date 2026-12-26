@@ -9,6 +9,7 @@ import {
   Plus,
   ScanBarcode,
   Trash2,
+  Truck,
 } from 'lucide-react'
 import { Fragment, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
@@ -17,6 +18,7 @@ import { CeldasStock, Ubicacion } from '@/components/CeldasStock'
 import { ConPermiso } from '@/components/ConPermiso'
 import { LimitesStock, type ProductoElegido } from '@/components/LimitesStock'
 import { Buscador, FiltroCategoria, OrdenarPor, Paginas, Vacio } from '@/components/Listado'
+import { PorLlegar } from '@/components/PorLlegar'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Label } from '@/components/ui/label'
@@ -34,6 +36,7 @@ import {
   NIVELES,
   type ProductoEnStock,
   useAlertasStock,
+  usePorLlegar,
   useStock,
 } from '@/lib/stock'
 import { useSucursalActiva } from '@/lib/sucursales'
@@ -210,6 +213,7 @@ function Fila({
             </span>
           )}
           <Ubicacion ubicacion={producto.ubicacion} />
+          <PorLlegar porLlegar={producto.porLlegar} unidad={unidadMedida} />
           {sucursales.length > 0 && (
             <button
               type="button"
@@ -249,6 +253,7 @@ function Fila({
               <td className="py-2 pr-4 pl-5 wrap-anywhere">
                 {sucursal.nombre}
                 <Ubicacion ubicacion={sucursal.ubicacion} />
+                <PorLlegar porLlegar={sucursal.porLlegar} unidad={unidadMedida} />
               </td>
               <td className="hidden md:table-cell" />
               <td className="hidden lg:table-cell" />
@@ -273,6 +278,29 @@ function BotonAlertas() {
           <span className="rounded-full bg-orange-100 px-1.5 text-xs text-orange-900 tabular-nums">
             {data.total}
             <span className="sr-only"> activas</span>
+          </span>
+        )}
+      </Link>
+    </Button>
+  )
+}
+
+// Lleva a lo que está en camino, con cuántas entregas hay (HU-02-41). Sin transferencias en
+// el plan aparece solo si quedó algo por recibir.
+function BotonPorLlegar() {
+  const { data } = usePorLlegar({ buscar: '', categoria: '', pagina: 1 })
+  const { data: mios } = usePermisos()
+  if (!data?.total && !mios?.plan?.funciones.includes('TRANSFERENCIAS')) return null
+  return (
+    <Button variant="outline" asChild>
+      <Link to="/stock/por-llegar">
+        <Truck aria-hidden /> Por llegar
+        {!!data?.total && (
+          <span
+            className={`rounded-full px-1.5 text-xs tabular-nums ${data.atrasadas ? 'bg-red-50 text-red-800' : 'bg-muted'}`}
+          >
+            {data.total}
+            {data.atrasadas > 0 && <span className="sr-only">, {data.atrasadas} con atraso</span>}
           </span>
         )}
       </Link>
@@ -329,6 +357,7 @@ export function InventarioPage() {
         {inventario?.hayProductos && !sinSucursal && (
           <div className="flex flex-wrap gap-2">
             <BotonAlertas />
+            <BotonPorLlegar />
             {operables.length > 0 && (
               <>
                 <Button variant="outline" asChild>

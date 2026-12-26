@@ -191,6 +191,14 @@ Mercadería que va de una sucursal a otra (HU-02-31). Dependen de la función `T
 - `TransferenciasService` bloquea siempre en el mismo orden: el stock (por producto y sucursal), las sucursales y la transferencia. Si sumás otro paso, respetalo
 - No se borran: `deEmpresa()` lo rechaza, porque se irían sus movimientos
 
+## Productos por llegar
+La mercadería que está en camino a una sucursal y cuándo se espera (HU-02-41). Se ve en Inventario, en Stock crítico, en el detalle del producto y en Inventario → Por llegar (`GET /stock/por-llegar`, `PorLlegarService`), con el permiso `stock.ver`:
+- Hoy sale de las transferencias en tránsito, siempre desde `backend/src/stock/por-llegar.ts`: usá `buscarPorLlegar()` donde haga falta, no lo calcules aparte. No es stock: no suma en ningún total ni se puede mover hasta que se recibe
+- La fecha (`transferencias.fecha_estimada`) es un día sin hora y es opcional. Al enviarla o cambiarla no puede ser anterior a hoy. Mientras está en tránsito la cambia quien tiene `stock.transferir` en cualquiera de las dos sucursales (`PUT /stock/transferencias/:id/fecha-estimada`)
+- Atrasada es la que sigue en camino después de ese día, en la zona horaria de la empresa. Sin fecha nunca se atrasa
+- En el frontend, un día sin hora se muestra con `dia()` de `useFormato()`, no con `fecha()`: en Argentina mostraría el día anterior
+- Falta sumar las compras, con MOD-03: una consulta más en `por-llegar.ts`, con lo pedido menos lo recibido de cada una, así en una recepción parcial el resto sigue por llegar. `EnCamino` lleva hoy el `transferenciaId`: ahí va a hacer falta también la compra
+
 ## Recuentos de inventario
 Contar lo que hay en una sucursal para compararlo con el sistema (HU-02-33). Dependen de la función `CONTROL_INVENTARIO` del plan y del permiso `recuentos.hacer`:
 - Al iniciarlo se guarda en `recuento_items` la lista de productos a contar: todos, los de una categoría con sus subcategorías o los que se eligen. Uno creado después no entra solo: se agrega al escanearlo (`agregado`)

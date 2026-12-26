@@ -5,6 +5,7 @@ import {
   HttpCode,
   Param,
   Post,
+  Put,
   Query,
 } from '@nestjs/common';
 import { EmpresaActual } from '../auth/empresa-actual.decorator.js';
@@ -18,6 +19,7 @@ import {
   ProductoPorCodigoDto,
 } from './dto/ajustar-stock.dto.js';
 import {
+  CambiarFechaEstimadaDto,
   EnviarTransferenciaDto,
   ListarTransferenciasDto,
   RecibirTransferenciaDto,
@@ -103,6 +105,24 @@ export class TransferenciasController {
     @Param('id') id: string,
   ) {
     return this.transferencias.ver(negocioId, sesion.usuario.id, id);
+  }
+
+  // Si se atrasó o se adelantó (HU-02-41), desde cualquiera de las dos sucursales.
+  @RequierePermiso('stock.transferir')
+  @HttpCode(204)
+  @Put(':id/fecha-estimada')
+  cambiarFecha(
+    @EmpresaActual() negocioId: string,
+    @SesionActual() sesion: SesionActiva,
+    @Param('id') id: string,
+    @Body() { fechaEstimada }: CambiarFechaEstimadaDto,
+  ) {
+    return this.transferencias.cambiarFecha(
+      negocioId,
+      sesion.usuario.id,
+      id,
+      fechaEstimada ?? null,
+    );
   }
 
   // Completa o indicando de qué llegó menos (HU-02-32).

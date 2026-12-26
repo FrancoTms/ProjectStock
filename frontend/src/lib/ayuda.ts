@@ -217,6 +217,13 @@ export const PREGUNTAS: Pregunta[] = [
     permisos: ['stock.ver', 'stock.transferir'],
   },
   {
+    pregunta: '¿Dónde veo la mercadería que está por llegar?',
+    respuesta:
+      'En Inventario, con el botón "Por llegar": está todo lo que otra sucursal te envió y todavía no recibiste, con su fecha estimada y las entregas atrasadas primero. También lo ves en cada producto de Inventario y en su detalle. No suma al stock hasta que se recibe. La fecha la indica quien envía la transferencia y, si cambia, se corrige desde ella.',
+    enlace: { texto: 'Ver lo que está por llegar', ruta: '/stock/por-llegar' },
+    permisos: ['stock.ver'],
+  },
+  {
     pregunta: '¿Qué hago si en una transferencia llegó menos de lo que enviaron?',
     respuesta:
       'Abrí la transferencia, tocá "Confirmar recepción" y después "Llegó menos". Escribí cuánto llegó de cada producto y, de lo que falta, elegí por qué y qué hacer: registrarlo como merma de la sucursal que lo envió o devolverlo a su stock. Se suma solo lo que llegó, y la otra sucursal recibe un aviso y ve la diferencia.',

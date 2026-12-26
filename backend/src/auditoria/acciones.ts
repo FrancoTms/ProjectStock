@@ -135,6 +135,10 @@ export const ACCIONES = {
     modulo: 'STOCK',
     nombre: 'Envió una transferencia',
   },
+  'transferencia.cambiar_fecha': {
+    modulo: 'STOCK',
+    nombre: 'Cambió la fecha estimada de una transferencia',
+  },
   'transferencia.recibir': {
     modulo: 'STOCK',
     nombre: 'Recibió una transferencia',
@@ -206,6 +210,7 @@ export const CAMPOS = {
   ubicacion: 'Ubicación',
   motivo: 'Motivo',
   observacion: 'Observación',
+  fechaEstimada: 'Llegada estimada',
   productos: 'Productos',
   diferencias: 'Diferencias',
   productosAContar: 'Productos a contar',
