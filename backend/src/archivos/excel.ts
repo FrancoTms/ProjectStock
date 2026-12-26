@@ -6,11 +6,11 @@ export const TIPO_EXCEL =
 
 type Valor = string | number | Date | null;
 
-type Columna<F> = {
+export type Columna<F, V extends Valor = Valor> = {
   titulo: string;
   // En caracteres.
   ancho: number;
-  valor: (fila: F) => Valor;
+  valor: (fila: F) => V;
   // La celda queda con formato de texto, también vacía: si se completa a mano, Excel no
   // le saca los ceros de adelante ni convierte un código largo en 7,79E+12.
   comoTexto?: boolean;

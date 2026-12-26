@@ -58,6 +58,7 @@ const VALORIZAR: CodigoPermiso[] = ['stock.reportes', 'costos.ver'];
 // se mande o se muestre: se prueban con cada pantalla.
 const RUTAS: Record<string, CodigoPermiso[]> = {
   'GET productos': VER,
+  'GET productos/exportacion': VER,
   'GET productos/por-codigo': VER,
   'POST productos': EDITAR,
   'GET productos/:id': VER,

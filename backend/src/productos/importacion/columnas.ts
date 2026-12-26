@@ -127,6 +127,13 @@ export const COMO_TEXTO: Columna[] = ['sku', 'codigosBarras'];
 export const FILA_ORIGINAL = 'Fila original';
 export const MOTIVO = 'Motivo del rechazo';
 
+// Las que suma la exportación (HU-02-16) y no se importan. El stock no va como "Stock
+// inicial": es el de hoy, y al volver a subir el archivo se cargaría como si lo fuera.
+export const ESTADO = 'Estado';
+export const STOCK_ACTUAL = 'Stock actual';
+const STOCK_EN = 'Stock en ';
+export const stockEn = (sucursal: string) => `${STOCK_EN}${sucursal}`;
+
 const claveTitulo = (titulo: string) =>
   clave(titulo).replace(/[^\p{L}\p{N}]/gu, '');
 
@@ -144,3 +151,7 @@ export const columnaDe = (titulo: Celda) =>
 
 export const esPropia = (titulo: Celda) =>
   PROPIAS.includes(claveTitulo(String(titulo ?? '')));
+
+export const esSoloDeConsulta = (titulo: string) =>
+  [ESTADO, STOCK_ACTUAL].some((t) => claveTitulo(t) === claveTitulo(titulo)) ||
+  clave(titulo).startsWith(clave(STOCK_EN));
