@@ -66,7 +66,7 @@ export class TransferenciasController {
     @SesionActual() sesion: SesionActiva,
     @Query() dto: BuscarParaMoverDto,
   ) {
-    return this.ajustes.buscar(negocioId, sesion.usuario.id, dto);
+    return this.ajustes.buscar(negocioId, sesion.usuario.id, dto, 'transferir');
   }
 
   // El que se escaneó, con lo que hay en el origen (HU-02-20).

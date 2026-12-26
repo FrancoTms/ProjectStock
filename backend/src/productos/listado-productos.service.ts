@@ -5,6 +5,7 @@ import { DATOS_MARCA } from '../marcas/marcas.js';
 import { PermisosService } from '../permisos/permisos.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { nivelDe } from '../stock/niveles.js';
+import { buscarReservado } from '../stock/reservas.js';
 import { claveDeUbicacion } from '../stock/ubicaciones.js';
 import { AccesoSucursalesService } from '../sucursales/acceso-sucursales.service.js';
 import { coincide, enCategoria, POR_PAGINA } from './busqueda.js';
@@ -253,6 +254,21 @@ export class ListadoProductosService {
     const porId = new Map(productos.map((p) => [p.id, p]));
     const coinciden = new Set(encontrados.map((e) => e.id));
 
+    // Lo apartado de cada uno en esas sucursales (HU-02-42). null = no puede ver el stock.
+    const reservas = await buscarReservado(
+      db,
+      negocioId,
+      productos.flatMap((p) => [p.id, ...p.variantes.map((v) => v.id)]),
+      sucursales,
+    );
+    const reservadoDe = (cuales: string[]) =>
+      Prisma.Decimal.sum(
+        0,
+        ...reservas
+          .filter((r) => cuales.includes(r.productoId))
+          .map((r) => r.cantidad),
+      );
+
     return filas.flatMap(({ id, desde, hasta, cantidad }) => {
       const producto = porId.get(id);
       if (!producto) return [];
@@ -261,11 +277,14 @@ export class ListadoProductosService {
         ubicacion: enUna(producto.stock),
         precio: { desde, hasta },
         stock: cantidad,
+        reservado:
+          cantidad && reservadoDe([id, ...producto.variantes.map((v) => v.id)]),
         variantes: producto.variantes.map(({ stock, ...variante }) => ({
           ...variante,
           stock: stock.length
             ? Prisma.Decimal.sum(...stock.map((s) => s.cantidad))
             : null,
+          reservado: stock.length ? reservadoDe([variante.id]) : null,
           ubicacion: enUna(stock),
           // La encontraron los filtros a ella, no al producto entero.
           encontrada: coinciden.has(variante.id) && !coinciden.has(id),

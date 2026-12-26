@@ -12,6 +12,7 @@ import {
   type EnCamino,
   resumirPorLlegar,
 } from './por-llegar.js';
+import { buscarReservado, conDisponible } from './reservas.js';
 import { claveDeUbicacion } from './ubicaciones.js';
 
 type Cantidades = {
@@ -153,7 +154,7 @@ export class ConsultaStockService {
     if (!filas.length) return [];
     const db = this.prisma.deEmpresa(negocioId);
     const ids = filas.map((fila) => fila.id);
-    const [productos, porSucursal, enCamino] = await Promise.all([
+    const [productos, porSucursal, enCamino, reservas] = await Promise.all([
       db.producto.findMany({
         where: { id: { in: ids } },
         select: {
@@ -184,6 +185,12 @@ export class ConsultaStockService {
         ids,
         sucursales.map((s) => s.id),
       ),
+      buscarReservado(
+        db,
+        negocioId,
+        ids,
+        sucursales.map((s) => s.id),
+      ),
     ]);
     const porLlegar = (cuales: (entrega: EnCamino) => boolean) =>
       resumirPorLlegar(enCamino.filter(cuales));
@@ -197,6 +204,10 @@ export class ConsultaStockService {
         ...datos,
         categoria: productoPadre ? productoPadre.categoria : categoria,
         ...cantidades,
+        ...conDisponible(
+          cantidades.cantidad,
+          reservas.filter((r) => r.productoId === id),
+        ),
         // Aparte del stock, hasta que se recibe (HU-02-41). null = nada en camino.
         porLlegar: porLlegar((e) => e.productoId === id),
         // En el orden del selector: la principal primero.
@@ -207,6 +218,12 @@ export class ConsultaStockService {
               id: sucursal.id,
               nombre: sucursal.nombre,
               cantidad: s.cantidad,
+              ...conDisponible(
+                s.cantidad,
+                reservas.filter(
+                  (r) => r.productoId === id && r.sucursalId === sucursal.id,
+                ),
+              ),
               minimo: s.minimo,
               maximo: s.maximo,
               reponer: s.reponer,

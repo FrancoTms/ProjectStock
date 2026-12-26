@@ -181,6 +181,7 @@ Desde Productos → Exportar, en .xlsx o .csv (HU-02-16). `GET /productos/export
 ## Transferencias entre sucursales
 Mercadería que va de una sucursal a otra (HU-02-31). Dependen de la función `TRANSFERENCIAS` del plan y del permiso `stock.transferir`:
 - Al enviarla se descuenta del origen y queda `EN_TRANSITO`: no está en el stock de ninguna de las dos. Al recibirla se suma en el destino (`RECIBIDA`) y, si se cancela, vuelve al origen (`CANCELADA`). Cada paso es un movimiento con su `transferenciaId`
+- Lo que está reservado para clientes no se puede enviar (ver [Reservas de stock](#reservas-de-stock))
 - La envía y la cancela quien trabaja en el origen, y la recibe quien trabaja en el destino. Se le puede enviar a cualquier sucursal activa, aunque no se la tenga asignada
 - Si llegó menos (HU-02-32), `POST /stock/transferencias/:id/recepcion` lleva en `diferencias` solo esos productos, con lo que llegó, el motivo (`MOTIVOS_DIFERENCIA`) y qué hacer con lo que falta. Sin `diferencias`, llegó todo. Nunca se recibe más de lo enviado:
   - En el destino entra solo lo que llegó. Lo que falta vuelve al origen con un movimiento `TRANSFERENCIA_DIFERENCIA` y, si se eligió `MERMA`, sale enseguida como merma del origen, con su costo: el stock del origen no cambia
@@ -198,6 +199,17 @@ La mercadería que está en camino a una sucursal y cuándo se espera (HU-02-41)
 - Atrasada es la que sigue en camino después de ese día, en la zona horaria de la empresa. Sin fecha nunca se atrasa
 - En el frontend, un día sin hora se muestra con `dia()` de `useFormato()`, no con `fecha()`: en Argentina mostraría el día anterior
 - Falta sumar las compras, con MOD-03: una consulta más en `por-llegar.ts`, con lo pedido menos lo recibido de cada una, así en una recepción parcial el resto sigue por llegar. `EnCamino` lleva hoy el `transferenciaId`: ahí va a hacer falta también la compra
+
+## Reservas de stock
+Unidades apartadas para un cliente hasta una fecha (HU-02-42). Se reserva desde Inventario o desde el detalle del producto, y se ven y se cancelan en Inventario → Reservas (`/stock/reservas`, `ReservasService`):
+- Una reserva no es un movimiento: el stock físico no cambia. Lo disponible es el stock menos lo reservado, y se calcula siempre con `backend/src/stock/reservas.ts`: usá `buscarReservado()` o `reservadoEn()`, no lo guardes ni lo calcules aparte
+- El vencimiento es un día sin hora, en la zona horaria de la empresa, y ese día todavía vale. No hay una tarea que las cierre: al pasar la fecha dejan de contar solas. Tampoco avisan
+- No se puede reservar más de lo disponible, aunque la empresa permita el stock negativo: `POST /stock/reservas` responde un 409 `DISPONIBLE_INSUFICIENTE`. No se editan: se cancela y se hace otra
+- Lo que saca mercadería por decisión de la empresa tiene que pasar `respetarReservas: true` a `registrarMovimientos()`. Hoy son las transferencias, y lo van a tener que pasar las ventas (MOD-03). Si no alcanza sin tocar lo reservado, vale la regla de stock negativo: un 409 `STOCK_INSUFICIENTE`, con lo reservado de cada uno, o se guarda y vuelve en `sinReserva`
+- Los ajustes, las mermas y los recuentos no miran las reservas, porque corrigen lo que hay de verdad. Si después no alcanza, lo disponible queda en negativo y la reserva se marca en la lista (`alcanza: false`)
+- Los niveles de stock, las alertas y la reposición siguen mirando el stock físico
+- Crearlas y cancelarlas lleva el permiso `stock.reservar`, que por defecto tienen el Administrador y el Encargado: al Empleado se lo da la empresa. Crearlas depende además de la función `REPOSICION` del plan; verlas y cancelarlas no, así una empresa que baja de plan las puede cerrar
+- La referencia es un texto libre hasta que existan los clientes (MOD-04). Falta también que una venta use lo que se reservó (MOD-03)
 
 ## Sugerencia de reposición
 Qué comprar y cuánto (HU-02-38). Se abre desde Stock crítico → Armar lista de reposición (`GET /stock/reposicion`, `ReposicionService`), con la función `REPOSICION` del plan y el permiso `stock.ver`:

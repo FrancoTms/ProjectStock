@@ -476,6 +476,27 @@ Table lotes {
   Note: 'Solo en productos con controla_vencimiento (HU-02-39). Lo que falta para llegar al stock está sin lote'
 }
 
+Table reservas {
+  id varchar [pk]
+  negocio_id varchar [not null, ref: > negocios.id]
+  producto_id varchar [not null, ref: > productos.id, note: 'FK compuesta con negocio_id']
+  sucursal_id varchar [not null, ref: > sucursales.id, note: 'FK compuesta con negocio_id']
+  cantidad decimal(12,3) [not null, note: 'en la unidad de medida del producto']
+  referencia varchar(120) [not null, note: 'para quién es, en texto libre: los clientes son de MOD-04']
+  vencimiento date [not null, note: 'en la zona horaria de la empresa: ese día todavía vale']
+  creada_por_id varchar [ref: > usuarios.id, note: 'null = la cuenta ya no existe']
+  creada_por varchar [not null, note: 'el nombre, como en movimientos_stock']
+  creado_en datetime
+  cancelada_por_id varchar [ref: > usuarios.id]
+  cancelada_por varchar
+  cancelada_en datetime [note: 'null = no se canceló']
+  indexes {
+    (negocio_id, vencimiento)
+    (producto_id, sucursal_id, vencimiento)
+  }
+  Note: 'Stock apartado para un cliente (HU-02-42). No cambia el stock: lo disponible es el stock menos las vigentes'
+}
+
 Enum tipo_movimiento {
   CARGA_INICIAL
   COMPRA
@@ -891,6 +912,7 @@ TableGroup stock [color: #16A34A] {
   atributos_producto
   valores_variante
   stock
+  reservas
   movimientos_stock
   historial_precios
   transferencias

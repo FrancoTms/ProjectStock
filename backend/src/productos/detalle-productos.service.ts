@@ -12,6 +12,7 @@ import {
 } from '../stock/lotes.js';
 import { A_REPONER, type Nivel, nivelDe } from '../stock/niveles.js';
 import { buscarPorLlegar } from '../stock/por-llegar.js';
+import { buscarReservado, conDisponible } from '../stock/reservas.js';
 import { AccesoSucursalesService } from '../sucursales/acceso-sucursales.service.js';
 import { POR_PAGINA } from './busqueda.js';
 import { margenDe } from './precios.js';
@@ -203,6 +204,12 @@ export class DetalleProductosService {
       productos.map((p) => p.id),
       sucursales.map((s) => s.id),
     );
+    const reservas = await buscarReservado(
+      this.prisma.deEmpresa(negocioId),
+      negocioId,
+      productos.map((p) => p.id),
+      sucursales.map((s) => s.id),
+    );
     const lotes = controlaVencimiento
       ? await buscarLotes(
           this.prisma.deEmpresa(negocioId),
@@ -229,10 +236,14 @@ export class DetalleProductosService {
     return productos.map(({ id, variante }) => {
       const suyas = filas.filter((f) => f.productoId === id);
       const entregas = enCamino.filter((e) => e.productoId === id);
+      const suReserva = reservas.filter((r) => r.productoId === id);
+      const total = Prisma.Decimal.sum(0, ...suyas.map((f) => f.cantidad));
       return {
         id,
         variante,
-        total: Prisma.Decimal.sum(0, ...suyas.map((f) => f.cantidad)),
+        total,
+        // Del total (HU-02-42).
+        ...conDisponible(total, suReserva),
         // Cada entrega en camino, primero la que llega antes (HU-02-41). No suma en el
         // total.
         porLlegar: entregas.map(({ productoId: _, ...entrega }) => entrega),
@@ -243,6 +254,10 @@ export class DetalleProductosService {
               id: sucursal.id,
               nombre: sucursal.nombre,
               cantidad,
+              ...conDisponible(
+                cantidad,
+                suReserva.filter((r) => r.sucursalId === sucursal.id),
+              ),
               minimo,
               maximo,
               reponer,

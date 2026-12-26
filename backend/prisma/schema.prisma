@@ -59,6 +59,7 @@ model Negocio {
   movimientos    MovimientoStock[]
   transferencias Transferencia[]
   recuentos      Recuento[]
+  reservas       Reserva[]
   precios        HistorialPrecio[]
 
   @@map("negocios")
@@ -88,9 +89,10 @@ model Sucursal {
   enviadas     Transferencia[]      @relation("Origen")
   recibidas    Transferencia[]      @relation("Destino")
   recuentos    Recuento[]
+  reservas     Reserva[]
 
   @@unique([negocioId, nombre])
-  @@unique([id, negocioId]) // destino de las FK compuestas de UsuarioSucursal, InvitacionSucursal, Aviso, Stock, Lote, MovimientoStock, Transferencia y Recuento
+  @@unique([id, negocioId]) // destino de las FK compuestas de UsuarioSucursal, InvitacionSucursal, Aviso, Stock, Lote, MovimientoStock, Transferencia, Recuento y Reserva
   @@index([negocioId])
   @@map("sucursales")
 }
@@ -155,6 +157,8 @@ model Usuario {
   movimientosStock       MovimientoStock[]
   transferenciasEnviadas Transferencia[]        @relation("EnviadaPor")
   transferenciasCerradas Transferencia[]        @relation("CerradaPor")
+  reservasCreadas        Reserva[]              @relation("ReservaCreadaPor")
+  reservasCanceladas     Reserva[]              @relation("ReservaCanceladaPor")
   recuentosIniciados     Recuento[]             @relation("IniciadoPor")
   recuentosCerrados      Recuento[]             @relation("CerradoPor")
   recuentosResueltos     Recuento[]             @relation("ResueltoPor")
@@ -554,6 +558,7 @@ model Producto {
   movimientos     MovimientoStock[]
   transferencias  TransferenciaItem[]
   recuentos       RecuentoItem[]
+  reservas        Reserva[]
   precios         HistorialPrecio[]
 
   @@unique([negocioId, sku])
@@ -689,6 +694,41 @@ model Lote {
   @@unique([productoId, sucursalId, codigo, vencimiento])
   @@index([negocioId, vencimiento])
   @@map("lotes")
+}
+
+// Unidades apartadas para un cliente en una sucursal (HU-02-42). No es un movimiento: el
+// stock no cambia, baja lo disponible (src/stock/reservas.ts). Está vigente mientras no
+// se cancele ni pase su vencimiento.
+model Reserva {
+  id             String    @id @default(uuid())
+  negocioId      String    @map("negocio_id")
+  productoId     String    @map("producto_id")
+  sucursalId     String    @map("sucursal_id")
+  // En la unidad de medida del producto.
+  cantidad       Decimal   @db.Decimal(12, 3)
+  // Para quién es, en texto libre: los clientes son de MOD-04.
+  referencia     String    @db.VarChar(120)
+  // Un día sin hora, en la zona horaria de la empresa: ese día todavía vale.
+  vencimiento    DateTime  @db.Date
+  // null = la cuenta ya no existe. El nombre queda como en los movimientos.
+  creadaPorId    String?   @map("creada_por_id")
+  creadaPor      String    @map("creada_por") @db.VarChar(255)
+  creadoEn       DateTime  @default(now()) @map("creado_en")
+  // Quién la canceló, y cuándo. null = no se canceló.
+  canceladaPorId String?   @map("cancelada_por_id")
+  canceladaPor   String?   @map("cancelada_por") @db.VarChar(255)
+  canceladaEn    DateTime? @map("cancelada_en")
+
+  // Las FK incluyen negocioId: producto y sucursal tienen que ser del mismo negocio.
+  negocio        Negocio  @relation(fields: [negocioId], references: [id], onDelete: Cascade)
+  producto       Producto @relation(fields: [productoId, negocioId], references: [id, negocioId], onDelete: Cascade)
+  sucursal       Sucursal @relation(fields: [sucursalId, negocioId], references: [id, negocioId], onDelete: Cascade)
+  usuarioAlta    Usuario? @relation("ReservaCreadaPor", fields: [creadaPorId], references: [id], onDelete: SetNull)
+  usuarioCancelo Usuario? @relation("ReservaCanceladaPor", fields: [canceladaPorId], references: [id], onDelete: SetNull)
+
+  @@index([negocioId, vencimiento])
+  @@index([productoId, sucursalId, vencimiento])
+  @@map("reservas")
 }
 
 // Por qué cambió el stock. Cada historia que mueva stock suma el suyo.

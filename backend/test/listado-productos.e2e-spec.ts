@@ -197,6 +197,7 @@ describe('Listado de productos (e2e)', () => {
         marca: null,
         precio: { desde: '2500.5', hasta: '2500.5' },
         stock: '12',
+        reservado: '0',
         ubicacion: null,
         variantes: [],
       },

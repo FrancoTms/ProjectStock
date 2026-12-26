@@ -623,7 +623,10 @@ describe('Ajuste manual de stock (e2e)', () => {
       await expect(sacar(lineas)).rejects.toThrow('Té (hay 4)');
       expect([await stockDe(yerba.id), await stockDe(te.id)]).toEqual([10, 4]);
       await permitirNegativo();
-      expect(await sacar(lineas)).toEqual({ enNegativo: [te.id] });
+      expect(await sacar(lineas)).toEqual({
+        enNegativo: [te.id],
+        sinReserva: [],
+      });
       expect([await stockDe(yerba.id), await stockDe(te.id)]).toEqual([8, -2]);
     });
   });

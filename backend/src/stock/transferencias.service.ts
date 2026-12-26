@@ -199,7 +199,7 @@ export class TransferenciasService {
   }
 
   // Se envían todos o ninguno. Si no alcanza y la empresa lo permite, devuelve los que
-  // quedaron en negativo.
+  // quedaron en negativo y los que ya no alcanzan para lo reservado (HU-02-42).
   async enviar(
     negocioId: string,
     actorId: string,
@@ -263,18 +263,23 @@ export class TransferenciasService {
           cantidad,
         })),
       });
-      const { enNegativo } = await registrarMovimientos(tx, negocioId, {
-        tipo: 'TRANSFERENCIA_SALIDA',
-        sucursalId: origenId,
-        usuarioId: actorId,
-        observacion,
-        transferenciaId: id,
-        movimientos: pedidos.map(({ productoId, cantidad, loteId }) => ({
-          productoId,
-          cantidad: -cantidad,
-          loteId,
-        })),
-      });
+      const { enNegativo, sinReserva } = await registrarMovimientos(
+        tx,
+        negocioId,
+        {
+          tipo: 'TRANSFERENCIA_SALIDA',
+          sucursalId: origenId,
+          usuarioId: actorId,
+          observacion,
+          transferenciaId: id,
+          respetarReservas: true,
+          movimientos: pedidos.map(({ productoId, cantidad, loteId }) => ({
+            productoId,
+            cantidad: -cantidad,
+            loteId,
+          })),
+        },
+      );
       await registrarActividad(tx, negocioId, {
         accion: 'transferencia.enviar',
         usuarioId: actorId,
@@ -298,7 +303,7 @@ export class TransferenciasService {
         titulo: `Mercadería en camino a ${destino.nombre}`,
         mensaje: `${origen.nombre} envió ${cuantos(pedidos.length)}.${fechaEstimada ? ` Llegada estimada: ${fechaEstimada.split('-').reverse().join('/')}.` : ''} Cuando llegue, confirmá la recepción para sumarla al stock.`,
       });
-      return { id, enNegativo };
+      return { id, enNegativo, sinReserva };
     });
   }
 
